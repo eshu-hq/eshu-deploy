@@ -26,8 +26,13 @@ contracts, runtime health semantics, or operator runbooks. Metric names live in
   when the maintenance reopen breaker parked in each of the last K=3 hourly
   windows (W=1h), per `domain`. PromQL has no parameters, so
   `go/internal/runtime/hosted_ops_reopen_breaker_alert_test.go` names K and W and
-  pins the `> bool 0` and `min_over_time` expression shape in both files. Change
-  K or W in the rule and the test together.
+  pins the expression shape in both files: `min_over_time(...) == 1` over a
+  `> bool 0` subquery, and `count_over_time(...) >= K` over the same subquery.
+  The count floor matters because the counter is created on the first trip, so a
+  domain with a younger series has absent windows that the subquery drops; without
+  it the rule would fire on one window. Subquery steps align to hour boundaries,
+  so firing and resolving can lag by up to W. Change K or W in the rule and the
+  test together.
 - `graph-orphan-prometheus-rule.yaml` wraps the graph orphan and gauge
   snapshot staleness alerts for Prometheus Operator environments.
 - `id-anchor-census-prometheus-rule.yaml` wraps the id-anchor census alerts

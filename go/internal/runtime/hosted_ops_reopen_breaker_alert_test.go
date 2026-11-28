@@ -26,13 +26,27 @@ const (
 	reopenBreakerWindowLabel = "1h"
 )
 
-// reopenBreakerExpr renders the recommended rule for K consecutive windows of
-// length W. The inner "> bool 0" keeps windows without parking as 0 instead of
-// dropping them, so min_over_time sees them and cannot fire on one window.
-func reopenBreakerExpr(k int, window string) string {
+// reopenBreakerBool is the per-window signal: 1 when a window saw parking, 0
+// when the series exists but did not park. A window where the series does not
+// exist yet is absent, not 0 (the counter is created lazily on the first trip).
+func reopenBreakerBool(k int, window string) string {
 	return fmt.Sprintf(
-		"min_over_time((sum by (domain) (increase(%s[%s])) > bool 0)[%dh:%s]) == 1",
+		"(sum by (domain) (increase(%s[%s])) > bool 0)[%dh:%s]",
 		reopenBreakerMetric, window, k, window,
+	)
+}
+
+// reopenBreakerExpr renders the recommended rule for K consecutive windows of
+// length W. min_over_time(...) == 1 rejects any present window without parking.
+// count_over_time(...) >= K rejects a subquery that holds fewer than K windows,
+// which happens when the series is absent earlier in the range: a subquery
+// drops empty steps, so min_over_time alone would fire on the one window the
+// series exists in.
+func reopenBreakerExpr(k int, window string) string {
+	inner := reopenBreakerBool(k, window)
+	return fmt.Sprintf(
+		"min_over_time(%s) == 1 and count_over_time(%s) >= %d",
+		inner, inner, k,
 	)
 }
 
@@ -91,20 +105,29 @@ func normalizePromQL(expr string) string {
 	return strings.ReplaceAll(collapsed, " )", ")")
 }
 
+// reopenBreakerBoolPattern matches reopenBreakerBool and captures, in order,
+// the increase window, the subquery range in hours, and the subquery step.
+const reopenBreakerBoolPattern = `\(sum by \(domain\) \(increase\(` + reopenBreakerMetric +
+	`\[(\d+[smhd])\]\)\) > bool 0\)\[(\d+)h:(\d+[smhd])\]`
+
 var reopenBreakerShape = regexp.MustCompile(
-	`^min_over_time\(\(sum by \(domain\) \(increase\(` + reopenBreakerMetric +
-		`\[(\d+[smhd])\]\)\) > bool 0\)\[(\d+)h:(\d+[smhd])\]\) == 1$`)
+	`^min_over_time\(` + reopenBreakerBoolPattern + `\) == 1 and count_over_time\(` +
+		reopenBreakerBoolPattern + `\) >= (\d+)$`)
 
 // checkReopenBreakerShape reports why expr is not the chronic-parking shape,
 // or "" when it is. It pins the properties that make the rule correct, not
-// only the literal text: a "bool" inner comparison, a min_over_time over a
-// subquery whose step equals the inner window, K >= 2 steps, and == 1.
+// only the literal text: a "bool" inner comparison, min_over_time == 1 and
+// count_over_time >= K over the same subquery, a subquery step equal to the
+// inner window, and K >= 2 matching the contract.
 func checkReopenBreakerShape(expr string) string {
 	match := reopenBreakerShape.FindStringSubmatch(normalizePromQL(expr))
 	if match == nil {
-		return "expression does not match min_over_time((sum by (domain) (increase(metric[W])) > bool 0)[K*W:W]) == 1"
+		return "expression does not match min_over_time(B) == 1 and count_over_time(B) >= K, B = (sum by (domain) (increase(metric[W])) > bool 0)[K*W:W]"
 	}
-	inner, rangeHours, step := match[1], match[2], match[3]
+	if match[1] != match[4] || match[2] != match[5] || match[3] != match[6] {
+		return "min_over_time and count_over_time must use the same subquery"
+	}
+	inner, rangeHours, step, countFloor := match[1], match[2], match[3], match[7]
 	if inner != step {
 		return fmt.Sprintf("subquery step %s must equal the increase window %s", step, inner)
 	}
@@ -117,6 +140,9 @@ func checkReopenBreakerShape(expr string) string {
 	}
 	if k != reopenBreakerK {
 		return fmt.Sprintf("K=%d does not match the contract K=%d", k, reopenBreakerK)
+	}
+	if countFloor != rangeHours {
+		return fmt.Sprintf("count_over_time floor %s must equal K=%s so absent windows cannot satisfy it", countFloor, rangeHours)
 	}
 	return ""
 }
@@ -177,7 +203,10 @@ func TestReopenBreakerShapeRejectsSeededViolations(t *testing.T) {
 	cases := map[string]string{
 		"plain > 0 drops empty windows":   strings.Replace(good, "> bool 0", "> 0", 1),
 		"max_over_time fires on one":      strings.Replace(good, "min_over_time", "max_over_time", 1),
-		"no == 1 comparison":              strings.TrimSuffix(good, " == 1"),
+		"no == 1 comparison":              strings.Replace(good, ") == 1", ")", 1),
+		"old shape, no count floor":       strings.Split(good, " and ")[0],
+		"count floor below K":             strings.Replace(good, ">= 3", ">= 1", 1),
+		"count over a different range":    strings.Replace(good, "count_over_time((sum by (domain) (increase(eshu_dp_maintenance_reopen_parked_by_breaker_total[1h])) > bool 0)[3h:1h])", "count_over_time((sum by (domain) (increase(eshu_dp_maintenance_reopen_parked_by_breaker_total[1h])) > bool 0)[6h:1h])", 1),
 		"single window K=1":               reopenBreakerExpr(1, "1h"),
 		"K drift":                         reopenBreakerExpr(5, "1h"),
 		"step differs from increase span": strings.Replace(good, ":1h]", ":30m]", 1),

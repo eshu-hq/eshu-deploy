@@ -173,19 +173,28 @@ spec:
         - alert: EshuReopenBreakerChronicParking
           # K=3 consecutive windows of W=1h: the subquery range is K*W and its step is W.
           # W must exceed the gap between two maintenance reopen passes, or a window can
-          # hold no pass and the alert never fires. The inner "> bool 0" keeps windows
-          # without parking as 0; a plain "> 0" would drop them and min_over_time would
-          # fire on one window. Pinned by go/internal/runtime/hosted_ops_reopen_breaker_alert_test.go.
+          # hold no pass and the alert never fires. The counter is created on the first
+          # trip, so before that the series is absent, and a subquery drops absent steps:
+          # min_over_time alone would fire on the one window the series exists in. The
+          # inner "> bool 0" keeps present windows without parking as 0 (min == 1 rejects
+          # them) and count_over_time >= K requires K present windows, so a series that
+          # is younger than K*W cannot fire. Steps are aligned to hour boundaries, so the
+          # current partial hour is ignored and firing can lag by up to W. Pinned by
+          # go/internal/runtime/hosted_ops_reopen_breaker_alert_test.go.
           expr: |
             min_over_time(
               (sum by (domain) (increase(eshu_dp_maintenance_reopen_parked_by_breaker_total[1h])) > bool 0)[3h:1h]
             ) == 1
+            and
+            count_over_time(
+              (sum by (domain) (increase(eshu_dp_maintenance_reopen_parked_by_breaker_total[1h])) > bool 0)[3h:1h]
+            ) >= 3
           for: 15m
           labels:
             severity: warning
             component: pipeline
             runbook_section: reopen-breaker
           annotations:
-            summary: "Reopen breaker parked every pass for 3 consecutive hours"
+            summary: "Reopen breaker parked in each of the last 3 hourly windows"
             description: "The maintenance reopen circuit breaker parked its owed reopens in each of the last 3 hourly windows for domain {{ $labels.domain }}. Nothing is dropped: parked rows stay succeeded and the next pass lists them again, but owed replays wait without bound while parking continues. This is a ticket, not a page: the reopen path is delayed, not broken (#11594)."
             runbook: "Read eshu_dp_maintenance_reopen_parked_by_breaker_total by domain (deployment_mapping, code_import_repo_edge) and the reducer maintenance reopen logs for the miss fraction that trips the breaker. Persistent churn in the catalog keeps the miss fraction above the trip point; find what keeps invalidating it before changing the breaker threshold. Parked rows are not lost, so do not replay or restart broadly to clear it."
