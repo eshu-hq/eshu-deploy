@@ -56,6 +56,13 @@ cp "${repo_root}/observability/hosted-operations-alerts.yaml" "${bad_status_aler
 perl -0pi -e 's/EshuHostedStatusSnapshotUnavailable/EshuHostedStatusSnapshotRenamed/' "${bad_status_alert}"
 expect_fail bad_status_alert "missing required alert" --alerts "${bad_status_alert}"
 
+# The chronic reopen-breaker parking alert (#11594) is required in both rule
+# files; dropping it from either must fail closed.
+bad_breaker_alerts="${tmp_dir}/bad-breaker-alerts.yaml"
+cp "${repo_root}/observability/hosted-operations-alerts.yaml" "${bad_breaker_alerts}"
+perl -0pi -e 's/EshuReopenBreakerChronicParking/EshuReopenBreakerRenamed/' "${bad_breaker_alerts}"
+expect_fail bad_breaker_alerts "missing required alert" --alerts "${bad_breaker_alerts}"
+
 # The private-label guard had no negative case, and it was blind: it pipes the
 # dashboard expressions into `rg` and asks "did anything match". With --quiet,
 # rg exits on the first match while printf is still writing, printf takes

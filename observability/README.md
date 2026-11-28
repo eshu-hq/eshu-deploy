@@ -22,6 +22,12 @@ contracts, runtime health semantics, or operator runbooks. Metric names live in
   schema bootstrap, MCP tool errors, and status summary freshness.
 - `hosted-operations-prometheus-rule.yaml` wraps the hosted ops rules for
   Prometheus Operator environments.
+  Both hosted ops files carry `EshuReopenBreakerChronicParking` (#11594): it fires
+  when the maintenance reopen breaker parked in each of the last K=3 hourly
+  windows (W=1h), per `domain`. PromQL has no parameters, so
+  `go/internal/runtime/hosted_ops_reopen_breaker_alert_test.go` names K and W and
+  pins the `> bool 0` and `min_over_time` expression shape in both files. Change
+  K or W in the rule and the test together.
 - `graph-orphan-prometheus-rule.yaml` wraps the graph orphan and gauge
   snapshot staleness alerts for Prometheus Operator environments.
 - `id-anchor-census-prometheus-rule.yaml` wraps the id-anchor census alerts
