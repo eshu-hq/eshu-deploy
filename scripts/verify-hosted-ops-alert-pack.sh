@@ -18,6 +18,7 @@ required_alerts=(
 	"EshuHostedMCPToolErrors"
 	"EshuHostedStatusSummaryStale"
 	"EshuHostedStatusSnapshotUnavailable"
+	"EshuReopenBreakerChronicParking"
 )
 
 # Alerts whose metric names must exist in the Go source (#7009). The status
