@@ -1519,6 +1519,7 @@
     },
     "extractedApi": {
       "type": "object",
+      "required": ["drain"],
       "properties": {
         "enabled": { "type": "boolean" },
         "replicas": { "type": "integer", "minimum": 0 },

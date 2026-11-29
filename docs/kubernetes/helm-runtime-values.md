@@ -366,6 +366,9 @@ core is unreachable or `coreBaseURL` is unset. At one replica the budget is a
 no-op: the drain and the grace period protect the ledger keys, and the budget
 only bounds concurrent voluntary evictions at two or more replicas. Run
 `replicas >= 2` for real availability during a node drain.
+`unhealthyPodEvictionPolicy` is GA in Kubernetes 1.31 (beta and on by default
+since 1.27); on an older cluster the API server drops or rejects the field, so
+check the cluster version before upgrading to this chart version.
 
 **No `preStop` sleep.** The chart deliberately sets no `lifecycle.preStop`.
 The in-process readiness delay covers the same endpoint-propagation window,
