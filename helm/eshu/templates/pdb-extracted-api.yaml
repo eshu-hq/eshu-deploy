@@ -1,0 +1,22 @@
+{{- if .Values.extractedApi.enabled }}
+# Bounds concurrent voluntary evictions of the extracted-api pods (Refs
+# eshu-hq/eshu-deploy#58). maxUnavailable, not minAvailable: at the default
+# single replica minAvailable: 1 allows zero evictions and a node drain never
+# completes, which invites a force-delete that skips the graceful drain.
+# AlwaysAllow lets a drain evict pods that are running but not Ready; this
+# workload CrashLoops by design without coreBaseURL and fails /readyz while
+# core is down.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "eshu.extractedApiFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: extracted-api
+spec:
+  maxUnavailable: {{ .Values.extractedApi.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "eshu.extractedApiSelectorLabels" . | nindent 6 }}
+{{- end }}

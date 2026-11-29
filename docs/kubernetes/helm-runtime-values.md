@@ -319,3 +319,64 @@ maintenance transaction takes an exclusive advisory lock that blocks
 next-cycle source commits until maintenance commits or rolls back. Let a
 barrier epoch complete before changing `ingester.replicas`; shard-count changes
 while an epoch is open fail closed to protect graph truth.
+
+## Extracted API Graceful Drain
+
+The extracted `eshu-api` edge (`extractedApi.enabled=true`; default `false`)
+drains on SIGTERM so in-flight requests, and the ledger keys they hold, finish
+before the pod exits. The chart supplies the three pieces Kubernetes owns
+(Refs eshu-hq/eshu-deploy#58; binary side eshu-hq/eshu-api#507).
+
+| Key | Default | Renders |
+| --- | --- | --- |
+| `extractedApi.drain.readinessDelaySeconds` | `5` (0..60) | `ESHU_API_DRAIN_READINESS_DELAY="5s"` |
+| `extractedApi.drain.budgetSeconds` | `60` (57..600) | `ESHU_API_DRAIN_BUDGET="60s"` |
+| `extractedApi.terminationGracePeriodSeconds` | `null` (derived) | pod `terminationGracePeriodSeconds` |
+| `extractedApi.podDisruptionBudget.maxUnavailable` | `1` | `PodDisruptionBudget/eshu-extracted-api` |
+
+Drain values are integer seconds, not Go duration strings, because Helm cannot
+do arithmetic on a duration. The bounds mirror the binary, so a bad value fails
+`helm template` instead of refusing the pod's boot.
+
+On SIGTERM the binary flips `/readyz` to 503 `draining`, waits the readiness
+delay so endpoint removal propagates, then drains for up to the budget. The
+kubelet SIGKILLs the pod when the grace period runs out, so the chart derives
+
+```text
+terminationGracePeriodSeconds = readinessDelaySeconds + budgetSeconds + 25
+```
+
+where 25 is 5 s forced settle, 5 s pool close, and 15 s margin. That is `90` at
+the defaults. Leave `terminationGracePeriodSeconds` unset to derive it, or set
+it higher to add margin. A value below the minimum fails the render with `below
+the <n> s drain minimum`.
+
+The chart always pins both drain env vars, even at the defaults, so the grace
+period is computed from what the pod runs and not from a binary default. Setting
+`ESHU_API_DRAIN_READINESS_DELAY` or `ESHU_API_DRAIN_BUDGET` in `env`,
+`extractedApi.env`, or `extractedApi.extraEnv` fails the render when
+`extractedApi.enabled=true`; set them through `extractedApi.drain` instead.
+
+**PodDisruptionBudget.** The budget uses `maxUnavailable: 1`, not
+`minAvailable: 1`. At the default single replica `minAvailable: 1` allows zero
+voluntary evictions, so a node drain never completes and invites a force-delete
+that skips the drain. `unhealthyPodEvictionPolicy: AlwaysAllow` lets a node
+drain evict pods that are running but not Ready, which this workload is whenever
+core is unreachable or `coreBaseURL` is unset. At one replica the budget is a
+no-op: the drain and the grace period protect the ledger keys, and the budget
+only bounds concurrent voluntary evictions at two or more replicas. Run
+`replicas >= 2` for real availability during a node drain.
+
+**No `preStop` sleep.** The chart deliberately sets no `lifecycle.preStop`.
+The in-process readiness delay covers the same endpoint-propagation window,
+counts against the grace period the same way, and tells the process it is
+draining (it flips `/readyz` and logs `eshu-api drain started` immediately). The
+native `sleep` action is GA only in Kubernetes 1.34 and the chart declares no
+`kubeVersion` floor, and a sleep plus a non-zero delay would wait twice. Raise
+`drain.readinessDelaySeconds` (up to 60) to cover slow load-balancer
+deregistration. This satisfies the `preStop` draining item in eshu-api ADR-0002
+by an equivalent mechanism.
+
+**What bypasses the drain.** `kubectl delete --grace-period=<n>` with a value
+below the derived minimum, `kubectl delete --force`, an OOM kill, and node loss
+all skip or cut short the drain regardless of these values.

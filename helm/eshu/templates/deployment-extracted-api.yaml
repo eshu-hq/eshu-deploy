@@ -27,6 +27,9 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
+      # Derived from extractedApi.drain unless overridden; see
+      # eshu.extractedApiTerminationGracePeriodSeconds.
+      terminationGracePeriodSeconds: {{ include "eshu.extractedApiTerminationGracePeriodSeconds" . }}
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -72,6 +75,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.apiAuth.secretName }}
                   key: {{ .Values.apiAuth.key }}
+            # Graceful drain on SIGTERM. Always pinned (even at the defaults)
+            # so terminationGracePeriodSeconds is computed from what the pod
+            # runs. Guarded against duplicates in eshu.validate.extractedApi.
+            - name: ESHU_API_DRAIN_READINESS_DELAY
+              value: {{ printf "%ds" (int .Values.extractedApi.drain.readinessDelaySeconds) | quote }}
+            - name: ESHU_API_DRAIN_BUDGET
+              value: {{ printf "%ds" (int .Values.extractedApi.drain.budgetSeconds) | quote }}
             # The edge holds no store handles: only operator env rides
             # along, not the monolith datastore/otel/prometheus hooks.
             {{- include "eshu.renderConnectionTuningEnv" .Values.extractedApi.connectionTuning | nindent 12 }}
