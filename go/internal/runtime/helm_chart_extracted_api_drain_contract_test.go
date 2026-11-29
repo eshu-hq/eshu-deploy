@@ -148,6 +148,7 @@ func TestHelmExtractedApiDrainRejects(t *testing.T) {
 		{"delay above ceiling", []string{"--set", "extractedApi.drain.readinessDelaySeconds=61"}, "schema"},
 		{"go duration string", []string{"--set-string", "extractedApi.drain.budgetSeconds=60s"}, "schema"},
 		{"maxUnavailable zero", []string{"--set", "extractedApi.podDisruptionBudget.maxUnavailable=0"}, "schema"},
+		{"maxUnavailable null", []string{"--set", "extractedApi.podDisruptionBudget.maxUnavailable=null"}, "schema"},
 		{"grace zero", []string{"--set", "extractedApi.terminationGracePeriodSeconds=0"}, "schema"},
 		{"budget in extractedApi.env", []string{"--set-string", "extractedApi.env.ESHU_API_DRAIN_BUDGET=90s"}, "is set from extractedApi.drain"},
 		{"delay in global env", []string{"--set-string", "env.ESHU_API_DRAIN_READINESS_DELAY=1s"}, "is set from extractedApi.drain"},

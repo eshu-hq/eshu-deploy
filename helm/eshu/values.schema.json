@@ -1559,6 +1559,7 @@
         "podDisruptionBudget": {
           "type": "object",
           "additionalProperties": false,
+          "required": ["maxUnavailable"],
           "properties": {
             "maxUnavailable": { "type": "integer", "minimum": 1 }
           }
