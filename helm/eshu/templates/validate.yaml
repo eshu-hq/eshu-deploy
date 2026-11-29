@@ -1,4 +1,5 @@
 {{- include "eshu.validate.core" . -}}
+{{- include "eshu.validate.extractedApi" . -}}
 {{- if .Values.awsCloudCollector.enabled -}}
 {{- if not .Values.awsCloudCollector.instanceId -}}
 {{- fail "awsCloudCollector.instanceId is required when awsCloudCollector.enabled=true" -}}

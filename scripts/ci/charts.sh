@@ -19,6 +19,10 @@ helm lint "${chart}"
 helm template eshu "${chart}" --namespace eshu > /dev/null
 helm template eshu "${chart}" --namespace eshu \
   -f "${chart}/ci/governance-two-team-k8s.values.yaml" > /dev/null
+# The extracted-api edge (Deployment, drain env, PodDisruptionBudget) renders
+# only when enabled; no other lane exercises it (eshu-hq/eshu-deploy#58).
+helm template eshu "${chart}" --namespace eshu \
+  --set extractedApi.enabled=true > /dev/null
 
 # Published chart versions are immutable: a content change needs a version bump
 # (eshu-hq/eshu-deploy#27). The test is hermetic; the check reads the published

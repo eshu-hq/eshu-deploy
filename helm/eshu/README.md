@@ -83,6 +83,16 @@ guidance belong in the public Kubernetes docs.
   `GET /health` (liveness) and `GET /readyz` (readiness). Enabling
   `extractedApi` without `coreBaseURL` (cutover eshu-hq/eshu#9520) CrashLoops
   by design rather than serving open.
+  When enabled, the extracted-api pod also drains on SIGTERM (Refs
+  eshu-hq/eshu-deploy#58): `extractedApi.drain.readinessDelaySeconds` (default
+  `5`) and `extractedApi.drain.budgetSeconds` (default `60`) render
+  `ESHU_API_DRAIN_READINESS_DELAY` and `ESHU_API_DRAIN_BUDGET`,
+  `terminationGracePeriodSeconds` is derived as delay + budget + 25 (`90` by
+  default; an explicit `extractedApi.terminationGracePeriodSeconds` below that
+  fails the render), and a `maxUnavailable: 1` PodDisruptionBudget bounds
+  concurrent evictions. There is no `preStop` sleep: the in-process readiness
+  delay covers endpoint propagation. See
+  `docs/kubernetes/helm-runtime-values.md`.
 - Bootstrap identity seeding (epic #4962/#4963) reuses the same
   `api.extraVolumes`/`api.extraVolumeMounts` + `api.env` convention above —
   there is no dedicated chart value for it. Two operator-managed Secrets are

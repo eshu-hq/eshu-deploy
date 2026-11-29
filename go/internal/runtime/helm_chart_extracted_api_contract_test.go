@@ -22,6 +22,9 @@ func TestHelmExtractedApiDisabledByDefault(t *testing.T) {
 	if helmManifestExists(manifests, "Service", "eshu-extracted-api") {
 		t.Fatal("default render includes extracted-api Service, want none")
 	}
+	if helmManifestExists(manifests, "PodDisruptionBudget", "eshu-extracted-api") {
+		t.Fatal("default render includes extracted-api PodDisruptionBudget, want none")
+	}
 }
 
 func requireExtractedAPIEnabled(t *testing.T, args ...string) []helmManifest {

@@ -1519,6 +1519,7 @@
     },
     "extractedApi": {
       "type": "object",
+      "required": ["drain"],
       "properties": {
         "enabled": { "type": "boolean" },
         "replicas": { "type": "integer", "minimum": 0 },
@@ -1539,6 +1540,29 @@
         "coreBaseURL": {
           "type": "string",
           "description": "Core read-API origin for eshu-api --core-base-url. Empty fails closed at startup."
+        },
+        "drain": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["readinessDelaySeconds", "budgetSeconds"],
+          "description": "Graceful drain, rendered as ESHU_API_DRAIN_READINESS_DELAY and ESHU_API_DRAIN_BUDGET. Bounds mirror the eshu-api binary (cmd/eshu-api/drain_config.go).",
+          "properties": {
+            "readinessDelaySeconds": { "type": "integer", "minimum": 0, "maximum": 60 },
+            "budgetSeconds": { "type": "integer", "minimum": 57, "maximum": 600 }
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "null derives drain.readinessDelaySeconds + drain.budgetSeconds + 25. A set value below that minimum fails the render."
+        },
+        "podDisruptionBudget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxUnavailable"],
+          "properties": {
+            "maxUnavailable": { "type": "integer", "minimum": 1 }
+          }
         },
         "env": {
           "type": "object",

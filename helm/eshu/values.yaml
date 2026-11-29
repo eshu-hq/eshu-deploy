@@ -316,6 +316,25 @@ extractedApi:
   # to serve without it. Cutover sets this to the in-cluster core
   # Service; see eshu-hq/eshu#9520.
   coreBaseURL: ""
+  # Graceful drain on SIGTERM (Refs eshu-hq/eshu-deploy#58). Integer seconds,
+  # rendered as ESHU_API_DRAIN_READINESS_DELAY / ESHU_API_DRAIN_BUDGET ("<n>s").
+  # Bounds mirror the eshu-api binary: delay 0..60, budget 57..600. Setting
+  # either env name in env, extractedApi.env or extractedApi.extraEnv fails the
+  # render.
+  drain:
+    # Time /readyz reports 503 "draining" before in-flight requests drain, so
+    # endpoint removal propagates. Replaces a native preStop sleep.
+    readinessDelaySeconds: 5
+    budgetSeconds: 60
+  # null derives readinessDelaySeconds + budgetSeconds + 25 (5 s forced settle
+  # + 5 s pool close + 15 s margin) = 90 at the defaults. A set value below
+  # that minimum fails the render.
+  terminationGracePeriodSeconds: null
+  # maxUnavailable, not minAvailable: minAvailable: 1 at one replica blocks
+  # every node drain. At one replica the budget is a no-op; it bounds
+  # concurrent voluntary evictions at two or more replicas.
+  podDisruptionBudget:
+    maxUnavailable: 1
   env: {}
   # Extracted-API-only Kubernetes EnvVar entries; use valueFrom.secretKeyRef for sensitive values.
   extraEnv: []
