@@ -373,7 +373,6 @@ resolutionEngine:
   maintenance:
     enabled: false
     replicas: 1
-    revisionHistoryLimit: 3
     env: {}
     connectionTuning: {}
     resources: {}

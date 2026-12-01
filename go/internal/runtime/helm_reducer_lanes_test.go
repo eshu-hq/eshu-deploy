@@ -341,6 +341,22 @@ resolutionEngine:
 	if got, want := helmString(maintRequests["cpu"]), "250m"; got != want {
 		t.Fatalf("maintenance overridden cpu request = %q, want %q", got, want)
 	}
+
+	inherited := renderHelmChart(t, "-f", fourPlusOneValuesPath(t), "--set", "resolutionEngine.revisionHistoryLimit=7")
+	inheritedMaint := requireHelmManifest(t, inherited, "Deployment", "eshu-resolution-engine-maintenance")
+	if got := helmMap(inheritedMaint["spec"])["revisionHistoryLimit"]; got != 7 {
+		t.Fatalf("maintenance inherited revisionHistoryLimit = %#v, want 7", got)
+	}
+
+	overridden := renderHelmChart(t,
+		"-f", fourPlusOneValuesPath(t),
+		"--set", "resolutionEngine.revisionHistoryLimit=7",
+		"--set", "resolutionEngine.maintenance.revisionHistoryLimit=0",
+	)
+	overriddenMaint := requireHelmManifest(t, overridden, "Deployment", "eshu-resolution-engine-maintenance")
+	if got := helmMap(overriddenMaint["spec"])["revisionHistoryLimit"]; got != 0 {
+		t.Fatalf("maintenance explicit revisionHistoryLimit = %#v, want 0", got)
+	}
 }
 
 func TestHelmResolutionEngineMaintenanceRejectsInvalidConfigs(t *testing.T) {
