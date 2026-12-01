@@ -63,6 +63,7 @@ jobs:
             charts:
               - 'charts/**'
               - 'helm/**'
+              - 'scripts/ci/charts.sh'
               # scripts/ci/versions.sh is sourced by charts.sh: pin edits
               # must run the lane (same green-by-skip class as #12).
               - 'scripts/ci/versions.sh'
@@ -73,6 +74,8 @@ jobs:
               - 'manifests/**'
               - 'gitops/**'
               - 'examples/**'
+              - 'helm/**'
+              - 'scripts/ci/manifests.sh'
               # scripts/ci/versions.sh is sourced by manifests.sh: pin edits
               # must run the lane (same green-by-skip class as #12).
               - 'scripts/ci/versions.sh'

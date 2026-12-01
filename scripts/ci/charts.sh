@@ -23,6 +23,11 @@ helm template eshu "${chart}" --namespace eshu \
 # only when enabled; no other lane exercises it (eshu-hq/eshu-deploy#58).
 helm template eshu "${chart}" --namespace eshu \
   --set extractedApi.enabled=true > /dev/null
+# The 4+1 reducer topology (4 stateless worker lanes + 1 singleton maintenance
+# Deployment) renders only when lanes and maintenance are enabled
+# (eshu-hq/eshu#11939).
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/ci/reducer-four-plus-one-lanes.values.yaml" > /dev/null
 
 # Published chart versions are immutable: a content change needs a version bump
 # (eshu-hq/eshu-deploy#27). The test is hermetic; the check reads the published

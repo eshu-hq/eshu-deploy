@@ -65,6 +65,8 @@ helm template eshu helm/eshu --namespace eshu \
   -f helm/eshu/ci/governance-two-team-k8s.values.yaml > "${out_dir}/render-ci.yaml"
 helm template eshu helm/eshu --namespace eshu \
   --set extractedApi.enabled=true > "${out_dir}/render-extracted-api.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  -f helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml > "${out_dir}/render-reducer-lanes.yaml"
 
 printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMIT}"
 "${kubeconform_bin}" -strict -summary \
@@ -77,6 +79,7 @@ printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMI
   "${out_dir}/render-default.yaml" \
   "${out_dir}/render-ci.yaml" \
   "${out_dir}/render-extracted-api.yaml" \
+  "${out_dir}/render-reducer-lanes.yaml" \
   observability/id-anchor-census-prometheus-rule.yaml \
   observability/graph-orphan-prometheus-rule.yaml \
   observability/hosted-operations-prometheus-rule.yaml \

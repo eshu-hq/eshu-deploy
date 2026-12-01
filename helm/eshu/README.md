@@ -29,8 +29,18 @@ guidance belong in the public Kubernetes docs.
 - Claim-driven collectors require an active workflow coordinator with claims
   enabled.
 - Production resolution-engine renders reject
-  `ESHU_GENERATION_RETENTION_ENABLED=false` in global, workload, or lane env so
-  superseded generation cleanup always runs beside reducer work.
+  `ESHU_GENERATION_RETENTION_ENABLED=false` in global, workload, lane, or
+  maintenance env so superseded generation cleanup always runs beside reducer
+  work.
+- `resolutionEngine.maintenance.enabled=true` (default `false`, Refs
+  `eshu-hq/eshu#11939`) pairs non-empty `resolutionEngine.lanes` with one
+  singleton `eshu-resolution-engine-maintenance` Deployment
+  (`ESHU_REDUCER_WORKERS=0`, `replicas <= 1`, no claim domains) and metrics
+  Service while pinning all four maintenance-loop toggles to `"false"` on every
+  worker lane Deployment. The chart fails closed on `maintenance.replicas > 1`,
+  empty `lanes`, reserved lane name `maintenance`, or conflicting worker/claim/
+  maintenance env overrides. `ci/reducer-four-plus-one-lanes.values.yaml`
+  defines the canonical 4+1 layout across all 74 reducer domains.
 - Production Postgres DSNs should use `contentStore.secretName` and
   `contentStore.dsnKey`; inline `contentStore.dsn` is for local-only or private
   operator contexts.

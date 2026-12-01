@@ -15,6 +15,7 @@
 {{- end -}}
 {{- if .Values.resolutionEngine.enabled -}}
 {{- $resolutionLanes := default (list) .Values.resolutionEngine.lanes -}}
+{{- $resolutionMaintenance := default (dict) .Values.resolutionEngine.maintenance -}}
 {{- if eq (len $resolutionLanes) 0 -}}
 {{- if eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.resolutionEngine.env))) "true" -}}
 {{- $nornicdbBackendSelected = true -}}
@@ -24,6 +25,11 @@
 {{- if eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) $.Values.resolutionEngine.env) (default (dict) $lane.env))) "true" -}}
 {{- $nornicdbBackendSelected = true -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $resolutionMaintenance.enabled -}}
+{{- if eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.resolutionEngine.env) (default (dict) $resolutionMaintenance.env))) "true" -}}
+{{- $nornicdbBackendSelected = true -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -44,6 +50,10 @@
 {{- end -}}
 {{- $generationRetentionDisabled := false -}}
 {{- $generationRetentionEnvMaps := list (default (dict) .Values.env) (default (dict) .Values.resolutionEngine.env) -}}
+{{- $resolutionMaintenance := default (dict) .Values.resolutionEngine.maintenance -}}
+{{- if $resolutionMaintenance.enabled -}}
+{{- $generationRetentionEnvMaps = append $generationRetentionEnvMaps (default (dict) $resolutionMaintenance.env) -}}
+{{- end -}}
 {{- range $envMap := $generationRetentionEnvMaps -}}
 {{- if and (hasKey $envMap "ESHU_GENERATION_RETENTION_ENABLED") (eq (lower (trim (toString (get $envMap "ESHU_GENERATION_RETENTION_ENABLED")))) "false") -}}
 {{- $generationRetentionDisabled = true -}}

@@ -1,8 +1,6 @@
 {{- $lanes := default (list) .Values.resolutionEngine.lanes -}}
-{{- $env := default (dict) .Values.env -}}
-{{- if and .Values.resolutionEngine.enabled (gt (len $lanes) 0) (or (hasKey $env "ESHU_REDUCER_CLAIM_DOMAIN") (hasKey $env "ESHU_REDUCER_CLAIM_DOMAINS")) -}}
-{{- fail "resolutionEngine.lanes cannot be combined with env.ESHU_REDUCER_CLAIM_DOMAIN or env.ESHU_REDUCER_CLAIM_DOMAINS; set domains on each lane" -}}
-{{- end -}}
+{{- $maintenance := default (dict) .Values.resolutionEngine.maintenance -}}
+{{- $maintenanceEnabled := default false $maintenance.enabled -}}
 {{- if and .Values.resolutionEngine.enabled (eq (len $lanes) 0) }}
 apiVersion: apps/v1
 kind: Deployment
@@ -176,6 +174,16 @@ spec:
               value: {{ $root.Values.neo4j.uri | quote }}
             - name: ESHU_REDUCER_CLAIM_DOMAINS
               value: {{ join "," $lane.domains | quote }}
+            {{- if $maintenanceEnabled }}
+            - name: ESHU_REDUCER_MAINTENANCE_ENABLED
+              value: "false"
+            - name: ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED
+              value: "false"
+            - name: ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED
+              value: "false"
+            - name: ESHU_SECRET_LINES_REPAIR_ENABLED
+              value: "false"
+            {{- end }}
             {{- include "eshu.renderContentStoreEnv" $root | nindent 12 }}
             {{- include "eshu.renderConnectionTuningEnv" $connectionTuning | nindent 12 }}
             {{- include "eshu.renderOtelEnv" (dict "Values" $root.Values "component" "resolution-engine") | nindent 12 }}
@@ -208,6 +216,119 @@ spec:
             successThreshold: 1
           resources:
             {{- toYaml $resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}
+{{- if $maintenanceEnabled }}
+{{- $maintenanceReplicas := 1 -}}
+{{- if and (hasKey $maintenance "replicas") (not (kindIs "invalid" $maintenance.replicas)) -}}
+{{- $maintenanceReplicas = int $maintenance.replicas -}}
+{{- end -}}
+{{- $maintenanceRevisionHistoryLimit := $root.Values.resolutionEngine.revisionHistoryLimit -}}
+{{- if and (hasKey $maintenance "revisionHistoryLimit") (not (kindIs "invalid" $maintenance.revisionHistoryLimit)) -}}
+{{- $maintenanceRevisionHistoryLimit = int $maintenance.revisionHistoryLimit -}}
+{{- end -}}
+{{- $maintenanceConnectionTuning := $root.Values.resolutionEngine.connectionTuning -}}
+{{- if and (hasKey $maintenance "connectionTuning") (gt (len (default (dict) $maintenance.connectionTuning)) 0) -}}
+{{- $maintenanceConnectionTuning = $maintenance.connectionTuning -}}
+{{- end -}}
+{{- $maintenanceResources := $root.Values.resolutionEngine.resources -}}
+{{- if and (hasKey $maintenance "resources") (gt (len (default (dict) $maintenance.resources)) 0) -}}
+{{- $maintenanceResources = $maintenance.resources -}}
+{{- end -}}
+{{- $maintenanceLoopDefaults := dict "ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED" "true" "ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED" "true" "ESHU_SECRET_LINES_REPAIR_ENABLED" "true" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "eshu.resolutionEngineMaintenanceFullname" $root }}
+  labels:
+    {{- include "eshu.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: resolution-engine
+    eshu.io/reducer-lane: "maintenance"
+spec:
+  replicas: {{ $maintenanceReplicas }}
+  revisionHistoryLimit: {{ $maintenanceRevisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "eshu.resolutionEngineMaintenanceSelectorLabels" $root | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "eshu.resolutionEngineMaintenanceSelectorLabels" $root | nindent 8 }}
+        {{- with $root.Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $root.Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "eshu.serviceAccountName" $root }}
+      securityContext:
+        {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      {{- with $root.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $root.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $root.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: resolution-engine
+          image: "{{ $root.Values.image.repository }}:{{ $root.Values.image.tag }}"
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          command: ["/usr/local/bin/eshu-reducer"]
+          securityContext:
+            {{- toYaml $root.Values.containerSecurityContext | nindent 12 }}
+          env:
+            - name: ESHU_HOME
+              value: /tmp/.eshu
+            - name: HOME
+              value: /tmp
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: NEO4J_URI
+              value: {{ $root.Values.neo4j.uri | quote }}
+            - name: ESHU_REDUCER_WORKERS
+              value: "0"
+            - name: ESHU_REDUCER_MAINTENANCE_ENABLED
+              value: "true"
+            {{- include "eshu.renderContentStoreEnv" $root | nindent 12 }}
+            {{- include "eshu.renderConnectionTuningEnv" $maintenanceConnectionTuning | nindent 12 }}
+            {{- include "eshu.renderOtelEnv" (dict "Values" $root.Values "component" "resolution-engine") | nindent 12 }}
+            {{- include "eshu.renderPrometheusEnv" $root | nindent 12 }}
+            {{- include "eshu.renderNeo4jAuthEnv" $root | nindent 12 }}
+            {{- include "eshu.renderEnvMaps" (list $maintenanceLoopDefaults $root.Values.env $root.Values.resolutionEngine.env $maintenance.env) | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            {{- if $root.Values.observability.prometheus.enabled }}
+            - name: metrics
+              containerPort: {{ $root.Values.observability.prometheus.port }}
+              protocol: TCP
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1
+          resources:
+            {{- toYaml $maintenanceResources | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
