@@ -1,0 +1,103 @@
+# Canonical 4+1 resolution-engine topology: four stateless worker lanes
+# covering all 74 KnownDomains() plus one isolated singleton maintenance lane
+# (Refs eshu-hq/eshu#11939). Apply with `-f` on top of environment values so
+# worker lanes can scale horizontally while periodic maintenance loops remain
+# single-replica off the worker path.
+
+observability:
+  prometheus:
+    enabled: true
+
+resolutionEngine:
+  enabled: true
+  replicas: 1
+  maintenance:
+    enabled: true
+    replicas: 1
+  lanes:
+    - name: reducer-vuln-impact
+      replicas: 1
+      domains:
+        - advisory_group_projection
+        - supply_chain_impact
+    - name: reducer-code-search
+      replicas: 1
+      domains:
+        - code_call_materialization
+        - code_drifted
+        - code_function_summary
+        - code_import_repo_edge
+        - code_interproc_evidence
+        - code_taint_evidence
+        - code_value_flow_refresh
+        - codeowners_ownership
+        - documentation_materialization
+        - eshu_search_document
+        - inheritance_materialization
+        - rationale_materialization
+        - semantic_entity_materialization
+        - shell_exec_materialization
+        - sql_relationship_materialization
+        - submodule_pin
+    - name: reducer-cloud-infra
+      replicas: 1
+      domains:
+        - aws_cloud_image_materialization
+        - aws_cloud_runtime_drift
+        - aws_relationship_materialization
+        - aws_resource_materialization
+        - azure_relationship_materialization
+        - azure_resource_materialization
+        - cloud_asset_resolution
+        - cloud_inventory_admission
+        - config_state_drift
+        - crossplane_satisfied_by_materialization
+        - ec2_block_device_kms_posture_materialization
+        - ec2_instance_identity_materialization
+        - ec2_instance_node_materialization
+        - ec2_internet_exposure_materialization
+        - ec2_uses_profile_materialization
+        - gcp_relationship_materialization
+        - gcp_resource_materialization
+        - iam_can_assume_materialization
+        - iam_can_perform_materialization
+        - iam_escalation_materialization
+        - iam_instance_profile_role_materialization
+        - kubernetes_correlation
+        - kubernetes_correlation_materialization
+        - kubernetes_namespace_materialization
+        - kubernetes_workload_materialization
+        - multi_cloud_runtime_drift
+        - platform_infra_materialization
+        - rds_posture_materialization
+        - s3_external_principal_grant_materialization
+        - s3_internet_exposure_materialization
+        - s3_logs_to_materialization
+        - secrets_iam_graph_projection
+        - secrets_iam_trust_chain
+        - security_group_cidr_materialization
+        - security_group_reachability_materialization
+        - security_group_rule_materialization
+        - ssm_host_inventory_materialization
+    - name: reducer-correlation
+      replicas: 1
+      domains:
+        - ci_cd_run_correlation
+        - container_image_identity
+        - data_lineage
+        - deployable_unit_correlation
+        - deployment_mapping
+        - governance
+        - incident_repository_correlation
+        - incident_routing_materialization
+        - observability_coverage_correlation
+        - observability_coverage_materialization
+        - ownership
+        - package_source_correlation
+        - runtime_declaration_projection
+        - sbom_attestation_attachment
+        - security_alert_reconciliation
+        - service_catalog_correlation
+        - workload_cloud_relationship_materialization
+        - workload_identity
+        - workload_materialization

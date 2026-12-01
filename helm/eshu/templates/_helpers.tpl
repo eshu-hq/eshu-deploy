@@ -58,6 +58,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-resolution-engine-%s" (include "eshu.fullname" .root) .lane.name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{- define "eshu.resolutionEngineMaintenanceFullname" -}}
+{{- printf "%s-resolution-engine-maintenance" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{- define "eshu.workflowCoordinatorFullname" -}}
 {{- printf "%s-workflow-coordinator" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
@@ -124,6 +128,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{- define "eshu.resolutionEngineLaneMetricsServiceName" -}}
 {{- printf "%s-resolution-engine-%s-metrics" (include "eshu.fullname" .root) .lane.name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "eshu.resolutionEngineMaintenanceMetricsServiceName" -}}
+{{- printf "%s-resolution-engine-maintenance-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "eshu.workflowCoordinatorMetricsServiceName" -}}
@@ -199,6 +207,12 @@ app.kubernetes.io/component: resolution-engine
 {{- include "eshu.selectorLabels" .root }}
 app.kubernetes.io/component: resolution-engine
 eshu.io/reducer-lane: {{ .lane.name | quote }}
+{{- end -}}
+
+{{- define "eshu.resolutionEngineMaintenanceSelectorLabels" -}}
+{{- include "eshu.selectorLabels" . }}
+app.kubernetes.io/component: resolution-engine
+eshu.io/reducer-lane: "maintenance"
 {{- end -}}
 
 {{- define "eshu.workflowCoordinatorSelectorLabels" -}}

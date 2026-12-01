@@ -41,4 +41,25 @@ spec:
       targetPort: metrics
       protocol: TCP
 {{- end }}
+{{- $maintenance := default (dict) $root.Values.resolutionEngine.maintenance -}}
+{{- if $maintenance.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "eshu.resolutionEngineMaintenanceMetricsServiceName" $root }}
+  labels:
+    {{- include "eshu.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: resolution-engine
+    eshu.io/reducer-lane: "maintenance"
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "eshu.resolutionEngineMaintenanceSelectorLabels" $root | nindent 4 }}
+  ports:
+    - name: metrics
+      port: {{ $root.Values.observability.prometheus.port }}
+      targetPort: metrics
+      protocol: TCP
+{{- end }}
 {{- end }}

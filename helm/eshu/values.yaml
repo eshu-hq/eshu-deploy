@@ -366,6 +366,17 @@ resolutionEngine:
   replicas: 1
   revisionHistoryLimit: 3
   lanes: []
+  # Dedicated singleton maintenance Deployment (ESHU_REDUCER_WORKERS=0) running
+  # periodic reducer maintenance loops off the stateless worker lanes
+  # (Refs eshu-hq/eshu#11939). Disabled by default to preserve single-Deployment
+  # and legacy custom-lane backward compatibility.
+  maintenance:
+    enabled: false
+    replicas: 1
+    revisionHistoryLimit: 3
+    env: {}
+    connectionTuning: {}
+    resources: {}
   env: {}
   connectionTuning:
     postgres:

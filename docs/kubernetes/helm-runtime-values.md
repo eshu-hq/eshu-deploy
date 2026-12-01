@@ -43,8 +43,9 @@ override a global value.
 | --- | --- |
 | `env` | API, MCP, ingester, reducer, workflow coordinator, schema bootstrap, collectors. |
 | `api.env`, `mcpServer.env`, `ingester.env`, `workflowCoordinator.env` | One named workload. |
-| `resolutionEngine.env` | Single reducer Deployment when no lanes are configured. |
-| `resolutionEngine.lanes[].env` | One reducer lane Deployment. |
+| `resolutionEngine.env` | Single reducer Deployment, or shared across worker lanes and maintenance. |
+| `resolutionEngine.lanes[].env` | One reducer worker lane Deployment. |
+| `resolutionEngine.maintenance.env` | Dedicated singleton reducer maintenance Deployment when enabled. |
 
 `api.extraEnv` and `mcpServer.extraEnv` add Kubernetes `EnvVar` entries only to
 those serving pods. These fields accept standard EnvVar values and references;
@@ -77,7 +78,8 @@ a reader entry that also appears in the service's effective `env` maps, and
 shape when you apply it.
 
 Do not set `ESHU_GENERATION_RETENTION_ENABLED=false` in global,
-`resolutionEngine.env`, or `resolutionEngine.lanes[].env`. The chart rejects
+`resolutionEngine.env`, `resolutionEngine.lanes[].env`, or
+`resolutionEngine.maintenance.env`. The chart rejects
 that production render because generation retention must run beside reducer
 work. The binary-level disable path is reserved for explicit local or test runs.
 
@@ -108,6 +110,41 @@ parent `resolutionEngine` block when omitted.
 Do not set global `env.ESHU_REDUCER_CLAIM_DOMAIN` or
 `env.ESHU_REDUCER_CLAIM_DOMAINS` with lanes. The chart rejects that combination
 because lane domains must be owned per lane.
+
+### Dedicated Maintenance Lane (`resolutionEngine.maintenance`)
+
+Set `resolutionEngine.maintenance.enabled=true` alongside non-empty
+`resolutionEngine.lanes` to separate periodic maintenance loops from stateless
+worker lanes (Refs `eshu-hq/eshu#11939`). Leaving `maintenance.enabled=false`
+preserves single-Deployment and legacy custom-lane behavior.
+
+When enabled:
+
+- Each worker lane Deployment sets `ESHU_REDUCER_MAINTENANCE_ENABLED=false`,
+  `ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED=false`,
+  `ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED=false`, and
+  `ESHU_SECRET_LINES_REPAIR_ENABLED=false`, so worker lanes can scale
+  horizontally (`replicas >= 2`) with independent `connectionTuning` and
+  per-lane `env.ESHU_REDUCER_WORKERS`.
+- The chart renders one dedicated `eshu-resolution-engine-maintenance`
+  Deployment (label `eshu.io/reducer-lane: "maintenance"`) and metrics Service
+  with `ESHU_REDUCER_WORKERS=0`, `ESHU_REDUCER_MAINTENANCE_ENABLED=true`,
+  `ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED=true`,
+  `ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED=true`,
+  `ESHU_SECRET_LINES_REPAIR_ENABLED=true`, and no `ESHU_REDUCER_CLAIM_DOMAINS`.
+- `maintenance.replicas` is bounded to `0..1` in both `values.schema.json` and
+  template validation so maintenance loops stay singleton (scale to `0` during
+  stop-and-wait upgrades). `connectionTuning`, `resources`, and
+  `revisionHistoryLimit` inherit from `resolutionEngine` when omitted or empty.
+- The chart fails closed when `maintenance.enabled=true` is paired with empty
+  `resolutionEngine.lanes`, a worker lane named `maintenance`, `ESHU_REDUCER_WORKERS`
+  or claim-domain overrides in `env`/`resolutionEngine.env`/`maintenance.env`,
+  an override of `ESHU_REDUCER_MAINTENANCE_ENABLED` on maintenance, or
+  conflicting maintenance-loop toggles in `env`/`resolutionEngine.env`/`lanes[].env`.
+- Use `helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml` as the canonical
+  4+1 baseline covering all 74 reducer domains across four worker lanes
+  (`reducer-vuln-impact`, `reducer-code-search`, `reducer-cloud-infra`,
+  `reducer-correlation`) plus the isolated maintenance Deployment.
 
 Performance Impact Declaration: reducer lanes change queue claims from one
 optional domain equality to an optional `ANY(text[])` allowlist over
