@@ -67,9 +67,6 @@ When resolutionEngine.maintenance.enabled=true:
 {{- fail (printf "resolutionEngine.maintenance.env.%s cannot be set when resolutionEngine.maintenance.enabled=true; maintenance pins ESHU_REDUCER_WORKERS=0 with no claim domains" $key) -}}
 {{- end -}}
 {{- end -}}
-{{- if hasKey $maintenanceEnv "ESHU_REDUCER_MAINTENANCE_ENABLED" -}}
-{{- fail "resolutionEngine.maintenance.env.ESHU_REDUCER_MAINTENANCE_ENABLED cannot be overridden when resolutionEngine.maintenance.enabled=true; the maintenance Deployment always runs with ESHU_REDUCER_MAINTENANCE_ENABLED=true" -}}
-{{- end -}}
 {{- $maintenanceLoopKeys := list "ESHU_REDUCER_MAINTENANCE_ENABLED" "ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED" "ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED" "ESHU_SECRET_LINES_REPAIR_ENABLED" -}}
 {{- range $key := $maintenanceLoopKeys -}}
 {{- if hasKey $globalEnv $key -}}
@@ -77,6 +74,9 @@ When resolutionEngine.maintenance.enabled=true:
 {{- end -}}
 {{- if hasKey $reEnv $key -}}
 {{- fail (printf "resolutionEngine.env.%s cannot be set when resolutionEngine.maintenance.enabled=true; worker lanes disable maintenance loops and the maintenance Deployment owns them" $key) -}}
+{{- end -}}
+{{- if hasKey $maintenanceEnv $key -}}
+{{- fail (printf "resolutionEngine.maintenance.env.%s cannot be overridden when resolutionEngine.maintenance.enabled=true; the maintenance Deployment always runs with %s=true" $key $key) -}}
 {{- end -}}
 {{- end -}}
 {{- range $lane := $lanes -}}

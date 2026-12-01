@@ -3,6 +3,13 @@
 # (Refs eshu-hq/eshu#11939). Apply with `-f` on top of environment values so
 # worker lanes can scale horizontally while periodic maintenance loops remain
 # single-replica off the worker path.
+#
+# Cross-repo sync contract: eshu-hq/eshu owns the authoritative domain list in
+# go/internal/reducer/contract/domain.go (KnownDomains()) and pins this repo via
+# expectedDeployCheckoutCommit. The companion contract test in eshu-hq/eshu
+# diffs every lane and domain here 1:1 against CanonicalWorkerLanes() and
+# KnownDomains(), failing CI whenever a new domain is added without updating
+# this file in lockstep.
 
 observability:
   prometheus:

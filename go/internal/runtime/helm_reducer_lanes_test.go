@@ -419,6 +419,21 @@ func TestHelmResolutionEngineMaintenanceRejectsInvalidConfigs(t *testing.T) {
 			want: "ESHU_REDUCER_MAINTENANCE_ENABLED cannot be overridden",
 		},
 		{
+			name: "maintenance env overrides ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED",
+			args: []string{"-f", fourPlusOne, "--set-string", "resolutionEngine.maintenance.env.ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED=false"},
+			want: "ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED cannot be overridden",
+		},
+		{
+			name: "maintenance env overrides ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED",
+			args: []string{"-f", fourPlusOne, "--set-string", "resolutionEngine.maintenance.env.ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED=false"},
+			want: "ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED cannot be overridden",
+		},
+		{
+			name: "maintenance env overrides ESHU_SECRET_LINES_REPAIR_ENABLED",
+			args: []string{"-f", fourPlusOne, "--set-string", "resolutionEngine.maintenance.env.ESHU_SECRET_LINES_REPAIR_ENABLED=false"},
+			want: "ESHU_SECRET_LINES_REPAIR_ENABLED cannot be overridden",
+		},
+		{
 			name: "global env re-enables ESHU_REDUCER_MAINTENANCE_ENABLED",
 			args: []string{"-f", fourPlusOne, "--set-string", "env.ESHU_REDUCER_MAINTENANCE_ENABLED=true"},
 			want: "env.ESHU_REDUCER_MAINTENANCE_ENABLED cannot be set",
