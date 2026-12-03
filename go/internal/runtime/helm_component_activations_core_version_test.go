@@ -8,24 +8,33 @@ import (
 	"testing"
 )
 
-// reconcileInitContainers returns every rendered reconcile-pagerduty-a init
-// container: the activation worker's and the workflow coordinator's.
+// reconcileInitContainers returns both rendered reconcile init containers for
+// pagerduty-a: the activation worker's reconcile-pagerduty-a and the workflow
+// coordinator's consolidated reconcile-activations.
 func reconcileInitContainers(t *testing.T, manifests []helmManifest) []map[string]any {
 	t.Helper()
 
+	want := []struct {
+		deployment string
+		initName   string
+	}{
+		{deployment: "eshu-cx-pagerduty-a", initName: "reconcile-pagerduty-a"},
+		{deployment: "eshu-workflow-coordinator", initName: "reconcile-activations"},
+	}
 	var found []map[string]any
-	for _, manifest := range manifests {
-		if manifest["kind"] != "Deployment" {
-			continue
-		}
-		for _, init := range helmMapSlice(helmPodSpec(t, manifest)["initContainers"]) {
-			if init["name"] == "reconcile-pagerduty-a" {
-				found = append(found, init)
+	for _, tc := range want {
+		deployment := requireHelmManifest(t, manifests, "Deployment", tc.deployment)
+		var matched map[string]any
+		for _, init := range helmMapSlice(helmPodSpec(t, deployment)["initContainers"]) {
+			if init["name"] == tc.initName {
+				matched = init
+				break
 			}
 		}
-	}
-	if len(found) < 2 {
-		t.Fatalf("reconcile-pagerduty-a init containers = %d, want the worker's and the coordinator's", len(found))
+		if matched == nil {
+			t.Fatalf("%s missing init container %s", tc.deployment, tc.initName)
+		}
+		found = append(found, matched)
 	}
 	return found
 }

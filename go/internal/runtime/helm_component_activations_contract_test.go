@@ -246,11 +246,11 @@ func TestHelmComponentActivationsInitContainersAreHardened(t *testing.T) {
 	}{
 		{deployment: "eshu-cx-pagerduty-a", wantInits: 2},
 		{deployment: "eshu-cx-jira-b", wantInits: 2},
-		{deployment: "eshu-workflow-coordinator", wantInits: 4},
+		{deployment: "eshu-workflow-coordinator", wantInits: 3},
 	} {
 		inits := helmMapSlice(helmPodSpec(t, requireHelmManifest(t, manifests, "Deployment", tc.deployment))["initContainers"])
 		if len(inits) != tc.wantInits {
-			t.Fatalf("%s initContainers = %d, want %d (seed and reconcile per activation)", tc.deployment, len(inits), tc.wantInits)
+			t.Fatalf("%s initContainers = %d, want %d", tc.deployment, len(inits), tc.wantInits)
 		}
 		for _, init := range inits {
 			assertHelmInitContainerHardened(t, tc.deployment, init)
@@ -304,7 +304,11 @@ func TestHelmComponentActivationsGiveCoordinatorTheSameRegistry(t *testing.T) {
 	for _, init := range helmMapSlice(podSpec["initContainers"]) {
 		names = append(names, helmString(init["name"]))
 	}
-	want := []string{"seed-pagerduty-a", "reconcile-pagerduty-a", "seed-jira-b", "reconcile-jira-b"}
+	want := []string{
+		"seed-" + coordinatorSeedHash("ghcr.io/example/collector-pagerduty@"+activationPagerDutyDigest, nil, ""),
+		"seed-" + coordinatorSeedHash("ghcr.io/example/collector-jira@"+activationJiraDigest, nil, ""),
+		"reconcile-activations",
+	}
 	if !stringSlicesEqual(names, want) {
 		t.Fatalf("coordinator init containers = %v, want %v", names, want)
 	}
@@ -314,18 +318,23 @@ func TestHelmComponentActivationsGiveCoordinatorTheSameRegistry(t *testing.T) {
 	assertHelmReadOnlyVolumeMount(t, container, "component-home", "/data/.eshu/components")
 	requireHelmNamedVolume(t, podSpec, "component-activations")
 	requireHelmNamedVolume(t, podSpec, "component-home")
+	requireHelmNamedVolume(t, podSpec, "workflow-coordinator-reconcile")
+	requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-reconcile")
 
 	// A ConfigMap edit must roll the coordinator and every worker together.
-	checksum := func(m helmManifest) string {
+	annotation := func(m helmManifest, key string) string {
 		template := helmMap(helmMap(m["spec"])["template"])
-		return helmString(helmMap(helmMap(template["metadata"])["annotations"])["checksum/component-activations"])
+		return helmString(helmMap(helmMap(template["metadata"])["annotations"])[key])
 	}
-	sum := checksum(coordinator)
+	sum := annotation(coordinator, "checksum/component-activations")
 	if sum == "" {
 		t.Fatal("coordinator pod has no checksum/component-activations annotation")
 	}
+	if annotation(coordinator, "checksum/workflow-coordinator-reconcile") == "" {
+		t.Fatal("coordinator pod has no checksum/workflow-coordinator-reconcile annotation")
+	}
 	for _, name := range []string{"eshu-cx-pagerduty-a", "eshu-cx-jira-b"} {
-		if got := checksum(requireHelmManifest(t, manifests, "Deployment", name)); got != sum {
+		if got := annotation(requireHelmManifest(t, manifests, "Deployment", name), "checksum/component-activations"); got != sum {
 			t.Fatalf("%s checksum = %q, want coordinator's %q", name, got, sum)
 		}
 	}
@@ -344,6 +353,9 @@ func TestHelmComponentActivationsDisabledAndEmptyAreUnchanged(t *testing.T) {
 	}
 	if helmManifestExists(manifests, "ConfigMap", "eshu-component-activations") {
 		t.Fatal("enabled=false rendered the activation ConfigMap")
+	}
+	if helmManifestExists(manifests, "ConfigMap", "eshu-workflow-coordinator-reconcile") {
+		t.Fatal("enabled=false rendered the coordinator reconcile ConfigMap")
 	}
 	coordinator := helmPodSpec(t, requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator"))
 	if _, ok := coordinator["initContainers"]; ok {
