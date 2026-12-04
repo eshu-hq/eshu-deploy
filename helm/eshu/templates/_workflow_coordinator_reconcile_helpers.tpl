@@ -140,7 +140,7 @@ reconcile_activation {{ $activation.instanceId | squote }} {{ $activation.compon
 {{- end -}}
 
 {{- define "eshu.workflowCoordinatorReconcileChecksum" -}}
-{{- include "eshu.workflowCoordinatorReconcileScript" . | sha256sum -}}
+{{- printf "%s\n" (include "eshu.workflowCoordinatorReconcileScript" . | trimSuffix "\n") | sha256sum -}}
 {{- end -}}
 
 {{- define "eshu.workflowCoordinatorActivationInitContainers" -}}

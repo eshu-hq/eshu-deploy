@@ -57,6 +57,113 @@ func renderedDocumentBytes(t *testing.T, raw []byte, kind, name string) int {
 	return 0
 }
 
+func assertHelmWritableVolumeMount(t *testing.T, container map[string]any, name, mountPath string) {
+	t.Helper()
+
+	for _, mount := range helmMapSlice(container["volumeMounts"]) {
+		if helmString(mount["name"]) != name {
+			continue
+		}
+		if got := helmString(mount["mountPath"]); got != mountPath {
+			t.Fatalf("volume mount %s path = %q, want %q", name, got, mountPath)
+		}
+		if readOnly, ok := mount["readOnly"].(bool); ok && readOnly {
+			t.Fatalf("volume mount %s readOnly = true, want writable", name)
+		}
+		return
+	}
+	t.Fatalf("volume mount %s missing", name)
+}
+
+// assertWorkflowCoordinatorReconcileWiring verifies the coordinator pod's
+// initContainers, mounts, volumes, and reconcile ConfigMap checksum wiring,
+// and returns the verified checksum/workflow-coordinator-reconcile hex digest.
+func assertWorkflowCoordinatorReconcileWiring(t *testing.T, manifests []helmManifest, componentHome string) string {
+	t.Helper()
+
+	coord := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
+	cm := requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-reconcile")
+	cmName := helmString(helmMap(cm["metadata"])["name"])
+	if cmName != "eshu-workflow-coordinator-reconcile" {
+		t.Fatalf("reconcile ConfigMap metadata.name = %q, want eshu-workflow-coordinator-reconcile", cmName)
+	}
+
+	podSpec := helmPodSpec(t, coord)
+	coordContainer := requireHelmContainer(t, coord, "workflow-coordinator")
+	inits := helmMapSlice(podSpec["initContainers"])
+	if len(inits) < 2 {
+		t.Fatalf("coordinator initContainers = %d, want at least 1 seed + reconcile-activations", len(inits))
+	}
+
+	for _, seed := range inits[:len(inits)-1] {
+		name := helmString(seed["name"])
+		if !coordinatorSeedNamePattern.MatchString(name) {
+			t.Fatalf("seed container name %q does not match seed-<12hex>", name)
+		}
+		assertHelmWritableVolumeMount(t, seed, "component-home", componentHome)
+	}
+
+	reconcile := inits[len(inits)-1]
+	if got := helmString(reconcile["name"]); got != "reconcile-activations" {
+		t.Fatalf("final init container = %q, want reconcile-activations", got)
+	}
+	wantImage := helmString(coordContainer["image"])
+	if wantImage == "" {
+		t.Fatal("workflow-coordinator container image is empty")
+	}
+	if got := helmString(reconcile["image"]); got != wantImage {
+		t.Fatalf("reconcile-activations image = %q, want coordinator image %q", got, wantImage)
+	}
+	wantPullPolicy := helmString(coordContainer["imagePullPolicy"])
+	if wantPullPolicy == "" {
+		t.Fatal("workflow-coordinator container imagePullPolicy is empty")
+	}
+	if got := helmString(reconcile["imagePullPolicy"]); got != wantPullPolicy {
+		t.Fatalf("reconcile-activations imagePullPolicy = %q, want coordinator imagePullPolicy %q", got, wantPullPolicy)
+	}
+	wantCmd := []string{"sh", "/etc/eshu/workflow-coordinator-reconcile/reconcile.sh"}
+	if got := helmStringSlice(reconcile["command"]); !slices.Equal(got, wantCmd) {
+		t.Fatalf("reconcile-activations command = %#v, want %#v", got, wantCmd)
+	}
+
+	reconcileEnv := helmEnvByName(reconcile)
+	assertHelmLiteralEnv(t, reconcileEnv, "ESHU_COMPONENT_HOME", componentHome)
+	assertHelmLiteralEnv(t, reconcileEnv, "ESHU_HOME", "/tmp/.eshu")
+	assertHelmLiteralEnv(t, reconcileEnv, "HOME", "/tmp")
+
+	if mounts := helmMapSlice(reconcile["volumeMounts"]); len(mounts) != 4 {
+		t.Fatalf("reconcile-activations volumeMounts count = %d, want 4 (%#v)", len(mounts), mounts)
+	}
+	assertHelmWritableVolumeMount(t, reconcile, "tmp", "/tmp")
+	assertHelmWritableVolumeMount(t, reconcile, "component-home", componentHome)
+	assertHelmReadOnlyVolumeMount(t, reconcile, "component-activations", "/etc/eshu/component-activations")
+	assertHelmReadOnlyVolumeMount(t, reconcile, "workflow-coordinator-reconcile", "/etc/eshu/workflow-coordinator-reconcile")
+
+	reconcileVol := requireHelmNamedVolume(t, podSpec, "workflow-coordinator-reconcile")
+	if got := helmString(helmMap(reconcileVol["configMap"])["name"]); got != cmName {
+		t.Fatalf("volume workflow-coordinator-reconcile configMap.name = %q, want %q", got, cmName)
+	}
+	for _, emptyDirName := range []string{"component-home", "tmp"} {
+		vol := requireHelmNamedVolume(t, podSpec, emptyDirName)
+		if _, ok := vol["emptyDir"]; !ok {
+			t.Fatalf("coordinator volume %s = %#v, want emptyDir", emptyDirName, vol)
+		}
+	}
+
+	reconcileScript := helmString(helmMap(cm["data"])["reconcile.sh"])
+	if reconcileScript == "" {
+		t.Fatal("ConfigMap/eshu-workflow-coordinator-reconcile missing data[reconcile.sh]")
+	}
+	sum := sha256.Sum256([]byte(reconcileScript))
+	wantChecksum := hex.EncodeToString(sum[:])
+	coordAnns := helmMap(helmMap(helmMap(helmMap(coord["spec"])["template"])["metadata"])["annotations"])
+	gotChecksum := helmString(coordAnns["checksum/workflow-coordinator-reconcile"])
+	if gotChecksum != wantChecksum {
+		t.Fatalf("checksum/workflow-coordinator-reconcile = %q, want sha256(reconcile.sh) %q", gotChecksum, wantChecksum)
+	}
+	return gotChecksum
+}
+
 func TestHelmWorkflowCoordinatorReconcileConfigMapOmittedByDefault(t *testing.T) {
 	t.Parallel()
 
@@ -227,13 +334,7 @@ func TestHelmWorkflowCoordinatorConsolidatesSixtyPlusActivationsUnderLimit(t *te
 	}
 
 	reconcile := inits[len(inits)-1]
-	wantCmd := []string{"sh", "/etc/eshu/workflow-coordinator-reconcile/reconcile.sh"}
-	if got := helmStringSlice(reconcile["command"]); !stringSlicesEqual(got, wantCmd) {
-		t.Fatalf("reconcile-activations command = %v, want %v", got, wantCmd)
-	}
 	assertHelmLiteralEnv(t, helmEnvByName(reconcile), "ESHU_COMPONENT_CORE_VERSION", "0.4.0")
-	assertHelmReadOnlyVolumeMount(t, reconcile, "workflow-coordinator-reconcile", "/etc/eshu/workflow-coordinator-reconcile")
-	assertHelmReadOnlyVolumeMount(t, reconcile, "component-activations", "/etc/eshu/component-activations")
 
 	// ConfigMap must use default sync wave (no argocd.argoproj.io/sync-wave annotation).
 	cm := requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-reconcile")
@@ -242,9 +343,11 @@ func TestHelmWorkflowCoordinatorConsolidatesSixtyPlusActivationsUnderLimit(t *te
 		t.Fatalf("ConfigMap/eshu-workflow-coordinator-reconcile must use default sync wave, got annotations %v", cmAnnotations)
 	}
 
-	coordAnns := helmMap(helmMap(helmMap(helmMap(coord["spec"])["template"])["metadata"])["annotations"])
-	if helmString(coordAnns["checksum/workflow-coordinator-reconcile"]) == "" {
-		t.Fatal("coordinator pod missing checksum/workflow-coordinator-reconcile annotation")
+	checksum64 := assertWorkflowCoordinatorReconcileWiring(t, manifests, "/data/.eshu/components")
+	twoManifests := renderComponentActivations(t, componentActivationsValues(pagerDutyActivationValues, jiraActivationValues))
+	checksum2 := assertWorkflowCoordinatorReconcileWiring(t, twoManifests, "/data/.eshu/components")
+	if checksum64 == checksum2 {
+		t.Fatalf("64-activation reconcile checksum %q must differ from 2-activation fixture checksum", checksum64)
 	}
 
 	// Rendered Deployment/eshu-workflow-coordinator and its reconcile ConfigMap

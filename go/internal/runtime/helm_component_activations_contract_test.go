@@ -341,9 +341,7 @@ func TestHelmComponentActivationsGiveCoordinatorTheSameRegistry(t *testing.T) {
 	assertHelmReadOnlyVolumeMount(t, container, "component-activations", "/etc/eshu/component-activations")
 	assertHelmReadOnlyVolumeMount(t, container, "component-home", "/data/.eshu/components")
 	requireHelmNamedVolume(t, podSpec, "component-activations")
-	requireHelmNamedVolume(t, podSpec, "component-home")
-	requireHelmNamedVolume(t, podSpec, "workflow-coordinator-reconcile")
-	requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-reconcile")
+	assertWorkflowCoordinatorReconcileWiring(t, manifests, "/data/.eshu/components")
 
 	// A ConfigMap edit must roll the coordinator and every worker together.
 	annotation := func(m helmManifest, key string) string {
@@ -353,9 +351,6 @@ func TestHelmComponentActivationsGiveCoordinatorTheSameRegistry(t *testing.T) {
 	sum := annotation(coordinator, "checksum/component-activations")
 	if sum == "" {
 		t.Fatal("coordinator pod has no checksum/component-activations annotation")
-	}
-	if annotation(coordinator, "checksum/workflow-coordinator-reconcile") == "" {
-		t.Fatal("coordinator pod has no checksum/workflow-coordinator-reconcile annotation")
 	}
 	for _, name := range []string{"eshu-cx-pagerduty-a", "eshu-cx-jira-b"} {
 		if got := annotation(requireHelmManifest(t, manifests, "Deployment", name), "checksum/component-activations"); got != sum {
