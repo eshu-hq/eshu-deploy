@@ -146,9 +146,17 @@ guidance belong in the public Kubernetes docs.
   and worker. Mount the same component registry volume into both workloads;
   strict trust mode is not charted until provenance verifier values are
   first-class chart inputs. `componentExtensionCollector.activations` runs
-  extracted collectors instead: one worker Deployment per entry, seeded by init
-  containers from a digest-pinned collector image, with the registry volume
-  managed by the chart. See `docs/public/deploy/kubernetes/run-an-extracted-collector.md`.
+  extracted collectors instead: one worker Deployment per entry (keeping
+  `seed-<instanceId>` and `reconcile-<instanceId>` init containers), two shared
+  ConfigMaps when the workflow coordinator is enabled
+  (`<release>-component-activations` and
+  `<release>-workflow-coordinator-reconcile`), and on the workflow coordinator
+  one deduplicated `seed-<12hex>` init container per unique
+  `(image, command, pullPolicy)` tuple (hardlinked into each activation's
+  runtime directory on `emptyDir`) plus one `reconcile-activations` init
+  container (`kubectl logs <pod> -c reconcile-activations`), with the registry
+  volume managed by the chart. See
+  `docs/public/deploy/kubernetes/run-an-extracted-collector.md`.
 - `gcpCloudCollector` is off by default. When enabled, it starts only explicit
   claimed-live mode, requires active workflow claims, mounts the redaction key
   from a read-only Secret file, and expects read-only GCP credentials from pod
@@ -305,11 +313,16 @@ and enabled.
 No-Regression Evidence (#8894): `componentExtensionCollector.activations` defaults
 to an empty list. A `helm template` of the default values and of the legacy
 single-worker values is byte-identical before and after the change (checked with
-`cmp`). With activations, the chart adds one worker Deployment, metrics Service
-and PodDisruptionBudget per entry, one ConfigMap, and init containers on the
-workers and the coordinator that run once at pod start; no steady-state query,
-queue, lease or graph path changes. Verified by `go test ./internal/runtime -run
-'TestHelmComponentActivation|TestComponentActivationExample|TestGrantKind' -count=1`.
+`cmp`). With activations, the chart adds one worker Deployment (keeping
+`seed-<instanceId>` and `reconcile-<instanceId>` init containers), metrics
+Service and PodDisruptionBudget per entry, two shared ConfigMaps when the
+workflow coordinator is enabled (`<release>-component-activations` and
+`<release>-workflow-coordinator-reconcile`), and on the coordinator deduplicated
+`seed-<12hex>` init containers (one per unique `(image, command, pullPolicy)`
+tuple, hardlinked into each activation's runtime directory on `emptyDir`) plus
+one `reconcile-activations` init container that run once at pod start; no
+steady-state query, queue, lease or graph path changes. Verified by
+`go test ./internal/runtime -run 'TestHelmComponentActivation|TestComponentActivationExample|TestGrantKind|TestHelmWorkflowCoordinator' -count=1`.
 
 No-Observability-Change (#8894): `componentExtensionCollector.activations` adds no
 metric, span, log key or status field. Each activation worker exposes the same
@@ -317,7 +330,8 @@ metric, span, log key or status field. Each activation worker exposes the same
 metrics Service carries an `eshu.dev/component-instance` label so an operator
 can tell workers apart in Prometheus. The init containers print the grant,
 install and enable results to the pod log (`kubectl logs <pod> -c
-reconcile-<instanceId>`).
+reconcile-<instanceId>` on workers, `kubectl logs <pod> -c
+reconcile-activations` on the workflow coordinator).
 
 No-Observability-Change: the chart adds no new metric names, labels, spans,
 queue domains, graph writes, or reducer paths. Operators use the existing

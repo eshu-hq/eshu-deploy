@@ -23,6 +23,7 @@ spec:
       annotations:
         {{- if include "eshu.componentActivationsMode" . }}
         checksum/component-activations: {{ include "eshu.componentActivationsChecksum" . | quote }}
+        checksum/workflow-coordinator-reconcile: {{ include "eshu.workflowCoordinatorReconcileChecksum" . | quote }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -46,7 +47,7 @@ spec:
       {{- end }}
       {{- if include "eshu.componentActivationsMode" . }}
       initContainers:
-        {{- include "eshu.componentActivationInitContainers" (dict "root" . "activations" .Values.componentExtensionCollector.activations) | nindent 8 }}
+        {{- include "eshu.workflowCoordinatorActivationInitContainers" . | nindent 8 }}
       {{- end }}
       containers:
         - name: workflow-coordinator
@@ -113,6 +114,9 @@ spec:
           emptyDir: {}
         {{- if include "eshu.componentActivationsMode" . }}
         {{- include "eshu.componentActivationVolumes" . | nindent 8 }}
+        - name: workflow-coordinator-reconcile
+          configMap:
+            name: {{ include "eshu.workflowCoordinatorReconcileConfigMapName" . }}
         {{- end }}
         {{- with .Values.workflowCoordinator.extraVolumes }}
         {{- toYaml . | nindent 8 }}
