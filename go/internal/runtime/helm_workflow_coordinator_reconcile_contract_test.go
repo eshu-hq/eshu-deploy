@@ -163,15 +163,35 @@ func TestHelmWorkflowCoordinatorConsolidatesSixtyPlusActivationsUnderLimit(t *te
 	manifests := renderHelmChart(t, "-f", valuesPath)
 
 	// 4 unique (image, command, pullPolicy) tuples + 1 reconcile-activations = 5.
-	wantHashes := []string{
-		coordinatorSeedHash(specs[0].image, nil, ""),
-		coordinatorSeedHash(specs[2].image, nil, "Always"),
-		coordinatorSeedHash(specs[3].image, specs[3].command, ""),
-		coordinatorSeedHash(specs[4].image, nil, ""),
+	type wantSeed struct {
+		hash       string
+		image      string
+		pullPolicy string
+		command    []string
 	}
-	wantInits := make([]string, 0, len(wantHashes)+1)
-	for _, h := range wantHashes {
-		wantInits = append(wantInits, "seed-"+h)
+	wantSeedFor := func(image string, baseCmd []string, pullPolicy string) wantSeed {
+		hash := coordinatorSeedHash(image, baseCmd, pullPolicy)
+		if len(baseCmd) == 0 {
+			baseCmd = []string{"/collector", "seed"}
+		}
+		if pullPolicy == "" {
+			pullPolicy = "IfNotPresent"
+		}
+		cmd := append(append([]string(nil), baseCmd...),
+			"--dest", "/data/.eshu/components/runtime/_images/"+hash,
+			"--image-ref", image,
+		)
+		return wantSeed{hash: hash, image: image, pullPolicy: pullPolicy, command: cmd}
+	}
+	wantSeeds := []wantSeed{
+		wantSeedFor(specs[0].image, nil, ""),
+		wantSeedFor(specs[2].image, nil, "Always"),
+		wantSeedFor(specs[3].image, specs[3].command, ""),
+		wantSeedFor(specs[4].image, nil, ""),
+	}
+	wantInits := make([]string, 0, len(wantSeeds)+1)
+	for _, ws := range wantSeeds {
+		wantInits = append(wantInits, "seed-"+ws.hash)
 	}
 	wantInits = append(wantInits, "reconcile-activations")
 
@@ -186,14 +206,19 @@ func TestHelmWorkflowCoordinatorConsolidatesSixtyPlusActivationsUnderLimit(t *te
 		name := helmString(init["name"])
 		gotNames = append(gotNames, name)
 		assertHelmInitContainerHardened(t, "eshu-workflow-coordinator", init)
-		if i < len(wantHashes) {
+		if i < len(wantSeeds) {
+			ws := wantSeeds[i]
 			if !coordinatorSeedNamePattern.MatchString(name) {
 				t.Fatalf("seed container name %q does not match seed-<12hex>", name)
 			}
-			wantDest := "/data/.eshu/components/runtime/_images/" + wantHashes[i]
-			cmd := helmStringSlice(init["command"])
-			if !slices.Contains(cmd, wantDest) {
-				t.Fatalf("%s command %v missing --dest %s", name, cmd, wantDest)
+			if got := helmString(init["image"]); got != ws.image {
+				t.Fatalf("%s image = %q, want %q", name, got, ws.image)
+			}
+			if got := helmString(init["imagePullPolicy"]); got != ws.pullPolicy {
+				t.Fatalf("%s imagePullPolicy = %q, want %q", name, got, ws.pullPolicy)
+			}
+			if got := helmStringSlice(init["command"]); !slices.Equal(got, ws.command) {
+				t.Fatalf("%s command = %#v, want %#v", name, got, ws.command)
 			}
 		}
 	}
@@ -222,11 +247,15 @@ func TestHelmWorkflowCoordinatorConsolidatesSixtyPlusActivationsUnderLimit(t *te
 		t.Fatal("coordinator pod missing checksum/workflow-coordinator-reconcile annotation")
 	}
 
-	// Rendered Deployment/eshu-workflow-coordinator must stay well below Kubernetes's
-	// 262,144-byte metadata.annotations limit.
+	// Rendered Deployment/eshu-workflow-coordinator and its reconcile ConfigMap
+	// must both stay well below Kubernetes's 262,144-byte metadata.annotations limit.
 	coordBytes := renderedDocumentBytes(t, raw, "Deployment", "eshu-workflow-coordinator")
 	if coordBytes >= k8sAnnotationLimitBytes/4 {
 		t.Fatalf("Deployment/eshu-workflow-coordinator rendered size = %d bytes, want well under %d", coordBytes, k8sAnnotationLimitBytes)
+	}
+	cmBytes := renderedDocumentBytes(t, raw, "ConfigMap", "eshu-workflow-coordinator-reconcile")
+	if cmBytes >= k8sAnnotationLimitBytes/4 {
+		t.Fatalf("ConfigMap/eshu-workflow-coordinator-reconcile rendered size = %d bytes, want well under %d", cmBytes, k8sAnnotationLimitBytes)
 	}
 
 	// Per-worker Deployments keep per-worker seed-<id> + reconcile-<id> unchanged.

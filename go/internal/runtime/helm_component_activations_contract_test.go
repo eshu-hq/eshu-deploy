@@ -300,17 +300,41 @@ func TestHelmComponentActivationsGiveCoordinatorTheSameRegistry(t *testing.T) {
 	manifests := renderComponentActivations(t, componentActivationsValues(pagerDutyActivationValues, jiraActivationValues))
 	coordinator := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
 	podSpec := helmPodSpec(t, coordinator)
+	inits := helmMapSlice(podSpec["initContainers"])
 	var names []string
-	for _, init := range helmMapSlice(podSpec["initContainers"]) {
+	for _, init := range inits {
 		names = append(names, helmString(init["name"]))
 	}
+	pdImage := "ghcr.io/example/collector-pagerduty@" + activationPagerDutyDigest
+	jiraImage := "ghcr.io/example/collector-jira@" + activationJiraDigest
+	pdHash := coordinatorSeedHash(pdImage, nil, "")
+	jiraHash := coordinatorSeedHash(jiraImage, nil, "")
 	want := []string{
-		"seed-" + coordinatorSeedHash("ghcr.io/example/collector-pagerduty@"+activationPagerDutyDigest, nil, ""),
-		"seed-" + coordinatorSeedHash("ghcr.io/example/collector-jira@"+activationJiraDigest, nil, ""),
+		"seed-" + pdHash,
+		"seed-" + jiraHash,
 		"reconcile-activations",
 	}
 	if !stringSlicesEqual(names, want) {
 		t.Fatalf("coordinator init containers = %v, want %v", names, want)
+	}
+	for i, tc := range []struct {
+		hash  string
+		image string
+	}{
+		{hash: pdHash, image: pdImage},
+		{hash: jiraHash, image: jiraImage},
+	} {
+		init := inits[i]
+		if got := helmString(init["image"]); got != tc.image {
+			t.Fatalf("%s image = %q, want %q", names[i], got, tc.image)
+		}
+		if got := helmString(init["imagePullPolicy"]); got != "IfNotPresent" {
+			t.Fatalf("%s imagePullPolicy = %q, want IfNotPresent", names[i], got)
+		}
+		wantCmd := []string{"/collector", "seed", "--dest", "/data/.eshu/components/runtime/_images/" + tc.hash, "--image-ref", tc.image}
+		if got := helmStringSlice(init["command"]); !stringSlicesEqual(got, wantCmd) {
+			t.Fatalf("%s command = %#v, want %#v", names[i], got, wantCmd)
+		}
 	}
 	container := requireHelmContainer(t, coordinator, "workflow-coordinator")
 	assertHelmLiteralEnv(t, helmEnvByName(container), "ESHU_COMPONENT_HOME", "/data/.eshu/components")

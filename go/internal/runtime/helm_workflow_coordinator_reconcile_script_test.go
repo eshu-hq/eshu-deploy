@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -141,7 +142,13 @@ func coordinatorReconcileFixture(t *testing.T) (string, map[string]string, strin
 	t.Helper()
 
 	secondPagerDuty := strings.Replace(pagerDutyActivationValues, "instanceId: pagerduty-a", "instanceId: pagerduty-b", 1)
-	manifests := renderComponentActivations(t, componentActivationsValues(twoGrantPagerDuty, secondPagerDuty, jiraActivationValues))
+	values := strings.Replace(
+		componentActivationsValues(twoGrantPagerDuty, secondPagerDuty, jiraActivationValues),
+		"  allowPublishers: example\n",
+		"  allowPublishers: example\n  revokeIds: bad.id\n  revokePublishers: badpub\n",
+		1,
+	)
+	manifests := renderComponentActivations(t, values)
 
 	cm := requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-reconcile")
 	script := helmString(helmMap(cm["data"])["reconcile.sh"])
@@ -162,6 +169,36 @@ func coordinatorReconcileFixture(t *testing.T) (string, map[string]string, strin
 	pdHash := coordinatorSeedHash("ghcr.io/example/collector-pagerduty@"+activationPagerDutyDigest, nil, "")
 	jiraHash := coordinatorSeedHash("ghcr.io/example/collector-jira@"+activationJiraDigest, nil, "")
 	return script, chartEnv, pdHash, jiraHash
+}
+
+func wantCoordinatorReconcileCalls(homeDir, revokeFlags string) []string {
+	installCall := func(inst string) string {
+		return "component install " + filepath.Join(homeDir, "runtime", inst, "manifest.yaml") +
+			" --component-home " + homeDir +
+			" --trust-mode allowlist --allow-id " + scriptPagerDutyID + "," + scriptJiraID +
+			" --allow-publisher example" + revokeFlags
+	}
+	listCall := "component list --component-home " + homeDir + " --json"
+	enableCall := func(compID, inst string) string {
+		return "component enable " + compID +
+			" --component-home " + homeDir +
+			" --instance " + inst +
+			" --mode scheduled --claims --config /etc/eshu/component-activations/" + inst + ".yaml"
+	}
+	return []string{
+		"component grant " + scriptPagerDutyID + " --component-home " + homeDir + " --version 0.1.0 --kind incident.record --schema-version 1.0.0 --schema-version 1.1.0 --scope pagerduty --expires-in 360h",
+		"component grant " + scriptPagerDutyID + " --component-home " + homeDir + " --version 0.1.0 --kind incident.lifecycle_event --schema-version 1.0.0 --scope pagerduty --expires-in 720h",
+		installCall("pagerduty-a"),
+		listCall,
+		enableCall(scriptPagerDutyID, "pagerduty-a"),
+		"component grant " + scriptPagerDutyID + " --component-home " + homeDir + " --version 0.1.0 --kind incident.record --schema-version 1.0.0 --schema-version 1.1.0 --scope pagerduty --expires-in 360h",
+		installCall("pagerduty-b"),
+		listCall,
+		enableCall(scriptPagerDutyID, "pagerduty-b"),
+		installCall("jira-b"),
+		listCall,
+		enableCall(scriptJiraID, "jira-b"),
+	}
 }
 
 func TestHelmWorkflowCoordinatorReconcileScriptIdempotentAndFailClosed(t *testing.T) {
@@ -218,6 +255,7 @@ func TestHelmWorkflowCoordinatorReconcileScriptIdempotentAndFailClosed(t *testin
 		jiraSeedDir := seedCoordinatorImageDir(t, homeDir, jiraHash)
 
 		extra := map[string]string{"STUB_LIST_JSON": validListJSON}
+		wantCalls := wantCoordinatorReconcileCalls(homeDir, " --revoke-id bad.id --revoke-publisher badpub")
 		pass1 := runCoordinatorReconcileScript(t, scriptPath, homeDir, binDir, stateDir, logPath, chartEnv, extra)
 		if pass1.exit != 0 {
 			t.Fatalf("pass 1 exit = %d\nstdout:\n%s\nstderr:\n%s", pass1.exit, pass1.stdout, pass1.stderr)
@@ -230,15 +268,19 @@ func TestHelmWorkflowCoordinatorReconcileScriptIdempotentAndFailClosed(t *testin
 		for _, file := range []string{"collector", "manifest.yaml", "companion.txt"} {
 			assertSameInode(t, filepath.Join(jiraSeedDir, file), filepath.Join(homeDir, "runtime", "jira-b", file))
 		}
-		if len(pass1.calls) == 0 || !strings.HasPrefix(pass1.calls[0], "component grant ") {
-			t.Fatalf("expected grant before install on pass 1, got calls:\n%s", strings.Join(pass1.calls, "\n"))
+		if !slices.Equal(pass1.calls, wantCalls) {
+			t.Fatalf("pass 1 eshu calls =\n%s\nwant\n%s", strings.Join(pass1.calls, "\n"), strings.Join(wantCalls, "\n"))
 		}
 
 		// Pass 2 on the same emptyDir and state: every enable returns the exact
 		// already-enabled message and hardlinks re-link cleanly.
-		pass2 := runCoordinatorReconcileScript(t, scriptPath, homeDir, binDir, stateDir, logPath, chartEnv, extra)
+		pass2Log := filepath.Join(filepath.Dir(logPath), "calls-pass2.log")
+		pass2 := runCoordinatorReconcileScript(t, scriptPath, homeDir, binDir, stateDir, pass2Log, chartEnv, extra)
 		if pass2.exit != 0 {
 			t.Fatalf("pass 2 exit = %d\nstdout:\n%s\nstderr:\n%s", pass2.exit, pass2.stdout, pass2.stderr)
+		}
+		if !slices.Equal(pass2.calls, wantCalls) {
+			t.Fatalf("pass 2 eshu calls =\n%s\nwant\n%s", strings.Join(pass2.calls, "\n"), strings.Join(wantCalls, "\n"))
 		}
 		for _, inst := range []string{"pagerduty-a", "pagerduty-b", "jira-b"} {
 			want := fmt.Sprintf("[reconcile-activations:%s] activation %s already enabled; continuing", inst, inst)
@@ -248,6 +290,27 @@ func TestHelmWorkflowCoordinatorReconcileScriptIdempotentAndFailClosed(t *testin
 		}
 		assertSameInode(t, filepath.Join(pdSeedDir, "collector"), filepath.Join(homeDir, "runtime", "pagerduty-a", "collector"))
 		assertSameInode(t, filepath.Join(jiraSeedDir, "collector"), filepath.Join(homeDir, "runtime", "jira-b", "collector"))
+	})
+
+	t.Run("empty revocations omit revoke flags on every install", func(t *testing.T) {
+		t.Parallel()
+
+		scriptPath, homeDir, binDir, stateDir, logPath := newEnv(t)
+		seedCoordinatorImageDir(t, homeDir, pdHash)
+		seedCoordinatorImageDir(t, homeDir, jiraHash)
+
+		res := runCoordinatorReconcileScript(t, scriptPath, homeDir, binDir, stateDir, logPath, chartEnv, map[string]string{
+			"STUB_LIST_JSON":    validListJSON,
+			"REVOKE_IDS":        "",
+			"REVOKE_PUBLISHERS": "",
+		})
+		if res.exit != 0 {
+			t.Fatalf("exit = %d\nstdout:\n%s\nstderr:\n%s", res.exit, res.stdout, res.stderr)
+		}
+		wantCalls := wantCoordinatorReconcileCalls(homeDir, "")
+		if !slices.Equal(res.calls, wantCalls) {
+			t.Fatalf("eshu calls =\n%s\nwant\n%s", strings.Join(res.calls, "\n"), strings.Join(wantCalls, "\n"))
+		}
 	})
 
 	t.Run("missing seed fails closed with per-instance stderr attribution", func(t *testing.T) {

@@ -132,29 +132,42 @@ fails the render instead of being ignored.
 
 For each activation:
 
-- A worker Deployment with two init containers and a pod-local registry
-  (`emptyDir`). The first init container runs the collector image's seed command
-  into `<componentHome>/runtime/<instanceId>`. The second runs the Eshu image and
-  records the grants, installs the manifest, checks that the installed ID and
-  version match `componentId` and `componentVersion`, then enables the instance
-  with claims. Grants go first because a core-owned fact kind passes install
-  only when its grant already exists.
+- A worker Deployment with two init containers (`seed-<instanceId>` and
+  `reconcile-<instanceId>`) and a pod-local registry (`emptyDir`). The
+  `seed-<instanceId>` init container runs the collector image's seed command
+  into `<componentHome>/runtime/<instanceId>`. The `reconcile-<instanceId>` init
+  container runs the Eshu image and records the grants, installs the manifest,
+  checks that the installed ID and version match `componentId` and
+  `componentVersion`, then enables the instance with claims. Grants go first
+  because a core-owned fact kind passes install only when its grant already
+  exists.
 - A metrics Service and a PodDisruptionBudget for that worker.
 
 Shared across activations:
 
-- One ConfigMap, `<release>-component-activations`, with one
-  `<instanceId>.yaml` per activation holding the host block, the process
-  command and the `config` block.
+- Two ConfigMaps when the workflow coordinator is enabled:
+  `<release>-component-activations`, with one `<instanceId>.yaml` per activation
+  holding the host block, the process command and the `config` block, and
+  `<release>-workflow-coordinator-reconcile`, holding the `reconcile.sh` script
+  that reconciles every activation on the coordinator.
 - The existing ServiceMonitor and NetworkPolicy, which select every worker by
   component label.
 
-The workflow coordinator reads the same registry to plan work, so it gets the
-same init containers (one pair per activation), a read-only registry, and the
-same ConfigMap at the same path. The activation config handle hashes that path,
-so the coordinator and each worker must see identical paths. A checksum
-annotation restarts the coordinator and all workers together when the
-ConfigMap changes.
+The workflow coordinator reads the same registry to plan work, so its main
+container mounts the `emptyDir` registry read-only and mounts
+`<release>-component-activations` at the same path. The activation config handle
+hashes that path, so the coordinator and each worker must see identical paths.
+Rather than duplicating one init-container pair per activation, the coordinator
+runs one deduplicated `seed-<12hex>` init container per unique
+`(image, command, pullPolicy)` tuple (seeding into
+`<componentHome>/runtime/_images/<12hex>`) followed by one
+`reconcile-activations` init container that runs `reconcile.sh` from
+`<release>-workflow-coordinator-reconcile`, hardlinks each seeded image
+directory into `<componentHome>/runtime/<instanceId>` on the `emptyDir`, and
+reconciles every activation fail-closed. Checksum annotations restart the
+coordinator and all workers together when `<release>-component-activations`
+changes, and restart the coordinator when
+`<release>-workflow-coordinator-reconcile` changes.
 
 A render with `componentExtensionCollector.enabled: false`, or with an empty
 `activations` list, is unchanged. An empty list keeps the older single worker,
@@ -306,7 +319,8 @@ refused in this mode, so one collector never inherits another's secret.
   without it.
 - **Revoke a component:** add its ID to `revokeIds` (or its publisher to
   `revokePublishers`). Install then refuses it, so the `reconcile-<instanceId>`
-  init container fails and the pod stays in `Init:Error`. That is the expected
+  init container on the worker (and `reconcile-activations` on the coordinator)
+  fails and the pod stays in `Init:Error`. That is the expected
   rollback signal: the system fails closed and no worker runs for the revoked
   component. Remove the activation entry to clear the failed pod.
 - **Write the trust lists:** `allowIds`, `allowPublishers`, `revokeIds` and
@@ -320,8 +334,10 @@ refused in this mode, so one collector never inherits another's secret.
   and `expiresIn` counts from that start. Keep `expiresIn` longer than the
   longest time a pod is expected to run; the default is `720h`. A grant that
   expires inside a long-lived pod fails the next emission closed.
-- The coordinator runs every seed container, because it needs each manifest, so
-  it copies each binary as well. Pull access for the collector registry must
+- The coordinator runs one deduplicated `seed-<12hex>` init container per unique
+  `(image, command, pullPolicy)` tuple (hardlinking files into each activation's
+  runtime directory on `emptyDir`), because it needs each manifest, so it copies
+  each unique binary once as well. Pull access for the collector registry must
   cover the coordinator's nodes too. A manifest-only seed mode could remove the
   copy later.
 - One NetworkPolicy covers every worker, so all activations share the same
@@ -342,10 +358,12 @@ helm template eshu deploy/helm/eshu -f values.yaml \
   | rg -n 'name: (seed|reconcile)-|kind: Deployment|eshu-cx-'
 ```
 
-After the rollout, read the init container logs for one worker:
+After the rollout, read the init container logs for a worker or for the
+workflow coordinator:
 
 ```bash
 kubectl logs deploy/eshu-cx-pagerduty-example -c reconcile-pagerduty-example
+kubectl logs deploy/eshu-workflow-coordinator -c reconcile-activations
 ```
 
 A healthy run prints the grant, install and enable results. If the seeded
