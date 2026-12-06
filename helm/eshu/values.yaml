@@ -536,6 +536,10 @@ webhookSatellite:
   port: 8080
   image:
     repository: ghcr.io/eshu-hq/eshu-webhook
+    # v0.1.0 is the published baseline pin. /metrics scraping
+    # (eshu-webhook#37) and gcpFreshness.oidc (eshu-webhook#51) require
+    # overriding webhookSatellite.image.{tag,digest} to a post-v0.1.0 image
+    # build (or the next tagged release).
     tag: v0.1.0
     # Digest pin (sha256:<64 hex>). Appended as @digest when set.
     digest: "sha256:7d03c22715183021cf0d0a4b50a1021f006f960d6860d8dcdf9b28c1b04d8786"

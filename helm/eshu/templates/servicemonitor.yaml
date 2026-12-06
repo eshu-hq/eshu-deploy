@@ -135,7 +135,8 @@ spec:
       scrapeTimeout: {{ .Values.observability.prometheus.serviceMonitor.scrapeTimeout | quote }}
 {{- end }}
 ---
-{{- if .Values.webhookSatellite.enabled }}
+{{- $webhookSatellite := default dict .Values.webhookSatellite }}
+{{- if $webhookSatellite.enabled }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

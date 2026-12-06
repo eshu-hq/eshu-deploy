@@ -1,4 +1,5 @@
-{{- if .Values.webhookSatellite.enabled }}
+{{- $webhookSatellite := default dict .Values.webhookSatellite }}
+{{- if $webhookSatellite.enabled }}
 # Extracted eshu-webhook ClusterIP Service (Refs eshu-hq/eshu-webhook#33,
 # eshu-hq/eshu-deploy#35). Exposes port http (8080) cluster-internally for
 # provider routing and Prometheus /metrics scraping; /metrics stays off public

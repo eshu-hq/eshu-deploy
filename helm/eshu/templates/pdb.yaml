@@ -81,7 +81,8 @@ spec:
       {{- include "eshu.webhookListenerSelectorLabels" . | nindent 6 }}
 ---
 {{- end }}
-{{- if .Values.webhookSatellite.enabled }}
+{{- $webhookSatellite := default dict .Values.webhookSatellite }}
+{{- if $webhookSatellite.enabled }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

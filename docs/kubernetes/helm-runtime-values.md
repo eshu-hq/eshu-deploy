@@ -500,6 +500,18 @@ rollback until live cutover verification completes (`eshu-hq/eshu-deploy#36`).
 | `webhookSatellite.intake.secretName` | `""` | Dedicated Secret carrying the intake bearer token (`ESHU_WEBHOOK_INTAKE_TOKEN`). Required when enabled; fails closed if unset or set to `apiAuth.secretName` (`eshu-api-auth`). |
 | `webhookSatellite.intake.secretKey` | `intake-token` | Key inside `webhookSatellite.intake.secretName`. Required non-empty when enabled. |
 
+**Image version note.** `v0.1.0` is the published baseline pin. `/metrics`
+scraping (`eshu-hq/eshu-webhook#37`) and `gcpFreshness.oidc`
+(`eshu-hq/eshu-webhook#51`) require overriding `webhookSatellite.image.tag` and
+`webhookSatellite.image.digest` to a post-`v0.1.0` image build (or the next
+tagged release).
+
+**Upgrade compatibility.** Upgrading from `<= 0.0.3-pre-release-42` with
+`helm upgrade --reuse-values` safely keeps `webhookSatellite` disabled when the
+block is absent from the previous release values. Enabling `webhookSatellite`
+during such an upgrade requires `--reset-then-reuse-values` so the chart
+defaults under `webhookSatellite` are populated.
+
 **Security and isolation.** The Deployment runs the distroless `eshu-webhook`
 container with `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`,
 `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`,

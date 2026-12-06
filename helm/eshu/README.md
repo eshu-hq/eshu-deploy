@@ -136,7 +136,11 @@ guidance belong in the public Kubernetes docs.
   (`url`, `secretName`, `secretKey`, rejecting reuse of `apiAuth.secretName`),
   runs hardened as UID/GID `65532` with `readOnlyRootFilesystem: true`, and
   exposes `/metrics` only via the in-cluster `Service` and `ServiceMonitor`
-  (never on a public `Ingress` or `HTTPRoute`). Legacy `webhookListener`
+  (never on a public `Ingress` or `HTTPRoute`). Upgrading from
+  `<= 0.0.3-pre-release-42` with `helm upgrade --reuse-values` safely keeps
+  `webhookSatellite` disabled; enabling `webhookSatellite` during such an
+  upgrade requires `--reset-then-reuse-values` so the chart defaults for the
+  `webhookSatellite` block are merged. Legacy `webhookListener`
   templates remain untouched for rollback until live cutover completes
   (`eshu-hq/eshu-deploy#36`).
 - Bootstrap identity seeding (epic #4962/#4963) reuses the same

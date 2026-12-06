@@ -1,5 +1,6 @@
-{{- if .Values.webhookSatellite.enabled }}
-{{- $webhookSatelliteServiceAccount := default dict .Values.webhookSatellite.serviceAccount }}
+{{- $webhookSatellite := default dict .Values.webhookSatellite }}
+{{- if $webhookSatellite.enabled }}
+{{- $webhookSatelliteServiceAccount := default dict $webhookSatellite.serviceAccount }}
 # Extracted eshu-webhook provider edge (Refs eshu-hq/eshu-deploy#35,
 # eshu-hq/eshu-webhook#33). Runs as a stateless distroless binary with a
 # dedicated ServiceAccount (automountServiceAccountToken: false) and a

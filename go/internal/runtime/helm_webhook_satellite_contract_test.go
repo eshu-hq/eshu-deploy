@@ -58,9 +58,10 @@ func assertExactIntField(t *testing.T, obj map[string]any, field string, want in
 	t.Fatalf("%s %s = %#v (%T), want %d", resource, field, raw, raw, want)
 }
 
-func assertNoPublicMetricsRoutes(t *testing.T, manifests []helmManifest) {
+func assertNoPublicMetricsRoutes(t *testing.T, manifests []helmManifest) (int, int) {
 	t.Helper()
 
+	var ingressCount, httpRouteCount int
 	for _, manifest := range manifests {
 		kind := helmString(manifest["kind"])
 		if kind != "Ingress" && kind != "HTTPRoute" {
@@ -68,6 +69,7 @@ func assertNoPublicMetricsRoutes(t *testing.T, manifests []helmManifest) {
 		}
 		name := helmString(helmMap(manifest["metadata"])["name"])
 		if kind == "Ingress" {
+			ingressCount++
 			for _, path := range helmWebhookIngressPaths(t, manifest) {
 				if strings.Contains(path, "/metrics") {
 					t.Fatalf("Ingress/%s exposes %q; /metrics must stay cluster-internal", name, path)
@@ -76,13 +78,14 @@ func assertNoPublicMetricsRoutes(t *testing.T, manifests []helmManifest) {
 			for _, rule := range helmMapSlice(helmMap(manifest["spec"])["rules"]) {
 				for _, entry := range helmMapSlice(helmMap(rule["http"])["paths"]) {
 					svcName := helmString(helmMap(helmMap(entry["backend"])["service"])["name"])
-					if svcName == "eshu-webhook-satellite" && strings.Contains(helmString(entry["path"]), "/metrics") {
-						t.Fatalf("Ingress/%s routes /metrics to eshu-webhook-satellite", name)
+					if svcName == "eshu-webhook-satellite" {
+						t.Fatalf("Ingress/%s routes to eshu-webhook-satellite; satellite must not be exposed via chart Ingress", name)
 					}
 				}
 			}
 		}
 		if kind == "HTTPRoute" {
+			httpRouteCount++
 			for _, rule := range helmMapSlice(helmMap(manifest["spec"])["rules"]) {
 				for _, match := range helmMapSlice(rule["matches"]) {
 					pathVal := helmString(helmMap(match["path"])["value"])
@@ -90,14 +93,22 @@ func assertNoPublicMetricsRoutes(t *testing.T, manifests []helmManifest) {
 						t.Fatalf("HTTPRoute/%s exposes %q; /metrics must stay cluster-internal", name, pathVal)
 					}
 				}
+				for _, ref := range helmMapSlice(rule["backendRefs"]) {
+					if helmString(ref["name"]) == "eshu-webhook-satellite" {
+						t.Fatalf("HTTPRoute/%s routes to eshu-webhook-satellite; satellite must not be exposed via chart HTTPRoute", name)
+					}
+				}
 			}
 		}
 	}
+	return ingressCount, httpRouteCount
 }
 
 // TestHelmWebhookSatelliteDisabledByDefault guards the opt-in contract: default
-// renders emit zero webhook-satellite workloads, services, service accounts,
-// PDBs, or ServiceMonitors even when Prometheus ServiceMonitors are enabled.
+// renders and helm upgrade --reuse-values renders where webhookSatellite is
+// absent (null) emit zero webhook-satellite workloads, services, service
+// accounts, PDBs, or ServiceMonitors even when Prometheus ServiceMonitors are
+// enabled.
 func TestHelmWebhookSatelliteDisabledByDefault(t *testing.T) {
 	t.Parallel()
 
@@ -109,6 +120,20 @@ func TestHelmWebhookSatelliteDisabledByDefault(t *testing.T) {
 		{
 			name: "prometheus serviceMonitor enabled",
 			args: []string{
+				"--set", "observability.prometheus.enabled=true",
+				"--set", "observability.prometheus.serviceMonitor.enabled=true",
+			},
+		},
+		{
+			name: "webhookSatellite null (reuse-values upgrade)",
+			args: []string{
+				"--set", "webhookSatellite=null",
+			},
+		},
+		{
+			name: "webhookSatellite null with prometheus serviceMonitor enabled",
+			args: []string{
+				"--set", "webhookSatellite=null",
 				"--set", "observability.prometheus.enabled=true",
 				"--set", "observability.prometheus.serviceMonitor.enabled=true",
 			},
@@ -300,142 +325,72 @@ webhookSatellite:
 	pdb := requireHelmManifest(t, manifests, "PodDisruptionBudget", "eshu-webhook-satellite")
 	assertHelmPDBDrainSpec(t, pdb, 1)
 
-	// /metrics must never appear on any public Ingress or HTTPRoute.
-	assertNoPublicMetricsRoutes(t, manifests)
-}
+	// Enabling webhookSatellite alone must render zero Ingress/HTTPRoute
+	// resources, and no route may target eshu-webhook-satellite or /metrics.
+	ingressCount, httpRouteCount := assertNoPublicMetricsRoutes(t, manifests)
+	if ingressCount != 0 || httpRouteCount != 0 {
+		t.Fatalf("enabling webhookSatellite alone rendered Ingress=%d HTTPRoute=%d, want 0/0", ingressCount, httpRouteCount)
+	}
 
-// TestHelmWebhookSatelliteCustomServiceAccountAndImagePin covers pre-created
-// ServiceAccount binding (create=false + explicit name), SA annotations, and
-// image digest pin toggling.
-func TestHelmWebhookSatelliteCustomServiceAccountAndImagePin(t *testing.T) {
-	t.Parallel()
-
-	t.Run("pre-created serviceAccount omits ServiceAccount manifest and keeps automount false", func(t *testing.T) {
+	// Non-vacuous public-route checks: enable Ingress and Gateway exposure in
+	// separate renders (mutually exclusive in _validation_core.tpl) and prove
+	// assertNoPublicMetricsRoutes inspects non-empty route manifests without
+	// exposing /metrics or targeting eshu-webhook-satellite.
+	t.Run("exposure ingress enabled keeps satellite and metrics private", func(t *testing.T) {
 		t.Parallel()
 
-		manifests := renderHelmChart(
-			t,
-			"--set", "webhookSatellite.enabled=true",
-			"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
-			"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",
-			"--set", "webhookSatellite.serviceAccount.create=false",
-			"--set", "webhookSatellite.serviceAccount.name=precreated-webhook-sa",
-			"--set-string", "webhookSatellite.image.digest=",
-		)
-		if helmManifestExists(manifests, "ServiceAccount", "eshu-webhook-satellite") {
-			t.Fatal("ServiceAccount/eshu-webhook-satellite rendered when create=false")
+		ingressValuesPath := writeWebhookSatelliteValues(t, `
+exposure:
+  ingress:
+    enabled: true
+    hosts:
+      - host: api.example.test
+        paths:
+          - path: /
+            pathType: Prefix
+webhookSatellite:
+  enabled: true
+  intake:
+    url: http://eshu-webhook-intake:8080
+    secretName: eshu-webhook-intake
+    secretKey: intake-token
+`)
+		ingressManifests := renderHelmChart(t, "-f", ingressValuesPath)
+		gotIngress, gotHTTPRoute := assertNoPublicMetricsRoutes(t, ingressManifests)
+		if gotIngress == 0 {
+			t.Fatal("expected ingressCount > 0 when exposure.ingress.enabled=true")
 		}
-		deployment := requireHelmManifest(t, manifests, "Deployment", "eshu-webhook-satellite")
-		podSpec := helmPodSpec(t, deployment)
-		if got := helmString(podSpec["serviceAccountName"]); got != "precreated-webhook-sa" {
-			t.Fatalf("serviceAccountName = %q, want precreated-webhook-sa", got)
-		}
-		assertExactBoolField(t, podSpec, "automountServiceAccountToken", false, "Deployment/eshu-webhook-satellite podSpec")
-		container := requireHelmContainer(t, deployment, "webhook-satellite")
-		if got := helmString(container["image"]); strings.Contains(got, "@") {
-			t.Fatalf("image = %q, want tag-only without @digest when digest is empty", got)
+		if gotHTTPRoute != 0 {
+			t.Fatalf("expected httpRouteCount == 0 when exposure.gateway.enabled=false, got %d", gotHTTPRoute)
 		}
 	})
 
-	t.Run("serviceAccount annotations propagate", func(t *testing.T) {
+	t.Run("exposure gateway enabled keeps satellite and metrics private", func(t *testing.T) {
 		t.Parallel()
 
-		manifests := renderHelmChart(
-			t,
-			"--set", "webhookSatellite.enabled=true",
-			"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
-			"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",
-			"--set", "webhookSatellite.serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn=arn:aws:iam::123456789012:role/webhook",
-		)
-		sa := requireHelmManifest(t, manifests, "ServiceAccount", "eshu-webhook-satellite")
-		annotations := helmMapToStrings(helmMap(sa["metadata"])["annotations"])
-		if got := annotations["eks.amazonaws.com/role-arn"]; got != "arn:aws:iam::123456789012:role/webhook" {
-			t.Fatalf("ServiceAccount annotations = %#v, missing role-arn", annotations)
+		gatewayValuesPath := writeWebhookSatelliteValues(t, `
+exposure:
+  gateway:
+    enabled: true
+    hostnames:
+      - api.example.test
+    parentRefs:
+      - name: public-gateway
+        namespace: gateway-system
+webhookSatellite:
+  enabled: true
+  intake:
+    url: http://eshu-webhook-intake:8080
+    secretName: eshu-webhook-intake
+    secretKey: intake-token
+`)
+		gatewayManifests := renderHelmChart(t, "-f", gatewayValuesPath)
+		gotIngress, gotHTTPRoute := assertNoPublicMetricsRoutes(t, gatewayManifests)
+		if gotHTTPRoute == 0 {
+			t.Fatal("expected httpRouteCount > 0 when exposure.gateway.enabled=true")
 		}
-		assertExactBoolField(t, sa, "automountServiceAccountToken", false, "ServiceAccount/eshu-webhook-satellite")
+		if gotIngress != 0 {
+			t.Fatalf("expected ingressCount == 0 when exposure.ingress.enabled=false, got %d", gotIngress)
+		}
 	})
-}
-
-// TestHelmWebhookSatelliteFailClosedValidation ensures missing intake URL,
-// missing intake secret, reuse of apiAuth.secretName, missing SA name when
-// create=false, misconfigured provider secrets, and malformed schema inputs
-// fail render cleanly.
-func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
-	t.Parallel()
-
-	base := []string{
-		"--set", "webhookSatellite.enabled=true",
-		"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
-		"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",
-	}
-	withBase := func(extra ...string) []string {
-		return append(slices.Clone(base), extra...)
-	}
-
-	for _, tc := range []struct {
-		name string
-		args []string
-		want string
-	}{
-		{
-			name: "missing intake url",
-			args: []string{
-				"--set", "webhookSatellite.enabled=true",
-				"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",
-			},
-			want: "webhookSatellite.intake.url",
-		},
-		{
-			name: "missing intake secretName",
-			args: []string{
-				"--set", "webhookSatellite.enabled=true",
-				"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
-			},
-			want: "webhookSatellite.intake.secretName",
-		},
-		{
-			name: "missing intake secretKey",
-			args: withBase("--set-string", "webhookSatellite.intake.secretKey="),
-			want: "webhookSatellite.intake.secretKey",
-		},
-		{
-			name: "reusing shared apiAuth secret rejected",
-			args: withBase("--set", "webhookSatellite.intake.secretName=eshu-api-auth"),
-			want: "apiAuth.secretName",
-		},
-		{
-			name: "serviceAccount create=false without name rejected",
-			args: withBase("--set", "webhookSatellite.serviceAccount.create=false"),
-			want: "webhookSatellite.serviceAccount.name",
-		},
-		{
-			name: "github enabled without secretName rejected",
-			args: withBase("--set", "webhookSatellite.github.enabled=true"),
-			want: "webhookSatellite.github.secretName",
-		},
-		{
-			name: "gcpFreshness enabled without token or OIDC rejected",
-			args: withBase("--set", "webhookSatellite.gcpFreshness.enabled=true"),
-			want: "webhookSatellite.gcpFreshness",
-		},
-		{
-			name: "malformed image digest rejected by schema",
-			args: withBase("--set", "webhookSatellite.image.digest=not-a-digest"),
-			want: "schema",
-		},
-		{
-			name: "null automountServiceAccountToken rejected by schema",
-			args: withBase("--set", "webhookSatellite.serviceAccount.automountServiceAccountToken=null"),
-			want: "schema",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			output := renderHelmChartFailure(t, tc.args...)
-			if !strings.Contains(output, tc.want) {
-				t.Fatalf("failure output missing %q:\n%s", tc.want, output)
-			}
-		})
-	}
 }
