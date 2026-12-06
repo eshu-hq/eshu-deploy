@@ -23,6 +23,13 @@ helm template eshu "${chart}" --namespace eshu \
 # only when enabled; no other lane exercises it (eshu-hq/eshu-deploy#58).
 helm template eshu "${chart}" --namespace eshu \
   --set extractedApi.enabled=true > /dev/null
+# The extracted webhook satellite (Deployment, ClusterIP Service, dedicated
+# ServiceAccount, PodDisruptionBudget) renders only when enabled
+# (eshu-hq/eshu-deploy#35, eshu-hq/eshu-webhook#33).
+helm template eshu "${chart}" --namespace eshu \
+  --set webhookSatellite.enabled=true \
+  --set webhookSatellite.intake.url=http://eshu-webhook-intake:8080 \
+  --set webhookSatellite.intake.secretName=eshu-webhook-intake > /dev/null
 # The 4+1 reducer topology (4 stateless worker lanes + 1 singleton maintenance
 # Deployment) renders only when lanes and maintenance are enabled
 # (eshu-hq/eshu#11939).

@@ -81,6 +81,22 @@ spec:
       {{- include "eshu.webhookListenerSelectorLabels" . | nindent 6 }}
 ---
 {{- end }}
+{{- if .Values.webhookSatellite.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "eshu.webhookSatelliteFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: webhook-satellite
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "eshu.webhookSatelliteSelectorLabels" . | nindent 6 }}
+---
+{{- end }}
 {{- if .Values.ociRegistryCollector.enabled }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget

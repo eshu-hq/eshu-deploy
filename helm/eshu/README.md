@@ -125,6 +125,20 @@ guidance belong in the public Kubernetes docs.
   from `<= 0.0.3-pre-release-41` with `helm upgrade --reuse-values`, pass
   `--set podDisruptionBudget.maxUnavailable=1` or use
   `--reset-then-reuse-values`.
+- `webhookSatellite` (default `enabled: false`, Refs `eshu-hq/eshu-deploy#35`,
+  `eshu-hq/eshu-webhook#33`) renders the extracted distroless `eshu-webhook`
+  provider edge (`Deployment`, ClusterIP `Service` on port `http`/`8080`,
+  `PodDisruptionBudget` with `maxUnavailable` + `AlwaysAllow`, dedicated
+  `ServiceAccount`, and `ServiceMonitor` when Prometheus ServiceMonitors are
+  enabled). By default it creates a dedicated `eshu-webhook-satellite`
+  ServiceAccount with `automountServiceAccountToken: false` on both the
+  ServiceAccount and the Pod spec, requires a dedicated `webhookSatellite.intake`
+  (`url`, `secretName`, `secretKey`, rejecting reuse of `apiAuth.secretName`),
+  runs hardened as UID/GID `65532` with `readOnlyRootFilesystem: true`, and
+  exposes `/metrics` only via the in-cluster `Service` and `ServiceMonitor`
+  (never on a public `Ingress` or `HTTPRoute`). Legacy `webhookListener`
+  templates remain untouched for rollback until live cutover completes
+  (`eshu-hq/eshu-deploy#36`).
 - Bootstrap identity seeding (epic #4962/#4963) reuses the same
   `api.extraVolumes`/`api.extraVolumeMounts` + `api.env` convention above —
   there is no dedicated chart value for it. Two operator-managed Secrets are

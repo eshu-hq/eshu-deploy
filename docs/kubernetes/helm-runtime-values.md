@@ -480,3 +480,42 @@ upgrading to this chart version. When upgrading from `<= 0.0.3-pre-release-41`
 with `helm upgrade --reuse-values`, pass
 `--set podDisruptionBudget.maxUnavailable=1` or use `--reset-then-reuse-values`
 so the required `podDisruptionBudget` block is present.
+
+## Webhook Satellite
+
+Set `webhookSatellite.enabled=true` (default `false`) to deploy the extracted
+stateless `eshu-webhook` provider edge alongside (or ahead of retiring) the
+legacy in-tree `webhookListener` (Refs `eshu-hq/eshu-deploy#35`,
+`eshu-hq/eshu-webhook#33`). Leaving `webhookSatellite.enabled=false` keeps
+default renders unchanged; legacy `webhookListener` remains available for
+rollback until live cutover verification completes (`eshu-hq/eshu-deploy#36`).
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `webhookSatellite.enabled` | `false` | Opt-in switch for the extracted `eshu-webhook` Deployment, Service, ServiceAccount, PDB, and ServiceMonitor. |
+| `webhookSatellite.image` | `ghcr.io/eshu-hq/eshu-webhook:v0.1.0@sha256:...` | Distroless image repository, tag, and optional `sha256` digest pin. |
+| `webhookSatellite.serviceAccount.create` | `true` | Creates a dedicated `<release>-webhook-satellite` ServiceAccount. When `false`, `serviceAccount.name` is required. |
+| `webhookSatellite.serviceAccount.automountServiceAccountToken` | `false` | Rendered explicitly as a boolean on both the ServiceAccount and the Pod spec so the public webhook edge never mounts Kubernetes API tokens by default. |
+| `webhookSatellite.intake.url` | `""` | Core intake base URL (`ESHU_WEBHOOK_INTAKE_URL`). Required when enabled. |
+| `webhookSatellite.intake.secretName` | `""` | Dedicated Secret carrying the intake bearer token (`ESHU_WEBHOOK_INTAKE_TOKEN`). Required when enabled; fails closed if unset or set to `apiAuth.secretName` (`eshu-api-auth`). |
+| `webhookSatellite.intake.secretKey` | `intake-token` | Key inside `webhookSatellite.intake.secretName`. Required non-empty when enabled. |
+
+**Security and isolation.** The Deployment runs the distroless `eshu-webhook`
+container with `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`,
+`readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`,
+`capabilities.drop: [ALL]`, and `seccompProfile.type: RuntimeDefault`.
+Provider secrets (`github`, `gitlab`, `bitbucket`, `awsFreshness`,
+`gcpFreshness`, `pagerDuty`, `jira`) mount via `secretKeyRef`, and
+`webhookSatellite.gcpFreshness.oidc` renders `ESHU_GCP_FRESHNESS_OIDC_AUDIENCE`
+and `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`. Liveness probes `GET /healthz` and
+readiness probes `GET /readyz` on port `http` (`8080`). Its
+`PodDisruptionBudget` follows the shared `podDisruptionBudget.maxUnavailable`
+and `unhealthyPodEvictionPolicy: AlwaysAllow` contract.
+
+**In-cluster `/metrics` scraping.** `service-webhook-satellite.yaml` exposes
+port `http` (`8080`) on a `ClusterIP` Service only; no `Ingress` or `HTTPRoute`
+exposes `/metrics`. When `observability.prometheus.enabled=true` and
+`observability.prometheus.serviceMonitor.enabled=true`, `servicemonitor.yaml`
+renders `ServiceMonitor/<release>-webhook-satellite-metrics` scraping
+`path: /metrics` on `port: http` using the shared `interval`, `scrapeTimeout`,
+and `labels` values.

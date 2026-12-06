@@ -1,0 +1,22 @@
+{{- if .Values.webhookSatellite.enabled }}
+# Extracted eshu-webhook ClusterIP Service (Refs eshu-hq/eshu-webhook#33,
+# eshu-hq/eshu-deploy#35). Exposes port http (8080) cluster-internally for
+# provider routing and Prometheus /metrics scraping; /metrics stays off public
+# routes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "eshu.webhookSatelliteFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: webhook-satellite
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "eshu.webhookSatelliteSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.webhookSatellite.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}
