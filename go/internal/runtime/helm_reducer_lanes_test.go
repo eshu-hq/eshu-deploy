@@ -175,7 +175,7 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 	wantLaneCounts := map[string]int{
 		"reducer-vuln-impact": 2,
 		"reducer-code-search": 16,
-		"reducer-cloud-infra": 37,
+		"reducer-cloud-infra": 38,
 		"reducer-correlation": 19,
 	}
 	seenDomains := make(map[string]string, 74)
