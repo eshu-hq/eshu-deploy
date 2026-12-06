@@ -173,10 +173,12 @@ ORDER BY w.scope_id;
 
 ## 5. Audit and retire superseded or unsplit ingestion scopes
 
-Compare every currently active scope for the collector kind against all enabled
-collector instances of that kind (not only the single newly cut-over satellite),
-so multi-instance topologies (for example, per-account AWS collectors or sharded
-alert collectors) and not-yet-planned scopes are never misclassified as stale:
+Wait until **every** enabled collector instance of `<collector-kind>` has
+completed at least one planning pass (not only the newly cut-over satellite)
+before judging scopes stale. Then compare every currently active scope for the
+collector kind against all enabled collector instances of that kind so
+multi-instance topologies (for example, per-account AWS collectors or sharded
+alert collectors) are not misclassified:
 
 ```sql
 WITH enabled_instances AS (
@@ -189,11 +191,11 @@ latest_completed_producer AS (
     SELECT DISTINCT ON (w.scope_id)
         w.scope_id,
         w.collector_instance_id,
-        w.completed_at
+        w.last_completed_at
     FROM workflow_work_items AS w
     WHERE w.collector_kind = '<collector-kind>'
       AND w.status = 'completed'
-    ORDER BY w.scope_id, w.completed_at DESC
+    ORDER BY w.scope_id, w.last_completed_at DESC
 ),
 pending_enabled_plan AS (
     SELECT DISTINCT w.scope_id
@@ -201,7 +203,7 @@ pending_enabled_plan AS (
     JOIN enabled_instances AS ei
         ON ei.instance_id = w.collector_instance_id
     WHERE w.collector_kind = '<collector-kind>'
-      AND w.status IN ('pending', 'claimed', 'running')
+      AND w.status IN ('pending', 'claimed', 'retrying')
 )
 SELECT
     s.scope_id,
@@ -236,12 +238,14 @@ Handle the results according to scope shape:
 | --- | --- | --- |
 | `owned_by_target_satellite` (same `scope_id` preserved) | The new satellite completed work on this `scope_id`. | No scope cleanup needed. The new active generation supersedes the old generation automatically, and the reducer's generation-retention runner prunes old generations. |
 | `owned_by_other_enabled_instance` or `planned_by_enabled_instance` | Another enabled collector instance of `<collector-kind>` owns this scope, or an enabled instance has already planned work for it that has not finished yet. | Do **not** retire. Wait for pending work to complete and re-run the audit query if verifying a newly planned scope. |
+| `stale_or_unsplit` still targeted by an enabled instance that has not planned yet | An enabled instance's configuration targets this `scope_id`, but the coordinator has not yet minted its first work item (so neither CTE sees it). | Do **not** retire. Wait for that enabled instance's planning pass to complete and re-run the audit query so it moves to `owned_by_*` or `planned_by_enabled_instance`. |
 | `stale_or_unsplit` with coordinator shard retirement (for example, sharded security-alert org scopes) | An unsplit base scope or retired shard scope has no enabled producer after a split or merge. | Confirm the coordinator planned and activated a retirement generation for the old scope; wait one reconcile cycle and re-run the inventory query. |
-| `stale_or_unsplit` with no enabled producer (for example, legacy unsplit Terraform state or renamed cloud/cluster scopes) | No enabled collector instance owns or plans the old `scope_id`, so its `active_generation_id` will never be superseded on its own. | Verify no enabled instance config still targets this scope, record the exact `scope_id` and `active_generation_id` list, back up Postgres, and retire those scopes using the core-owned retirement/cleanup procedure in `eshu-hq/eshu` during a tracked maintenance window. |
+| `stale_or_unsplit` with no enabled producer (for example, legacy unsplit Terraform state or renamed cloud/cluster scopes) | Confirmed against all enabled instance configs that no configured collector targets the old `scope_id`, so its `active_generation_id` will never be superseded on its own. | Record the exact `scope_id` and `active_generation_id` list, back up Postgres, and retire those scopes using the core-owned retirement/cleanup procedure in `eshu-hq/eshu` during a tracked maintenance window. |
 
-Re-run the audit query after retirement until zero active `ingestion_scopes`
-rows for `<collector-kind>` report `stale_or_unsplit` (every remaining active
-scope is owned or planned by an enabled collector instance).
+Re-run the audit query once every enabled instance has planned and confirmed
+orphan scopes are retired: zero active `ingestion_scopes` rows for
+`<collector-kind>` should remain in `stale_or_unsplit` without an enabled
+producer.
 
 ## 6. Enable the reducer producer-activation consumer
 
