@@ -67,3 +67,5 @@ Unsupported graph backends are not official.
 6. [Hosted Operations Runbook](../../operate/hosted-operations-runbook.md) for
    Compose, API/MCP, Kubernetes, GitOps, and steady-state proof order.
 7. [Production Checklist](production-checklist.md) before exposing the service.
+8. [Collector Cutover Hygiene](collector-cutover-hygiene.md) when migrating
+   from legacy in-tree collectors to extracted satellites.

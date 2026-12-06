@@ -1,6 +1,7 @@
 {{- $lanes := default (list) .Values.resolutionEngine.lanes -}}
 {{- $maintenance := default (dict) .Values.resolutionEngine.maintenance -}}
 {{- $maintenanceEnabled := default false $maintenance.enabled -}}
+{{- $producerActivationConsumerEnabled := default false .Values.resolutionEngine.producerActivationConsumerEnabled -}}
 {{- if and .Values.resolutionEngine.enabled (eq (len $lanes) 0) }}
 apiVersion: apps/v1
 kind: Deployment
@@ -58,6 +59,8 @@ spec:
               value: "1"
             - name: NEO4J_URI
               value: {{ .Values.neo4j.uri | quote }}
+            - name: ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED
+              value: {{ ternary "true" "false" $producerActivationConsumerEnabled | quote }}
             {{- include "eshu.renderContentStoreEnv" . | nindent 12 }}
             {{- include "eshu.renderConnectionTuningEnv" .Values.resolutionEngine.connectionTuning | nindent 12 }}
             {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "resolution-engine") | nindent 12 }}
@@ -183,6 +186,11 @@ spec:
               value: "false"
             - name: ESHU_SECRET_LINES_REPAIR_ENABLED
               value: "false"
+            - name: ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED
+              value: "false"
+            {{- else }}
+            - name: ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED
+              value: {{ ternary "true" "false" $producerActivationConsumerEnabled | quote }}
             {{- end }}
             {{- include "eshu.renderContentStoreEnv" $root | nindent 12 }}
             {{- include "eshu.renderConnectionTuningEnv" $connectionTuning | nindent 12 }}
@@ -303,6 +311,8 @@ spec:
               value: "0"
             - name: ESHU_REDUCER_MAINTENANCE_ENABLED
               value: "true"
+            - name: ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED
+              value: {{ ternary "true" "false" $producerActivationConsumerEnabled | quote }}
             {{- include "eshu.renderContentStoreEnv" $root | nindent 12 }}
             {{- include "eshu.renderConnectionTuningEnv" $maintenanceConnectionTuning | nindent 12 }}
             {{- include "eshu.renderOtelEnv" (dict "Values" $root.Values "component" "resolution-engine") | nindent 12 }}

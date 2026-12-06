@@ -41,6 +41,13 @@ guidance belong in the public Kubernetes docs.
   empty `lanes`, reserved lane name `maintenance`, or conflicting worker/claim/
   maintenance env overrides. `ci/reducer-four-plus-one-lanes.values.yaml`
   defines the canonical 4+1 layout across all 74 reducer domains.
+- `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
+  boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
+  Deployment (or solely onto `eshu-resolution-engine-maintenance` when
+  `resolutionEngine.maintenance.enabled=true`, while worker lanes stay pinned
+  to `"false"`). Raw `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` overrides in
+  `env`, `resolutionEngine.env`, `resolutionEngine.lanes[].env`, or
+  `resolutionEngine.maintenance.env` fail closed.
 - Production Postgres DSNs should use `contentStore.secretName` and
   `contentStore.dsnKey`; inline `contentStore.dsn` is for local-only or private
   operator contexts.

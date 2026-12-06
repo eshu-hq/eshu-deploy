@@ -146,6 +146,33 @@ When enabled:
   (`reducer-vuln-impact`, `reducer-code-search`, `reducer-cloud-infra`,
   `reducer-correlation`) plus the isolated maintenance Deployment.
 
+### Producer-Activation Consumer (`resolutionEngine.producerActivationConsumerEnabled`)
+
+Set `resolutionEngine.producerActivationConsumerEnabled=true` (default `false`)
+to enable the reducer's cross-scope producer-activation consumer
+(`ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED`). When enabled, newly activated
+`state_snapshot:*` generations reopen matching AWS drift runs immediately instead
+of waiting for the 24-hour audit leg.
+
+- **Single Deployment (`lanes=[]`) and legacy custom lanes
+  (`maintenance.enabled=false`):** renders
+  `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` as `"true"` or `"false"` on every
+  rendered resolution-engine Deployment.
+- **4+1 lanes (`maintenance.enabled=true`):** renders
+  `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` from the value only on the
+  singleton `eshu-resolution-engine-maintenance` Deployment (which runs
+  `ESHU_REDUCER_MAINTENANCE_ENABLED=true`). Worker lane Deployments stay pinned
+  to `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED=false` alongside the other
+  maintenance-loop toggles.
+- **Fail-closed guards:** `values.schema.json` requires a boolean, and template
+  validation rejects raw `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` entries in
+  `env`, `resolutionEngine.env`, `resolutionEngine.lanes[].env`, and
+  `resolutionEngine.maintenance.env` so container environments never receive
+  duplicate or conflicting entries.
+
+See [Collector Cutover Hygiene](collector-cutover-hygiene.md) for enabling this
+flag alongside satellite collector cutovers.
+
 Performance Impact Declaration: reducer lanes change queue claims from one
 optional domain equality to an optional `ANY(text[])` allowlist over
 `fact_work_items`. Expected cardinality is unchanged per lane. Stop threshold:

@@ -45,3 +45,6 @@ probably wrong. Point it at your `eshu` checkout and try again.
 - [Argo CD and GitOps](../kubernetes/argocd.md) — sync from Git.
 - [Run an extracted collector](../kubernetes/run-an-extracted-collector.md) —
   add one collector at a time.
+- [Collector cutover hygiene](../kubernetes/collector-cutover-hygiene.md) —
+  retire legacy collector instances and superseded or unsplit ingestion scopes
+  when cutting over to satellites.

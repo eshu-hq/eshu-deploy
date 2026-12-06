@@ -316,7 +316,11 @@ refused in this mode, so one collector never inherits another's secret.
   release survives in the pod.
 - **Remove an activation:** delete its entry. The chart stops rendering its
   Deployment, Service and PodDisruptionBudget, and the coordinator pod restarts
-  without it.
+  without it. When replacing a legacy in-tree collector or changing scope
+  granularity, follow
+  [Collector Cutover Hygiene](collector-cutover-hygiene.md) to drain leases,
+  retire unclaimed legacy work items, and clean up superseded or unsplit
+  `ingestion_scopes` rows.
 - **Revoke a component:** add its ID to `revokeIds` (or its publisher to
   `revokePublishers`). Install then refuses it, so the `reconcile-<instanceId>`
   init container on the worker (and `reconcile-activations` on the coordinator)
