@@ -32,6 +32,74 @@ func assertHelmPDBDrainSpec(t *testing.T, pdb helmManifest, wantMaxUnavailable i
 	}
 }
 
+func writeComponentExtensionCollectorPDBValues(t *testing.T, coordinatorExtraYAML, rootExtraYAML string) string {
+	t.Helper()
+
+	valuesPath := filepath.Join(t.TempDir(), "component-extension-pdb.yaml")
+	values := `
+contentStore:
+  dsn: postgresql://eshu:secret@postgres:5432/eshu
+neo4j:
+  auth:
+    secretName: ""
+workflowCoordinator:
+  enabled: true
+  deploymentMode: active
+  claimsEnabled: true
+  extraVolumes:
+    - name: component-registry
+      persistentVolumeClaim:
+        claimName: eshu-component-registry
+  extraVolumeMounts:
+    - name: component-registry
+      mountPath: /data/.eshu/components
+` + coordinatorExtraYAML + `
+componentExtensionCollector:
+  enabled: true
+  instanceId: pagerduty-reference
+  componentHome: /data/.eshu/components
+  trustMode: allowlist
+  allowIds: dev.eshu.examples.pagerduty
+  allowPublishers: eshu-hq
+  extensionEgressPolicyJSON: '{"mode":"restricted","extensions":[{"component_id":"dev.eshu.examples.pagerduty","decision":"allow"}]}'
+  extraVolumes:
+    - name: component-registry
+      persistentVolumeClaim:
+        claimName: eshu-component-registry
+  extraVolumeMounts:
+    - name: component-registry
+      mountPath: /data/.eshu/components
+` + rootExtraYAML
+	if err := os.WriteFile(valuesPath, []byte(values), 0o600); err != nil {
+		t.Fatalf("write values: %v", err)
+	}
+	return valuesPath
+}
+
+func isExpectedPDBMaxUnavailableExpr(fileName, val string) bool {
+	if !strings.HasPrefix(val, "{{") || !strings.HasSuffix(val, "}}") {
+		return false
+	}
+	inner := strings.TrimPrefix(val, "{{")
+	inner = strings.TrimPrefix(inner, "-")
+	inner = strings.TrimSuffix(inner, "}}")
+	inner = strings.TrimSuffix(inner, "-")
+	inner = strings.TrimSpace(inner)
+	if fileName == "pdb-extracted-api.yaml" {
+		return inner == ".Values.extractedApi.podDisruptionBudget.maxUnavailable" ||
+			inner == "$.Values.extractedApi.podDisruptionBudget.maxUnavailable"
+	}
+	return inner == ".Values.podDisruptionBudget.maxUnavailable" ||
+		inner == "$.Values.podDisruptionBudget.maxUnavailable"
+}
+
+func expectedPDBMaxUnavailablePath(fileName string) string {
+	if fileName == "pdb-extracted-api.yaml" {
+		return "extractedApi.podDisruptionBudget.maxUnavailable"
+	}
+	return "podDisruptionBudget.maxUnavailable"
+}
+
 func collectHelmPDBs(manifests []helmManifest) []helmManifest {
 	var pdbs []helmManifest
 	for _, manifest := range manifests {
@@ -110,43 +178,7 @@ func TestHelmComponentAndOptionalPDBsAllowSingleReplicaDrain(t *testing.T) {
 	t.Run("component-extension-collector single worker", func(t *testing.T) {
 		t.Parallel()
 
-		valuesPath := filepath.Join(t.TempDir(), "component-extension-pdb.yaml")
-		values := []byte(`
-contentStore:
-  dsn: postgresql://eshu:secret@postgres:5432/eshu
-neo4j:
-  auth:
-    secretName: ""
-workflowCoordinator:
-  enabled: true
-  deploymentMode: active
-  claimsEnabled: true
-  extraVolumes:
-    - name: component-registry
-      persistentVolumeClaim:
-        claimName: eshu-component-registry
-  extraVolumeMounts:
-    - name: component-registry
-      mountPath: /data/.eshu/components
-componentExtensionCollector:
-  enabled: true
-  instanceId: pagerduty-reference
-  componentHome: /data/.eshu/components
-  trustMode: allowlist
-  allowIds: dev.eshu.examples.pagerduty
-  allowPublishers: eshu-hq
-  extensionEgressPolicyJSON: '{"mode":"restricted","extensions":[{"component_id":"dev.eshu.examples.pagerduty","decision":"allow"}]}'
-  extraVolumes:
-    - name: component-registry
-      persistentVolumeClaim:
-        claimName: eshu-component-registry
-  extraVolumeMounts:
-    - name: component-registry
-      mountPath: /data/.eshu/components
-`)
-		if err := os.WriteFile(valuesPath, values, 0o600); err != nil {
-			t.Fatalf("write values: %v", err)
-		}
+		valuesPath := writeComponentExtensionCollectorPDBValues(t, "", "")
 		manifests := renderHelmChart(t, "-f", valuesPath)
 		pdb := requireHelmManifest(t, manifests, "PodDisruptionBudget", "eshu-component-extension-collector")
 		assertHelmPDBDrainSpec(t, pdb, 1)
@@ -210,6 +242,47 @@ func TestHelmPDBMaxUnavailableOverrideAndValidation(t *testing.T) {
 		assertHelmPDBDrainSpec(t, pdb, 2)
 	})
 
+	t.Run("override propagates to optional collectors", func(t *testing.T) {
+		t.Parallel()
+
+		const jiraInstanceYAML = `  collectorInstances:
+    - instance_id: jira-primary
+      collector_kind: jira
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - provider: jira_cloud
+            scope_id: jira:site:example
+            site_id: example.atlassian.net
+            base_url: https://example.atlassian.net
+            email_env: JIRA_EMAIL
+            token_env: JIRA_API_TOKEN
+            jql: project = OPS ORDER BY updated ASC
+`
+		valuesPath := writeComponentExtensionCollectorPDBValues(
+			t,
+			jiraInstanceYAML,
+			"jiraCollector:\n  enabled: true\n  instanceId: jira-primary\n"+jiraInstanceYAML,
+		)
+		manifests := renderHelmChart(
+			t,
+			"-f", valuesPath,
+			"--set", "podDisruptionBudget.maxUnavailable=2",
+		)
+		for _, name := range []string{
+			"eshu-jira-collector",
+			"eshu-component-extension-collector",
+		} {
+			pdb := requireHelmManifest(t, manifests, "PodDisruptionBudget", name)
+			assertHelmPDBDrainSpec(t, pdb, 2)
+		}
+		for _, each := range collectHelmPDBs(manifests) {
+			assertHelmPDBDrainSpec(t, each, 2)
+		}
+	})
+
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -260,26 +333,52 @@ func TestHelmPDBTemplatesNeverEmitMinAvailable(t *testing.T) {
 		}
 
 		// Split on YAML document separators so each PDB block in pdb.yaml is
-		// checked individually.
+		// checked individually using non-comment lines only.
 		for idx, block := range strings.Split(content, "\n---") {
-			if !strings.Contains(block, "kind: PodDisruptionBudget") {
+			var codeLines []string
+			hasKindPDB := false
+			for _, line := range strings.Split(block, "\n") {
+				trimmed := strings.TrimSpace(line)
+				if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "{{/*") {
+					continue
+				}
+				codeLine := trimmed
+				if hashIdx := strings.Index(codeLine, "#"); hashIdx >= 0 {
+					codeLine = strings.TrimSpace(codeLine[:hashIdx])
+				}
+				if codeLine == "" {
+					continue
+				}
+				if codeLine == "kind: PodDisruptionBudget" {
+					hasKindPDB = true
+				}
+				codeLines = append(codeLines, codeLine)
+			}
+			if !hasKindPDB {
 				continue
 			}
 			totalPDBBlocks++
-			for _, line := range strings.Split(block, "\n") {
-				trimmed := strings.TrimSpace(line)
-				if strings.HasPrefix(trimmed, "#") {
-					continue
+			var sawMaxUnavailable, hasEvictionPolicy bool
+			for _, codeLine := range codeLines {
+				if strings.HasPrefix(codeLine, "minAvailable:") {
+					t.Errorf("%s block %d sets %q; use maxUnavailable instead", entry.Name(), idx, codeLine)
 				}
-				if strings.HasPrefix(trimmed, "minAvailable:") {
-					t.Errorf("%s block %d sets %q; use maxUnavailable instead", entry.Name(), idx, trimmed)
+				if val, ok := strings.CutPrefix(codeLine, "maxUnavailable:"); ok {
+					sawMaxUnavailable = true
+					val = strings.TrimSpace(val)
+					if !isExpectedPDBMaxUnavailableExpr(entry.Name(), val) {
+						t.Errorf("%s block %d sets maxUnavailable to %q; want template action referencing %s", entry.Name(), idx, val, expectedPDBMaxUnavailablePath(entry.Name()))
+					}
+				}
+				if codeLine == "unhealthyPodEvictionPolicy: AlwaysAllow" {
+					hasEvictionPolicy = true
 				}
 			}
-			if !strings.Contains(block, "maxUnavailable:") {
-				t.Errorf("%s block %d missing maxUnavailable", entry.Name(), idx)
+			if !sawMaxUnavailable {
+				t.Errorf("%s block %d missing non-comment maxUnavailable template action referencing %s", entry.Name(), idx, expectedPDBMaxUnavailablePath(entry.Name()))
 			}
-			if !strings.Contains(block, "unhealthyPodEvictionPolicy: AlwaysAllow") {
-				t.Errorf("%s block %d missing unhealthyPodEvictionPolicy: AlwaysAllow", entry.Name(), idx)
+			if !hasEvictionPolicy {
+				t.Errorf("%s block %d missing non-comment unhealthyPodEvictionPolicy: AlwaysAllow", entry.Name(), idx)
 			}
 		}
 	}
