@@ -178,7 +178,7 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 		"reducer-cloud-infra": 38,
 		"reducer-correlation": 19,
 	}
-	seenDomains := make(map[string]string, 74)
+	seenDomains := make(map[string]string, 75)
 	workerDisableEnvs := []string{
 		"ESHU_REDUCER_MAINTENANCE_ENABLED",
 		"ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED",
@@ -224,6 +224,9 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 	}
 	if len(seenDomains) != 75 {
 		t.Fatalf("total unique domains across 4 worker lanes = %d, want 75", len(seenDomains))
+	}
+	if gotLane, ok := seenDomains["terraform_state_cloud_materialization"]; !ok || gotLane != "reducer-cloud-infra" {
+		t.Fatalf("terraform_state_cloud_materialization assigned to lane %q (present=%v), want reducer-cloud-infra", gotLane, ok)
 	}
 
 	maintDep := requireHelmManifest(t, manifests, "Deployment", "eshu-resolution-engine-maintenance")
