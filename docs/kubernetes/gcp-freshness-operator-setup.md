@@ -2,14 +2,14 @@
 
 This page walks an operator through provisioning the Google Cloud side of the
 GCP change feed — a Cloud Asset Inventory (CAI) feed, a Pub/Sub topic, and a
-push subscription — and enabling it on the Eshu side. Eshu's webhook listener
-verifies Pub/Sub's own OIDC push token directly (issue #4659), so a native
+push subscription — and enabling it on the Eshu side. Eshu's webhook satellite
+verifies Pub/Sub's own OIDC push token directly, so a native
 push subscription can point straight at `/webhook/gcp-freshness`; no
 intermediary forwarder is required. It complements
 [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md),
-which documents the chart's `webhookListener.gcpFreshness` block, and
+which documents the chart's `webhookSatellite.gcpFreshness` block, and
 [Environment Variables — Collectors](../../reference/environment-collectors.md),
-which documents the webhook listener's `ESHU_GCP_FRESHNESS_*` variables.
+which documents the `ESHU_GCP_FRESHNESS_*` variables.
 
 All identifiers below (`PLACEHOLDER-PROJECT`, `PLACEHOLDER-ORG-ID`, feed and
 topic names, hostnames) are examples. Substitute your own values; do not copy
@@ -19,7 +19,7 @@ these literally into a live environment.
 
 A CAI feed watches asset changes across an org, folder, or project and
 publishes a notification to a Pub/Sub topic for every matching change. Eshu's
-webhook listener exposes `/webhook/gcp-freshness` to receive that
+webhook satellite (`eshu-webhook`) exposes `/webhook/gcp-freshness` to receive that
 notification as a bounded, coalesced **freshness trigger** — a wake-up signal
 that tells the workflow coordinator to fan out a targeted rescan to every
 configured GCP collector scope matching the notification's
@@ -50,9 +50,8 @@ either is sufficient:
    [Eshu-side configuration](#eshu-side-configuration) below for the
    `oidc.audience` / `oidc.allowedServiceAccountEmail` values.
 2. **Shared bearer token**: a static token sent as
-   `X-Eshu-GCP-Freshness-Token` or `Authorization: Bearer <token>`
-   (`go/cmd/webhook-listener/gcp_freshness_handler.go`,
-   `validGCPFreshnessToken`), compared with a constant-time check. This
+   `X-Eshu-GCP-Freshness-Token` or `Authorization: Bearer <token>`,
+   compared with a constant-time check. This
    remains useful if you already have infrastructure that injects the shared
    token — for example a proxy or forwarder in front of Eshu, or a
    non-Pub/Sub caller replaying stored deliveries.
@@ -138,7 +137,7 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 ### 5. Create the push subscription
 
-Point the subscription's push endpoint directly at Eshu's webhook listener.
+Point the subscription's push endpoint directly at Eshu's webhook satellite.
 `--push-auth-service-account` tells Pub/Sub which service account to mint
 OIDC tokens for; `--push-auth-token-audience` sets the token's `aud` claim,
 which must match `oidc.audience` in
@@ -193,8 +192,11 @@ token rather than a static credential. You only need the audience string
 email (from [step 4](#4-create-a-least-privilege-push-service-account)).
 
 ```yaml
-webhookListener:
+webhookSatellite:
   enabled: true
+  intake:
+    url: http://eshu-webhook-intake:8080
+    secretName: PLACEHOLDER-WEBHOOK-INTAKE-SECRET
   gcpFreshness:
     enabled: true
     path: /webhook/gcp-freshness
@@ -225,8 +227,11 @@ kubectl create secret generic PLACEHOLDER-GCP-FRESHNESS-SECRET \
 ```
 
 ```yaml
-webhookListener:
+webhookSatellite:
   enabled: true
+  intake:
+    url: http://eshu-webhook-intake:8080
+    secretName: PLACEHOLDER-WEBHOOK-INTAKE-SECRET
   gcpFreshness:
     enabled: true
     path: /webhook/gcp-freshness
@@ -236,12 +241,13 @@ webhookListener:
 
 `secretName` must reference the Secret created above; `tokenKey` must match
 the key used in `--from-literal`. The chart renders this token read-only into
-the webhook-listener Deployment via `secretKeyRef` and does not log it. The
-Ingress path is only rendered when `gcpFreshness.enabled=true`, so the route
-stays entirely absent from the deployment until an operator opts into at
-least one auth path. See
-[Helm Collector and Webhook Values](helm-collector-and-webhook-values.md#webhook-listener)
-for the full `webhookListener` contract.
+the webhook-satellite Deployment via `secretKeyRef` and does not log it. Route
+`/webhook/gcp-freshness` to the `<release>-webhook-satellite` Service only when
+an operator-managed Ingress or Gateway exposes the satellite externally, and
+note that `oidc` support in `eshu-webhook` requires a post-`v0.1.0` image build
+or tagged release (`eshu-hq/eshu-webhook#51`). See
+[Helm Collector and Webhook Values](helm-collector-and-webhook-values.md#webhook-satellite)
+for the full `webhookSatellite` contract.
 
 Only the GCP collector's own workflow claim path (its `instanceId` and
 `collectorInstances` entry, documented in
@@ -303,8 +309,8 @@ nothing about OIDC support requires removing it.
 
 Trigger a change to a resource matching your feed's asset-type filter (for
 example, add a label to a tracked Compute Engine instance), then check the
-freshness metrics (emitted by the webhook listener, or by the intake host the
-satellite submits to; see [Who emits what](#who-emits-what) below):
+freshness metrics (emitted by the core intake host that the satellite submits
+to; see [Who emits what](#who-emits-what) below):
 
 ```promql
 sum(rate(eshu_dp_gcp_freshness_events_total[5m])) by (kind, action, auth_path)
@@ -312,28 +318,19 @@ sum(rate(eshu_dp_gcp_freshness_events_total[5m])) by (kind, action, auth_path)
 
 `eshu_dp_gcp_freshness_events_total` is labeled by bounded `kind`
 (`asset_change`, `asset_deleted`, or `unknown`), `action`, and `auth_path`.
-From the in-tree webhook listener, `action` is one of `intake_stored`,
-`intake_coalesced`, `intake_ignored`, `intake_rejected`, or `intake_failed`,
-and `auth_path` is `shared_token`, `oidc`, or `none` — which accepted auth
-path, if any, authenticated the request; never a raw header, token, or claim
-value. Other emitters report a different action set and `auth_path="n/a"`;
-see [Who emits what](#who-emits-what). The
+From the core intake host (`webhook-intake`), `action` is one of `intake_stored`,
+`intake_coalesced`, or `intake_failed`, and `auth_path` is `n/a` because
+provider authentication happens at the webhook satellite rather than the
+internal intake host. The
 [Telemetry Coverage Contract](../../observability/telemetry-coverage.md) and
 [Metrics — Ingestion and Collectors](../../reference/telemetry/metrics-ingestion-collectors.md)
 hold the full metric contract. A rising `intake_stored`/`intake_coalesced`
-count after a tracked change confirms deliveries are reaching the endpoint,
-whichever emitter reports it. On the listener, that count also means the
-requests authenticated successfully, and `auth_path` confirms which mechanism
-is actually being used, so you can tell an OIDC-only setup is really
-authenticating over OIDC rather than an unexpectedly-still-configured shared
-token. Behind the satellite, authentication happens in the satellite and
-`auth_path` reads `n/a`.
+count after a tracked change confirms deliveries are reaching the endpoint.
 
 The very first delivery to a newly created subscription is a benign
-Pub/Sub welcome message, not an asset notification; the route acknowledges it
-and, on the listener, records `action="intake_ignored"` rather than treating it
-as malformed. Do not use that first delivery alone as your confirmation
-signal — wait for a real tracked-resource change.
+Pub/Sub welcome message, not an asset notification; the satellite acknowledges it
+without forwarding a trigger to intake. Do not use that first delivery alone as
+your confirmation signal — wait for a real tracked-resource change.
 
 #### Who emits what
 
@@ -342,22 +339,15 @@ a different action set. Read the query with that in mind:
 
 | Emitter | Actions | `auth_path` |
 | --- | --- | --- |
-| In-tree webhook listener (the chart still deploys it) | `intake_stored`, `intake_coalesced`, `intake_ignored`, `intake_rejected`, `intake_failed` | the real path: `shared_token`, `oidc`, or `none` |
-| Core intake host (`webhook-intake`), the satellite's submit target; needs an eshu build that includes eshu-hq/eshu#9829 (eshu#9814) | `intake_stored`, `intake_coalesced`, `intake_failed` | always `n/a` |
+| Core intake host (`webhook-intake`), the satellite's submit target | `intake_stored`, `intake_coalesced`, `intake_failed` | always `n/a` |
 | Coordinator handoff loop | handoff and claim actions (`handoff_created`, `handoff_claimed`, `handoff_skipped`, `handoff_failed`, `claim_reclaimed`) | always `n/a` |
 
 `auth_path="n/a"` on the intake host is deliberate: the host is not the hop that
 authenticates the provider's push. Its caller is the satellite, which presents
 the intake bearer, so the host cannot know whether the provider used OIDC or a
-shared token. The host does not emit `intake_rejected` or `intake_ignored`:
-provider-edge rejects (a bad token or an unsupported payload) and the first
-welcome-message ignore happen in the satellite, which emits no metrics yet
-([eshu-webhook#33](https://github.com/eshu-hq/eshu-webhook/issues/33)). Until
-that lands, a real `auth_path`, `intake_rejected`, and `intake_ignored` come
-only from the listener. After a cutover from the listener to the satellite,
-expect those three to go quiet: that is the emitter set changing, not
-deliveries stopping. Keep alerting on `intake_failed` and on the stored and
-coalesced rate, which both emitters share.
+shared token. Alert on `intake_failed` and watch the stored and coalesced rate
+from the intake host, alongside edge request metrics on the satellite
+(`/metrics`, `eshu-hq/eshu-webhook#37`).
 
 A satellite-to-core rejection (a wrong or missing intake bearer, an oversized
 or malformed body, an invalid trigger) is not an `intake_rejected` action. The
@@ -376,9 +366,9 @@ Use `reason` (`auth_failed`, `body_too_large`, `invalid_body`, `empty_body`,
 Repeated notifications for the same `(parent_scope_kind, parent_scope_id,
 asset_type, location)` tuple within the same queued window collapse into one
 durable trigger row rather than creating duplicate rescans; `action="intake_coalesced"`
-in the metric above reflects this, from the listener and from the intake host
-alike. This is expected behavior when a resource changes multiple times in quick
-succession, not a sign of dropped events.
+in the metric above reflects this on the intake host. This is expected behavior
+when a resource changes multiple times in quick succession, not a sign of
+dropped events.
 
 ### Confirm a targeted rescan
 
@@ -415,26 +405,23 @@ first-delivery welcome message return `202`. If Eshu is misconfigured, expect
 dead-lettering (if configured) rather than quiet message loss — that is the
 signal to watch, not an absence of errors.
 
-**All deliveries return 401 / `intake_rejected` with an auth reason.** On the
-listener, check
-the webhook listener's structured logs for the request's auth path outcome
-(never the token or claim values themselves — see
-[Confirm events arrive](#confirm-events-arrive) for the bounded `auth_path`
-metric label). For the OIDC path, confirm `oidc.audience` exactly matches the
+**All deliveries return 401 with an auth reason.** Check
+the webhook satellite's structured logs for the request's auth path outcome
+(never the token or claim values themselves). For the OIDC path, confirm `oidc.audience` exactly matches the
 subscription's `--push-auth-token-audience` and `oidc.allowedServiceAccountEmail`
 exactly matches `--push-auth-service-account`; a scheme, trailing slash, or
 casing mismatch on the audience is a common cause. For the shared-token path,
 confirm the Secret referenced by
-`webhookListener.gcpFreshness.secretName`/`tokenKey` matches the literal
+`webhookSatellite.gcpFreshness.secretName`/`tokenKey` matches the literal
 token value the caller sends as `X-Eshu-GCP-Freshness-Token`. If you point a
 native push subscription directly at Eshu (no intermediary), a 401 here means
 neither path validated — it is not a forwarder problem, since there is no
 forwarder in that topology. If you do run a proxy, ingress, or load balancer
-in front of the webhook-listener pod, confirm it is not stripping the
+in front of the webhook-satellite pod, confirm it is not stripping the
 `Authorization` or `X-Eshu-GCP-Freshness-Token` header.
 
-For a rejection between the satellite and core, which does not produce
-`intake_rejected`, see [Who emits what](#who-emits-what).
+For a rejection between the satellite and core, check the intake metrics above
+(`eshu_dp_webhook_requests_total`).
 
 **No events arrive at all.** Confirm the subscription's push endpoint
 resolves and is reachable from Google's Pub/Sub infrastructure (a private or

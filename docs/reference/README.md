@@ -25,7 +25,7 @@ The chart source of truth is
 - [Runtime Values](../kubernetes/helm-runtime-values.md) — schema bootstrap,
   global env, connection tuning, reducer lanes, repo sync.
 - [Collector and Webhook Values](../kubernetes/helm-collector-and-webhook-values.md)
-  — workflow coordinator, optional collectors, webhook listener.
+  — workflow coordinator, optional collectors, webhook satellite.
 
 ## Settings you'll actually touch
 

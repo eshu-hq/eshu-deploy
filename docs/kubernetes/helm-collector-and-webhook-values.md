@@ -9,7 +9,6 @@ intake. Runtime ownership lives in
 | Block | Runtime | Work source | Default |
 | --- | --- | --- | --- |
 | `workflowCoordinator` | Workflow coordinator | collector instance config and claim scheduling | disabled |
-| `webhookListener` | Webhook listener | GitHub, GitLab, Bitbucket, AWS, PagerDuty, and Jira freshness deliveries | disabled |
 | `webhookSatellite` | Extracted `eshu-webhook` provider edge | GitHub, GitLab, Bitbucket, AWS, GCP, PagerDuty, and Jira webhook deliveries forwarded to core intake; see [Webhook Satellite](helm-runtime-values.md#webhook-satellite) | disabled |
 | `confluenceCollector` | Confluence collector | direct Confluence crawl scope | disabled |
 | `ociRegistryCollector` | OCI registry collector | direct target list | disabled |
@@ -84,7 +83,7 @@ coordinator's registry itself, so the volume values above stay empty. See
 | SBOM attestation | `instanceId`, `collectorInstances` with a `sbom_attestation` instance matching `instanceId`, `workflowCoordinator.collectorInstances` with an enabled claim-driven `sbom_attestation` instance | Fetches configured HTTP(S) SBOM documents or OCI referrer blobs and emits typed source facts. Attachment, subject mismatch, parse warnings, and verification status are reducer/read-surface concerns. |
 | Security alert | `instanceId`, `collectorInstances` with a `security_alert` instance matching `instanceId`, `workflowCoordinator.collectorInstances` with an enabled claim-driven `security_alert` instance | Fetches bounded GitHub Dependabot repository alert pages and emits only `security_alert.repository_alert` source facts. Target `token_env` values must resolve from `extraEnv` Secret refs; any `api_base_url` override must use HTTPS; repository names and tokens should stay out of public values files. |
 | PagerDuty | `instanceId`, `collectorInstances` with a `pagerduty` instance matching `instanceId`, `workflowCoordinator.collectorInstances` with an enabled claim-driven `pagerduty` instance | Fetches bounded PagerDuty incidents, log entries, related change events, and optional live service/integration config facts. Target `token_env` values must resolve from `extraEnv` Secret refs; any `api_base_url` override must use HTTPS; incident titles, service names, integration names, routing keys, PagerDuty URLs, and tokens should stay out of public values files. |
-| Jira | `instanceId`, `collectorInstances` with a `jira` instance matching `instanceId`, `workflowCoordinator.collectorInstances` with an enabled claim-driven `jira` instance | Polling-only mode enables `jiraCollector` and passes `token_env` plus optional `email_env` through `extraEnv` Secret refs. Webhook-enabled mode also enables `webhookListener.jira` with a matching `scopeId`; webhooks are freshness triggers only and polling remains the recovery path. |
+| Jira | `instanceId`, `collectorInstances` with a `jira` instance matching `instanceId`, `workflowCoordinator.collectorInstances` with an enabled claim-driven `jira` instance | Polling-only mode enables `jiraCollector` and passes `token_env` plus optional `email_env` through `extraEnv` Secret refs. Webhook-enabled mode also enables `webhookSatellite.jira` with a matching `scopeId`; webhooks are freshness triggers only and polling remains the recovery path. |
 | Vulnerability intelligence | `instanceId`, `collectorInstances` with a `vulnerability_intelligence` instance matching `instanceId`, `workflowCoordinator.collectorInstances` with an enabled claim-driven `vulnerability_intelligence` instance, digest-pinned `seed.image`, `componentId`/`componentVersion` matching the seeded manifest, `componentExtensionCollector.trustMode=allowlist` with `allowIds` carrying the component ID and `allowPublishers` carrying `eshu-hq`, `config.targets` listing every scope the coordinator plans | No in-tree producer remains: the host image runs the component-extension worker, seeded from the satellite release image through init containers that grant, install, and enable the component in a pod-local registry. Bounded source targets only (CISA KEV, FIRST EPSS, explicit NVD IDs or modified windows, OSV package-version queries, or derived owned-package targets). Name credentials with `api_key_env` and provide them through `extraEnv` Secret refs. See [Run An Extracted Collector](run-an-extracted-collector.md) for the seed contract. |
 | Component extension | `componentHome`, `trustMode=allowlist`, `allowIds` with at least one non-empty CSV token, `allowPublishers` with at least one non-empty CSV token, `extensionEgressPolicyJSON`, shared registry volume mounts for coordinator and worker | Runs verified claim-capable component activations through `/usr/local/bin/eshu-collector-component-extension`. Keep component config files, provider targets, and credentials in private mounts or Secrets; extension facts still enter through the collector commit boundary and reducers own graph truth. Strict trust mode is not charted until provenance verifier values are first-class chart inputs. |
 | Tempo | `instanceId`, `collectorInstances` with a matching enabled claim-driven `tempo` instance, `workflowCoordinator.collectorInstances` with an enabled claim-driven `tempo` instance, digest-pinned `seed.image`, `componentId`/`componentVersion` matching the seeded manifest, `componentExtensionCollector.allowIds` carrying the component ID, `host.scope` matching the planned Tempo scope | No in-tree producer remains: the host image runs the component-extension worker, seeded from the satellite release image through init containers that grant, install, and enable the component in a pod-local registry. Keep the activation `config.targets` in sync with the collector target and credentials in `extraEnv` Secret refs. See [Run An Extracted Collector](run-an-extracted-collector.md) for the seed contract. |
@@ -93,27 +92,33 @@ All optional collectors support `replicas`, `revisionHistoryLimit`, `resources`,
 Postgres connection tuning, global pod labels/annotations, and global
 scheduling values.
 
-## Webhook Listener
+## Webhook Satellite
 
-The webhook listener verifies provider secrets and writes durable refresh
-triggers to Postgres. It does not mount the repository workspace PVC and does
-not connect to the graph backend.
+The extracted `eshu-webhook` satellite verifies provider credentials and forwards
+refresh triggers to core intake (`webhookSatellite.intake.url` with a dedicated
+`webhookSatellite.intake.secretName` Secret). It does not mount the repository
+workspace PVC and does not connect to Postgres or the graph backend. See
+[Webhook Satellite](helm-runtime-values.md#webhook-satellite) for the full
+security, intake, and `/metrics` contract.
 
 Defaults: disabled, `maxBodyBytes=1048576`, empty `defaultBranch`, all
 providers disabled, provider paths `/webhooks/github`, `/webhooks/gitlab`,
 `/webhooks/bitbucket`, `/webhooks/aws/eventbridge`,
 `/webhook/gcp-freshness`, `/webhooks/pagerduty`, and `/webhooks/jira`.
 
-When enabled, at least one provider must be enabled and each enabled provider
-needs its Secret name. PagerDuty and Jira also require `scopeId`, which must
-match the configured claim-driven collector target allowed to receive the
-freshness wake-up. Webhook ingress renders only enabled provider paths as
-`Exact` paths to the webhook listener Service.
+When enabled, `webhookSatellite.intake.url`, `webhookSatellite.intake.secretName`
+(never `apiAuth.secretName`), and `webhookSatellite.intake.secretKey` are
+required, and each enabled provider needs its Secret name (and key). PagerDuty
+and Jira also require `scopeId`, matching the configured claim-driven collector
+target allowed to receive the freshness wake-up. The chart renders a cluster-internal
+`ClusterIP` Service (`<release>-webhook-satellite`) only; route only enabled
+provider paths when exposing it through an operator-managed Ingress or Gateway.
 
-`webhookListener.gcpFreshness` gates the GCP Cloud Asset Inventory (CAI)
+`webhookSatellite.gcpFreshness` gates the GCP Cloud Asset Inventory (CAI)
 change-feed intake route (`/webhook/gcp-freshness` by default). It is
-default-off like every other provider and requires `secretName` (the shared
-push token, mounted read-only via `secretKeyRef`) once enabled.
+default-off like every other provider and requires either `secretName` (the
+shared push token, mounted read-only via `secretKeyRef`) or `oidc.enabled=true`
+with both `oidc.audience` and `oidc.allowedServiceAccountEmail` once enabled.
 
 Current auth posture: the route accepts two independent, fail-closed auth
 paths — either is sufficient, and enabling one never weakens the other.
@@ -122,7 +127,7 @@ paths — either is sufficient, and enabling one never weakens the other.
   `Authorization: Bearer`), compared with a constant-time `hmac.Equal` check
   performed before the request body is read. Fails closed when no token is
   configured.
-- **Pub/Sub push OIDC** (`webhookListener.gcpFreshness.oidc`): validates the
+- **Pub/Sub push OIDC** (`webhookSatellite.gcpFreshness.oidc`): validates the
   Google-signed push token's signature against Google's public certs (via
   `google.golang.org/api/idtoken`), checks the `aud` claim against
   `oidc.audience`, and checks the token's `email` claim against
@@ -144,10 +149,11 @@ useful versus pointing a native push subscription directly at this route.
 
 Rendering fails for inactive workflow coordination with claim-driven collectors,
 empty collector instance lists, missing Confluence or Terraform-state required
-values, OCI registry with no targets, webhook listener with no provider,
-enabled webhook providers without Secret names, and PagerDuty or Jira webhook
-providers without `scopeId`. For GCP cloud, SBOM-attestation, provider
-security-alert,
+values, OCI registry with no targets, enabled `webhookSatellite` without dedicated
+intake settings or with `apiAuth.secretName` reuse or shadowed intake env vars,
+enabled webhook providers without Secret/key values (or missing GCP auth when
+`gcpFreshness.enabled=true`), and PagerDuty or Jira webhook providers without
+`scopeId`. For GCP cloud, SBOM-attestation, provider security-alert,
 PagerDuty, Jira, and vulnerability-intelligence collectors, rendering
 additionally fails when the
 collector-local instance list does not contain a matching enabled claim-driven

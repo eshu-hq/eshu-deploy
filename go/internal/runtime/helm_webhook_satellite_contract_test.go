@@ -421,3 +421,37 @@ webhookSatellite:
 		}
 	})
 }
+
+func TestHelmWebhookSatelliteIncidentFreshnessProviders(t *testing.T) {
+	t.Parallel()
+
+	valuesPath := writeWebhookSatelliteValues(t, `
+webhookSatellite:
+  enabled: true
+  intake:
+    url: http://eshu-webhook-intake:8080
+    secretName: eshu-webhook-intake
+    secretKey: intake-token
+  pagerDuty:
+    enabled: true
+    path: /webhooks/pagerduty
+    secretName: eshu-pagerduty-webhook
+    secretKey: secret
+    scopeId: pagerduty:account:example
+  jira:
+    enabled: true
+    path: /webhooks/jira
+    secretName: eshu-jira-webhook
+    secretKey: secret
+    scopeId: jira:site:example
+`)
+	manifests := renderHelmChart(t, "-f", valuesPath)
+	deployment := requireHelmManifest(t, manifests, "Deployment", "eshu-webhook-satellite")
+	env := helmEnvByName(requireHelmContainer(t, deployment, "webhook-satellite"))
+	assertHelmLiteralEnv(t, env, "ESHU_WEBHOOK_PAGERDUTY_PATH", "/webhooks/pagerduty")
+	assertHelmLiteralEnv(t, env, "ESHU_WEBHOOK_PAGERDUTY_SCOPE_ID", "pagerduty:account:example")
+	assertHelmLiteralEnv(t, env, "ESHU_WEBHOOK_JIRA_PATH", "/webhooks/jira")
+	assertHelmLiteralEnv(t, env, "ESHU_WEBHOOK_JIRA_SCOPE_ID", "jira:site:example")
+	assertHelmSecretEnv(t, env, "ESHU_WEBHOOK_PAGERDUTY_SECRET", "eshu-pagerduty-webhook", "secret")
+	assertHelmSecretEnv(t, env, "ESHU_WEBHOOK_JIRA_SECRET", "eshu-jira-webhook", "secret")
+}

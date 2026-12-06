@@ -901,7 +901,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Webhook listener request rate by outcome and reason. Rejected or errored requests at the edge mean change events never even reach trigger evaluation.",
+      "description": "Webhook request rate by outcome and reason. Rejected or errored requests at the edge mean change events never even reach trigger evaluation.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -939,7 +939,7 @@
           "refId": "A"
         }
       ],
-      "title": "Webhook Listener Requests",
+      "title": "Webhook Requests",
       "type": "timeseries"
     }
   ],

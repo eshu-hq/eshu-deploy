@@ -484,11 +484,10 @@ so the required `podDisruptionBudget` block is present.
 ## Webhook Satellite
 
 Set `webhookSatellite.enabled=true` (default `false`) to deploy the extracted
-stateless `eshu-webhook` provider edge alongside (or ahead of retiring) the
-legacy in-tree `webhookListener` (Refs `eshu-hq/eshu-deploy#35`,
-`eshu-hq/eshu-webhook#33`). Leaving `webhookSatellite.enabled=false` keeps
-default renders unchanged; legacy `webhookListener` remains available for
-rollback until live cutover verification completes (`eshu-hq/eshu-deploy#36`).
+stateless `eshu-webhook` provider edge (Refs `eshu-hq/eshu-deploy#35`,
+`eshu-hq/eshu-deploy#36`, `eshu-hq/eshu-webhook#33`). Leaving
+`webhookSatellite.enabled=false` keeps default renders unchanged. The retired
+in-tree webhook intake has been removed from the chart.
 
 | Key | Default | Purpose |
 | --- | --- | --- |

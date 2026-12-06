@@ -22,7 +22,7 @@ schema, graph schema, and worker behavior move together.
    schema Job (`eshu-bootstrap-data-plane`) applies only the numbered files
    in `go/internal/storage/postgres/migrations/`. Some stores also run their
    own DDL from `EnsureSchema`, but only in the binaries that own them
-   (`webhook-listener`, `workflow-coordinator`). Schema that a release adds
+   (`webhook-intake`, `workflow-coordinator`). Schema that a release adds
    only in that Go DDL is missing for every other binary until an owner
    starts. For each Go file the second command lists, confirm that a
    numbered migration at or before the target tag makes the same change. If

@@ -431,41 +431,6 @@
 {{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven jira instance when jiraCollector.enabled=true" -}}
 {{- end -}}
 {{- end -}}
-{{- if .Values.webhookListener.enabled -}}
-{{- if and (not .Values.webhookListener.github.enabled) (not .Values.webhookListener.gitlab.enabled) (not .Values.webhookListener.bitbucket.enabled) (not .Values.webhookListener.awsFreshness.enabled) (not .Values.webhookListener.gcpFreshness.enabled) (not .Values.webhookListener.pagerDuty.enabled) (not .Values.webhookListener.jira.enabled) -}}
-{{- fail "webhookListener requires at least one enabled provider" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.github.enabled (not .Values.webhookListener.github.secretName) -}}
-{{- fail "webhookListener.github.secretName is required when webhookListener.github.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.gitlab.enabled (not .Values.webhookListener.gitlab.secretName) -}}
-{{- fail "webhookListener.gitlab.secretName is required when webhookListener.gitlab.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.bitbucket.enabled (not .Values.webhookListener.bitbucket.secretName) -}}
-{{- fail "webhookListener.bitbucket.secretName is required when webhookListener.bitbucket.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.awsFreshness.enabled (not .Values.webhookListener.awsFreshness.secretName) -}}
-{{- fail "webhookListener.awsFreshness.secretName is required when webhookListener.awsFreshness.enabled=true" -}}
-{{- end -}}
-{{- if .Values.webhookListener.gcpFreshness.enabled -}}
-{{- $gcpFreshnessOIDCConfigured := and .Values.webhookListener.gcpFreshness.oidc.audience .Values.webhookListener.gcpFreshness.oidc.allowedServiceAccountEmail -}}
-{{- if and (not .Values.webhookListener.gcpFreshness.secretName) (not $gcpFreshnessOIDCConfigured) -}}
-{{- fail "webhookListener.gcpFreshness requires either secretName (shared token) or both oidc.audience and oidc.allowedServiceAccountEmail when enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if and .Values.webhookListener.pagerDuty.enabled (not .Values.webhookListener.pagerDuty.secretName) -}}
-{{- fail "webhookListener.pagerDuty.secretName is required when webhookListener.pagerDuty.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.pagerDuty.enabled (not .Values.webhookListener.pagerDuty.scopeId) -}}
-{{- fail "webhookListener.pagerDuty.scopeId is required when webhookListener.pagerDuty.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.jira.enabled (not .Values.webhookListener.jira.secretName) -}}
-{{- fail "webhookListener.jira.secretName is required when webhookListener.jira.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.webhookListener.jira.enabled (not .Values.webhookListener.jira.scopeId) -}}
-{{- fail "webhookListener.jira.scopeId is required when webhookListener.jira.enabled=true" -}}
-{{- end -}}
-{{- end -}}
 {{- if .Values.confluenceCollector.enabled -}}
 {{- if not .Values.confluenceCollector.baseUrl -}}
 {{- fail "confluenceCollector.baseUrl is required when confluenceCollector.enabled=true" -}}
