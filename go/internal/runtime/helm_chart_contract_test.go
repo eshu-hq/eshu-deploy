@@ -230,3 +230,36 @@ func helmString(raw any) string {
 func stringSlicesEqual(left, right []string) bool {
 	return slices.Equal(left, right)
 }
+
+func assertHelmSecretEnv(t *testing.T, env map[string]map[string]any, name, secretName, secretKey string) {
+	t.Helper()
+
+	entry, ok := env[name]
+	if !ok {
+		t.Fatalf("env %s missing", name)
+	}
+	valueFrom := helmMap(entry["valueFrom"])
+	secretKeyRef := helmMap(valueFrom["secretKeyRef"])
+	if got := helmString(secretKeyRef["name"]); got != secretName {
+		t.Fatalf("env %s secret name = %q, want %q", name, got, secretName)
+	}
+	if got := helmString(secretKeyRef["key"]); got != secretKey {
+		t.Fatalf("env %s secret key = %q, want %q", name, got, secretKey)
+	}
+}
+
+func helmWebhookIngressPaths(t *testing.T, ingress helmManifest) []string {
+	t.Helper()
+
+	spec := helmMap(ingress["spec"])
+	paths := []string{}
+	for _, rule := range helmMapSlice(spec["rules"]) {
+		http := helmMap(rule["http"])
+		for _, path := range helmMapSlice(http["paths"]) {
+			if value := helmString(path["path"]); value != "" {
+				paths = append(paths, value)
+			}
+		}
+	}
+	return paths
+}

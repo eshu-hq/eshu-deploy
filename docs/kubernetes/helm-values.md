@@ -11,7 +11,7 @@ Use this page to choose the right values page before editing
 | First split-service install | [Helm Quickstart](helm-quickstart.md) |
 | Postgres, graph backend, PVCs, exposure, NetworkPolicy, observability | [Routing and Storage Values](helm-routing-and-storage-values.md) and [Storage](storage.md) |
 | Schema bootstrap, global env, connection tuning, reducer lanes, repo sync | [Runtime Values](helm-runtime-values.md) |
-| Workflow coordinator, optional collectors, webhook listener | [Collector and Webhook Values](helm-collector-and-webhook-values.md) |
+| Workflow coordinator, optional collectors, webhook satellite | [Collector and Webhook Values](helm-collector-and-webhook-values.md) |
 | Production readiness | [Production Checklist](production-checklist.md) |
 
 ## Defaults To Review First
@@ -22,7 +22,7 @@ Use this page to choose the right values page before editing
 | Storage | `contentStore.dsn=""`, `contentStore.secretName=""`, `env.ESHU_GRAPH_BACKEND=neo4j`, `neo4j.uri=bolt://neo4j:7687`. |
 | Schema bootstrap | `schemaBootstrap.enabled=true`, `schemaBootstrap.useHelmHooks=true`. |
 | Core runtimes | API, MCP, ingester, and resolution engine enabled; ingester PVC size `100Gi`. |
-| Optional runtimes | Workflow coordinator, webhook listener, and hosted collectors disabled. |
+| Optional runtimes | Workflow coordinator, webhook satellite, and hosted collectors disabled. |
 | Exposure | API Service `ClusterIP`; Ingress and Gateway API disabled. |
 | Observability | Prometheus and ServiceMonitor disabled. |
 | Security | Non-root pods, read-only root filesystem, dropped capabilities, runtime-default seccomp. |
@@ -57,8 +57,8 @@ workloads:
 - Helm-hook schema bootstrap cannot run with chart-managed NornicDB.
 - Claim-driven collectors require active workflow coordination and collector
   instances.
-- OCI registry, Confluence, Terraform-state, and webhook listener enablement
-  require their own target, credential, or provider values.
+- OCI registry, Confluence, Terraform-state, and webhook satellite enablement
+  require their own target, credential, intake, or provider values.
 
 ## Override Pattern
 

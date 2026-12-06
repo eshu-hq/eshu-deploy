@@ -3,8 +3,8 @@
 ## Purpose
 
 This chart renders Eshu split-service Kubernetes workloads: schema bootstrap,
-API, MCP, ingester, reducer, workflow coordinator, webhook listener, optional
-collectors, and optional bundled NornicDB.
+API, MCP, ingester, reducer, workflow coordinator, optional webhook satellite,
+optional collectors, and optional bundled NornicDB.
 
 ## Ownership Boundary
 
@@ -140,9 +140,8 @@ guidance belong in the public Kubernetes docs.
   `<= 0.0.3-pre-release-42` with `helm upgrade --reuse-values` safely keeps
   `webhookSatellite` disabled; enabling `webhookSatellite` during such an
   upgrade requires `--reset-then-reuse-values` so the chart defaults for the
-  `webhookSatellite` block are merged. Legacy `webhookListener`
-  templates remain untouched for rollback until live cutover completes
-  (`eshu-hq/eshu-deploy#36`).
+  `webhookSatellite` block are merged. The legacy in-tree webhook intake has
+  been retired and removed from the chart (`eshu-hq/eshu-deploy#36`).
 - Bootstrap identity seeding (epic #4962/#4963) reuses the same
   `api.extraVolumes`/`api.extraVolumeMounts` + `api.env` convention above —
   there is no dedicated chart value for it. Two operator-managed Secrets are

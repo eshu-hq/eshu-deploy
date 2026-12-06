@@ -25,7 +25,7 @@ facts, and which workflow-coordinator proof gates still apply.
 | Ingester | `StatefulSet` | Owns repository sync, parsing, fact emission, and the workspace PVC. |
 | Workflow coordinator | `Deployment` | Optional dark-mode control-plane validation. Disabled by default. |
 | Confluence collector | `Deployment` | Optional documentation collector that writes section facts to Postgres. |
-| Webhook listener | `Deployment` | Optional public webhook intake that writes targeted refresh triggers to Postgres. |
+| Webhook satellite | `Deployment` | Optional extracted `eshu-webhook` provider edge that verifies webhook deliveries and forwards refresh triggers to core intake. |
 | OCI registry collector | `Deployment` | Optional registry scanner that writes digest-addressed image facts to Postgres. |
 | Terraform-state collector | `Deployment` | Optional claim-driven worker that reads exact Terraform state sources and writes redacted facts to Postgres. |
 | AWS cloud collector | `Deployment` | Optional claim-driven worker that observes AWS account/region/service work and writes reported cloud facts to Postgres. |

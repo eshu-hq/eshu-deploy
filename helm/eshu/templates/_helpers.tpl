@@ -66,10 +66,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-workflow-coordinator" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "eshu.webhookListenerFullname" -}}
-{{- printf "%s-webhook-listener" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
 {{- define "eshu.schemaBootstrapFullname" -}}
 {{- printf "%s-schema-bootstrap" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
@@ -136,10 +132,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{- define "eshu.workflowCoordinatorMetricsServiceName" -}}
 {{- printf "%s-workflow-coordinator-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.webhookListenerMetricsServiceName" -}}
-{{- printf "%s-webhook-listener-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "eshu.confluenceCollectorMetricsServiceName" -}}
@@ -223,11 +215,6 @@ app.kubernetes.io/component: workflow-coordinator
 {{- define "eshu.schemaBootstrapSelectorLabels" -}}
 {{- include "eshu.selectorLabels" . }}
 app.kubernetes.io/component: schema-bootstrap
-{{- end -}}
-
-{{- define "eshu.webhookListenerSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: webhook-listener
 {{- end -}}
 
 {{- define "eshu.confluenceCollectorSelectorLabels" -}}

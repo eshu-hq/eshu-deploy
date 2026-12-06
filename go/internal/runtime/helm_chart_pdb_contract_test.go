@@ -153,12 +153,9 @@ func TestHelmComponentAndOptionalPDBsAllowSingleReplicaDrain(t *testing.T) {
 		manifests := renderHelmChart(
 			t,
 			"--set", "workflowCoordinator.enabled=true",
-			"--set", "webhookListener.enabled=true",
-			"--set", "webhookListener.pagerDuty.enabled=true",
-			"--set", "webhookListener.pagerDuty.path=/webhooks/pagerduty",
-			"--set", "webhookListener.pagerDuty.secretName=eshu-pagerduty-webhook",
-			"--set", "webhookListener.pagerDuty.secretKey=secret",
-			"--set", "webhookListener.pagerDuty.scopeId=pagerduty:account:example",
+			"--set", "webhookSatellite.enabled=true",
+			"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
+			"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",
 			"--set", "extractedApi.enabled=true",
 		)
 		for _, name := range []string{
@@ -166,7 +163,7 @@ func TestHelmComponentAndOptionalPDBsAllowSingleReplicaDrain(t *testing.T) {
 			"eshu-mcp-server",
 			"eshu-resolution-engine",
 			"eshu-workflow-coordinator",
-			"eshu-webhook-listener",
+			"eshu-webhook-satellite",
 			"eshu-ingester",
 			"eshu-extracted-api",
 		} {

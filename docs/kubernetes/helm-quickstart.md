@@ -122,8 +122,10 @@ pod health alone does not prove indexing is complete.
 ## 6. Add Optional Runtimes
 
 Enable collectors one family at a time. Claim-driven collectors require an
-active workflow coordinator and collector instances. Provider webhooks require a
-webhook route plus the matching Secret.
+active workflow coordinator and collector instances. Provider webhooks run
+through `webhookSatellite` and require a reachable core `eshu-webhook-intake`
+service deployed outside `helm/eshu` (`webhookSatellite.intake.url`), a
+dedicated intake bearer Secret, and the provider's verification Secret.
 
 Use [Collector and Webhook Values](helm-collector-and-webhook-values.md) for
 those values and guardrails.

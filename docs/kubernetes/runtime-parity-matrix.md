@@ -38,7 +38,7 @@ workloads stop rendering, or enabled Helm collector families lose
 | Ingester | `ingester` service | `ingester` service | `StatefulSet/eshu` | Owns repository workspace storage; no other long-lived Kubernetes runtime should mount the workspace PVC. |
 | Resolution engine | `resolution-engine` service | `resolution-engine` service | `Deployment/eshu-resolution-engine` | Owns reducer queue drain, graph projection, retry, replay, and recovery. |
 | Workflow coordinator | optional profile, dark by default | active service | optional `Deployment` | Claim-driven collectors require active deployment mode, claims enabled, and matching collector instances. |
-| Webhook listener | optional profile | active service | optional `Deployment` | Only configured provider webhook paths should be exposed. |
+| Webhook satellite | `webhook` profile (`webhook-satellite` and `webhook-intake`) | active `webhook-satellite` and `webhook-intake` | optional `webhook-satellite` `Deployment` | Dedicated `ServiceAccount` (`automountServiceAccountToken: false`), dedicated intake secret, cluster-internal `/metrics` only, and only configured provider webhook paths exposed. |
 
 ## Hosted Collector Contracts
 

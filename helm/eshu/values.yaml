@@ -452,84 +452,10 @@ workflowCoordinator:
       cpu: 2000m
       memory: 8Gi
 
-webhookListener:
-  enabled: false
-  replicas: 1
-  revisionHistoryLimit: 3
-  maxBodyBytes: 1048576
-  defaultBranch: ""
-  github:
-    enabled: false
-    path: /webhooks/github
-    secretName: ""
-    secretKey: secret
-  gitlab:
-    enabled: false
-    path: /webhooks/gitlab
-    secretName: ""
-    tokenKey: token
-  bitbucket:
-    enabled: false
-    path: /webhooks/bitbucket
-    secretName: ""
-    secretKey: secret
-  awsFreshness:
-    enabled: false
-    path: /webhooks/aws/eventbridge
-    secretName: ""
-    tokenKey: token
-  gcpFreshness:
-    enabled: false
-    path: /webhook/gcp-freshness
-    secretName: ""
-    tokenKey: token
-    oidc:
-      enabled: false
-      audience: ""
-      allowedServiceAccountEmail: ""
-  pagerDuty:
-    enabled: false
-    path: /webhooks/pagerduty
-    secretName: ""
-    secretKey: secret
-    scopeId: ""
-  jira:
-    enabled: false
-    path: /webhooks/jira
-    secretName: ""
-    secretKey: secret
-    scopeId: ""
-  intake:
-    enabled: false
-    secretName: ""
-    tokenKey: token
-  exposure:
-    ingress:
-      enabled: false
-      className: ""
-      annotations: {}
-      hosts: []
-      tls: []
-  connectionTuning:
-    postgres:
-      maxOpenConns: ""
-      maxIdleConns: ""
-      connMaxLifetime: ""
-      connMaxIdleTime: ""
-      pingTimeout: ""
-  resources:
-    requests:
-      cpu: 250m
-      memory: 256Mi
-    limits:
-      cpu: 1000m
-      memory: 1Gi
-
 webhookSatellite:
   # Extracted eshu-webhook provider edge (Refs eshu-hq/eshu-deploy#35,
-  # eshu-hq/eshu-webhook#33). Opt-in and disabled by default so default chart
-  # renders remain unchanged; legacy webhookListener stays intact until live
-  # cutover completes (eshu-hq/eshu-deploy#36).
+  # eshu-hq/eshu-deploy#36, eshu-hq/eshu-webhook#33). Opt-in and disabled by
+  # default so default chart renders remain unchanged.
   enabled: false
   replicas: 1
   revisionHistoryLimit: 3

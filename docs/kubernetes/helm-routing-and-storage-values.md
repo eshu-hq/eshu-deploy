@@ -99,9 +99,11 @@ Ingress and Gateway API exposure are mutually exclusive. `backend: mcp`
 requires `mcpServer.enabled=true`. If API and MCP need separate public hostnames,
 add a second Ingress or HTTPRoute in an overlay or GitOps layer.
 
-Webhook ingress is separate from API/MCP exposure. It routes only enabled
-provider paths to the webhook listener Service. Keep admin, health, and metrics
-paths internal unless a protected operator layer owns exposure.
+Webhook ingress is separate from API/MCP exposure. The chart renders only a
+cluster-internal `ClusterIP` Service (`<release>-webhook-satellite`) for the
+webhook satellite; route only enabled provider paths through an operator-managed
+Ingress or Gateway and keep admin, health, and `/metrics` paths internal unless a
+protected operator layer owns exposure.
 
 ## NetworkPolicy And Observability
 
@@ -209,5 +211,5 @@ scrape path `/metrics`. `ServiceMonitor` resources render only when both
 Prometheus and `observability.prometheus.serviceMonitor.enabled` are true.
 
 `ServiceMonitor` covers long-running workloads: API, MCP, ingester, resolution
-engine, workflow coordinator, webhook listener, webhook satellite, and hosted
-collectors. Schema bootstrap and bootstrap-index are excluded.
+engine, workflow coordinator, webhook satellite, and hosted collectors. Schema
+bootstrap and bootstrap-index are excluded.
