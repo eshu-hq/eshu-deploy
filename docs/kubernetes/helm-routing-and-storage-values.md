@@ -209,5 +209,5 @@ scrape path `/metrics`. `ServiceMonitor` resources render only when both
 Prometheus and `observability.prometheus.serviceMonitor.enabled` are true.
 
 `ServiceMonitor` covers long-running workloads: API, MCP, ingester, resolution
-engine, workflow coordinator, webhook listener, and hosted collectors. Schema
-bootstrap and bootstrap-index are excluded.
+engine, workflow coordinator, webhook listener, webhook satellite, and hosted
+collectors. Schema bootstrap and bootstrap-index are excluded.

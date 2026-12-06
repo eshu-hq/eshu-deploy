@@ -492,7 +492,7 @@ rollback until live cutover verification completes (`eshu-hq/eshu-deploy#36`).
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `webhookSatellite.enabled` | `false` | Opt-in switch for the extracted `eshu-webhook` Deployment, Service, ServiceAccount, PDB, and ServiceMonitor. |
+| `webhookSatellite.enabled` | `false` | Opt-in switch for the extracted `eshu-webhook` Deployment, Service, ServiceAccount, NetworkPolicy, PDB, and ServiceMonitor. |
 | `webhookSatellite.image` | `ghcr.io/eshu-hq/eshu-webhook:v0.1.0@sha256:...` | Distroless image repository, tag, and optional `sha256` digest pin. |
 | `webhookSatellite.serviceAccount.create` | `true` | Creates a dedicated `<release>-webhook-satellite` ServiceAccount. When `false`, `serviceAccount.name` is required. |
 | `webhookSatellite.serviceAccount.automountServiceAccountToken` | `false` | Rendered explicitly as a boolean on both the ServiceAccount and the Pod spec so the public webhook edge never mounts Kubernetes API tokens by default. |

@@ -9,7 +9,7 @@ Extracted eshu-webhook provider edge helpers and render-time validation
 {{- define "eshu.webhookSatelliteImage" -}}
 {{- $webhookSatellite := default dict .Values.webhookSatellite -}}
 {{- $image := default dict $webhookSatellite.image -}}
-{{- printf "%s:%s" $image.repository $image.tag -}}
+{{- printf "%s:%s" (trim (default "" $image.repository)) (trim (default "" $image.tag)) -}}
 {{- with $image.digest }}@{{ . }}{{- end -}}
 {{- end -}}
 
@@ -38,6 +38,13 @@ app.kubernetes.io/component: webhook-satellite
 {{- define "eshu.validate.webhookSatellite" -}}
 {{- $webhookSatellite := default dict .Values.webhookSatellite -}}
 {{- if $webhookSatellite.enabled -}}
+{{- $image := default dict $webhookSatellite.image -}}
+{{- if eq (trim (default "" $image.repository)) "" -}}
+{{- fail "webhookSatellite.image.repository is required when webhookSatellite.enabled=true" -}}
+{{- end -}}
+{{- if eq (trim (default "" $image.tag)) "" -}}
+{{- fail "webhookSatellite.image.tag is required when webhookSatellite.enabled=true" -}}
+{{- end -}}
 {{- $webhookSatelliteSA := default dict $webhookSatellite.serviceAccount -}}
 {{- if and (not $webhookSatelliteSA.create) (eq (trim (default "" $webhookSatelliteSA.name)) "") -}}
 {{- fail "webhookSatellite.serviceAccount.name is required when webhookSatellite.serviceAccount.create=false" -}}

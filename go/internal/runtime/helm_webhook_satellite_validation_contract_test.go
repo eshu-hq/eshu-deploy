@@ -169,6 +169,26 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 			want: "webhookSatellite.gcpFreshness",
 		},
 		{
+			name: "null image rejected",
+			args: withBase("--set", "webhookSatellite.image=null"),
+			want: "webhookSatellite.image.repository",
+		},
+		{
+			name: "whitespace-only image repository rejected",
+			args: withBase("--set-string", "webhookSatellite.image.repository=   "),
+			want: "webhookSatellite.image.repository",
+		},
+		{
+			name: "null image tag rejected",
+			args: withBase("--set", "webhookSatellite.image.tag=null"),
+			want: "webhookSatellite.image.tag",
+		},
+		{
+			name: "whitespace-only image tag rejected",
+			args: withBase("--set-string", "webhookSatellite.image.tag=   "),
+			want: "webhookSatellite.image.tag",
+		},
+		{
 			name: "malformed image digest rejected by schema",
 			args: withBase("--set", "webhookSatellite.image.digest=not-a-digest"),
 			want: "schema",
@@ -188,4 +208,80 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestHelmWebhookSatelliteNetworkPolicyModes verifies NetworkPolicy respects
+// networkPolicy.enabled=false, restricted egress classes (internalServices for
+// in-cluster intake + collectorProviders/extensions for OIDC JWKS/providers),
+// and custom webhookSatellite.port.
+func TestHelmWebhookSatelliteNetworkPolicyModes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("networkPolicy disabled omits NetworkPolicy manifest", func(t *testing.T) {
+		t.Parallel()
+
+		manifests := renderHelmChart(
+			t,
+			"--set", "networkPolicy.enabled=false",
+			"--set", "webhookSatellite.enabled=true",
+			"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
+			"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",
+		)
+		if helmManifestExists(manifests, "NetworkPolicy", "eshu-webhook-satellite") {
+			t.Fatal("NetworkPolicy/eshu-webhook-satellite rendered when networkPolicy.enabled=false")
+		}
+	})
+
+	t.Run("restricted egress renders DNS, internalServices, collectorProviders, extensions, and custom port", func(t *testing.T) {
+		t.Parallel()
+
+		valuesPath := writeWebhookSatelliteValues(t, `
+networkPolicy:
+  enabled: true
+  egress:
+    mode: restricted
+    classes:
+      collectorProviders:
+        to:
+          - namespaceSelector:
+              matchLabels:
+                egress.eshu.io/class: collector-provider
+      extensions:
+        to:
+          - namespaceSelector:
+              matchLabels:
+                egress.eshu.io/class: extension
+webhookSatellite:
+  enabled: true
+  port: 8443
+  intake:
+    url: http://eshu-webhook-intake:8080
+    secretName: eshu-webhook-intake
+    secretKey: intake-token
+`)
+		manifests := renderHelmChart(t, "-f", valuesPath)
+		np := requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-webhook-satellite")
+		npSpec := helmMap(np["spec"])
+		npIngress := helmMapSlice(npSpec["ingress"])
+		if len(npIngress) != 1 {
+			t.Fatalf("NetworkPolicy ingress len = %d, want 1", len(npIngress))
+		}
+		npIngressPorts := helmMapSlice(npIngress[0]["ports"])
+		if len(npIngressPorts) != 1 {
+			t.Fatalf("NetworkPolicy ingress ports = %#v, want single port 8443", npIngressPorts)
+		}
+		assertExactIntField(t, npIngressPorts[0], "port", 8443, "NetworkPolicy/eshu-webhook-satellite custom ingress port")
+
+		body := helmManifestText(t, manifests, "NetworkPolicy", "eshu-webhook-satellite")
+		for _, want := range []string{
+			"k8s-app: kube-dns",
+			"port: 8080",
+			"egress.eshu.io/class: collector-provider",
+			"egress.eshu.io/class: extension",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("restricted NetworkPolicy/eshu-webhook-satellite missing %q:\n%s", want, body)
+			}
+		}
+	})
 }

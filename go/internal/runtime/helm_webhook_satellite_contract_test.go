@@ -152,6 +152,7 @@ func TestHelmWebhookSatelliteDisabledByDefault(t *testing.T) {
 				{"ServiceAccount", "eshu-webhook-satellite"},
 				{"ServiceMonitor", "eshu-webhook-satellite-metrics"},
 				{"PodDisruptionBudget", "eshu-webhook-satellite"},
+				{"NetworkPolicy", "eshu-webhook-satellite"},
 			} {
 				if helmManifestExists(manifests, forbidden.kind, forbidden.name) {
 					t.Fatalf("disabled webhookSatellite rendered unexpected %s/%s", forbidden.kind, forbidden.name)
@@ -324,6 +325,32 @@ webhookSatellite:
 	// PDB uses maxUnavailable + AlwaysAllow (eshu-deploy#59).
 	pdb := requireHelmManifest(t, manifests, "PodDisruptionBudget", "eshu-webhook-satellite")
 	assertHelmPDBDrainSpec(t, pdb, 1)
+
+	// NetworkPolicy selects webhook-satellite pods and exposes only port 8080
+	// (serving both provider routes and /metrics — never port 9464).
+	np := requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-webhook-satellite")
+	npSpec := helmMap(np["spec"])
+	npSelector := helmMapToStrings(helmMap(npSpec["podSelector"])["matchLabels"])
+	if len(npSelector) == 0 {
+		t.Fatal("NetworkPolicy podSelector.matchLabels is empty")
+	}
+	for k, want := range npSelector {
+		if got := podLabels[k]; got != want {
+			t.Fatalf("Deployment pod label %q = %q, want NetworkPolicy selector %q", k, got, want)
+		}
+	}
+	npIngress := helmMapSlice(npSpec["ingress"])
+	if len(npIngress) != 1 {
+		t.Fatalf("NetworkPolicy ingress len = %d, want 1", len(npIngress))
+	}
+	npIngressPorts := helmMapSlice(npIngress[0]["ports"])
+	if len(npIngressPorts) != 1 {
+		t.Fatalf("NetworkPolicy ingress ports = %#v, want single port 8080 without 9464", npIngressPorts)
+	}
+	assertExactIntField(t, npIngressPorts[0], "port", 8080, "NetworkPolicy/eshu-webhook-satellite ingress port")
+	if got := helmString(npIngressPorts[0]["protocol"]); got != "TCP" {
+		t.Fatalf("NetworkPolicy ingress protocol = %q, want TCP", got)
+	}
 
 	// Enabling webhookSatellite alone must render zero Ingress/HTTPRoute
 	// resources, and no route may target eshu-webhook-satellite or /metrics.
