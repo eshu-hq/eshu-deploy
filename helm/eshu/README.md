@@ -121,7 +121,10 @@ guidance belong in the public Kubernetes docs.
   `minAvailable: 1` at the default single replica blocks node drains; with
   `maxUnavailable: 1` the budget is a no-op at one replica and bounds
   concurrent voluntary evictions at `replicas >= 2`. `unhealthyPodEvictionPolicy`
-  is GA in Kubernetes 1.31 (beta and on by default since 1.27).
+  is GA in Kubernetes 1.31 (beta and on by default since 1.27). When upgrading
+  from `<= 0.0.3-pre-release-41` with `helm upgrade --reuse-values`, pass
+  `--set podDisruptionBudget.maxUnavailable=1` or use
+  `--reset-then-reuse-values`.
 - Bootstrap identity seeding (epic #4962/#4963) reuses the same
   `api.extraVolumes`/`api.extraVolumeMounts` + `api.env` convention above —
   there is no dedicated chart value for it. Two operator-managed Secrets are

@@ -476,4 +476,7 @@ and bounds concurrent voluntary evictions once you run `replicas >= 2`.
 that are running but not Ready. `unhealthyPodEvictionPolicy` is GA in
 Kubernetes 1.31 (beta and on by default since 1.27); on an older cluster the
 API server drops or rejects the field, so check the cluster version before
-upgrading to this chart version.
+upgrading to this chart version. When upgrading from `<= 0.0.3-pre-release-41`
+with `helm upgrade --reuse-values`, pass
+`--set podDisruptionBudget.maxUnavailable=1` or use `--reset-then-reuse-values`
+so the required `podDisruptionBudget` block is present.
