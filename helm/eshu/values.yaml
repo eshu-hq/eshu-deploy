@@ -94,6 +94,21 @@ service:
   port: 8080
   annotations: {}
 
+# Shared PodDisruptionBudget policy for chart workload PDBs (pdb.yaml,
+# pdb-component-extension-collector.yaml, and pdb-component-activation.yaml;
+# Refs eshu-hq/eshu-deploy#59). extractedApi keeps its own
+# extractedApi.podDisruptionBudget.
+# maxUnavailable, not minAvailable: minAvailable: 1 at the default single
+# replica allows zero voluntary evictions and blocks every node drain. At one
+# replica maxUnavailable: 1 is a no-op; run replicas >= 2 for availability
+# during node drains, where it bounds concurrent voluntary evictions.
+# Rendered PDBs also set unhealthyPodEvictionPolicy: AlwaysAllow so a node
+# drain can evict pods that are running but not Ready (GA in Kubernetes 1.31;
+# beta and on by default since 1.27 — check the cluster version before
+# upgrading on older clusters).
+podDisruptionBudget:
+  maxUnavailable: 1
+
 networkPolicy:
   enabled: true
   egress:

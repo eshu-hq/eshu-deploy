@@ -453,3 +453,30 @@ by an equivalent mechanism.
 **What bypasses the drain.** `kubectl delete --grace-period=<n>` with a value
 below the derived minimum, `kubectl delete --force`, an OOM kill, and node loss
 all skip or cut short the drain regardless of these values.
+
+## Workload PodDisruptionBudgets
+
+All chart workload PodDisruptionBudgets (`pdb.yaml`,
+`pdb-component-extension-collector.yaml`, and `pdb-component-activation.yaml`)
+share `podDisruptionBudget.maxUnavailable` (default `1`; integer `>= 1`) and
+set `unhealthyPodEvictionPolicy: AlwaysAllow` (Refs eshu-hq/eshu-deploy#59).
+`extractedApi` keeps its own `extractedApi.podDisruptionBudget.maxUnavailable`
+documented above.
+
+| Key | Default | Renders |
+| --- | --- | --- |
+| `podDisruptionBudget.maxUnavailable` | `1` (`>= 1`) | `spec.maxUnavailable` on all non-`extractedApi` `PodDisruptionBudget` manifests |
+
+The chart uses `maxUnavailable: 1`, not `minAvailable: 1`. At the default
+single replica, `minAvailable: 1` allows zero voluntary evictions and blocks
+node drains until the workload is scaled up or force-deleted. With
+`maxUnavailable: 1`, a single-replica PDB is a no-op during voluntary drains
+and bounds concurrent voluntary evictions once you run `replicas >= 2`.
+`unhealthyPodEvictionPolicy: AlwaysAllow` allows a node drain to evict pods
+that are running but not Ready. `unhealthyPodEvictionPolicy` is GA in
+Kubernetes 1.31 (beta and on by default since 1.27); on an older cluster the
+API server drops or rejects the field, so check the cluster version before
+upgrading to this chart version. When upgrading from `<= 0.0.3-pre-release-41`
+with `helm upgrade --reuse-values`, pass
+`--set podDisruptionBudget.maxUnavailable=1` or use `--reset-then-reuse-values`
+so the required `podDisruptionBudget` block is present.

@@ -1,4 +1,9 @@
 {{- if and .Values.componentExtensionCollector.enabled (not (include "eshu.componentActivationsMode" .)) }}
+# Bounds concurrent voluntary evictions of the component-extension collector
+# (Refs eshu-hq/eshu-deploy#59). maxUnavailable, not minAvailable: at the
+# default single replica minAvailable: 1 blocks node drains. AlwaysAllow lets a
+# node drain evict running pods that are not Ready (GA in Kubernetes 1.31; beta
+# and on by default since 1.27).
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -7,7 +12,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: component-extension-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.componentExtensionCollectorSelectorLabels" . | nindent 6 }}

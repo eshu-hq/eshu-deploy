@@ -1,3 +1,8 @@
+# Bounds concurrent voluntary evictions of chart workloads (Refs
+# eshu-hq/eshu-deploy#59). maxUnavailable, not minAvailable: at the default
+# single replica minAvailable: 1 allows zero evictions and blocks node drains.
+# AlwaysAllow lets a node drain evict pods that are running but not Ready (GA
+# in Kubernetes 1.31; beta and on by default since 1.27).
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -6,7 +11,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.apiSelectorLabels" . | nindent 6 }}
@@ -20,7 +26,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: mcp-server
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.mcpServerSelectorLabels" . | nindent 6 }}
@@ -35,7 +42,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: resolution-engine
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.resolutionEngineSelectorLabels" . | nindent 6 }}
@@ -50,7 +58,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: workflow-coordinator
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.workflowCoordinatorSelectorLabels" . | nindent 6 }}
@@ -65,7 +74,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: webhook-listener
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.webhookListenerSelectorLabels" . | nindent 6 }}
@@ -80,7 +90,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: oci-registry-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.ociRegistryCollectorSelectorLabels" . | nindent 6 }}
@@ -95,7 +106,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: terraform-state-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.terraformStateCollectorSelectorLabels" . | nindent 6 }}
@@ -110,7 +122,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: aws-cloud-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.awsCloudCollectorSelectorLabels" . | nindent 6 }}
@@ -125,7 +138,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: gcp-cloud-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.gcpCloudCollectorSelectorLabels" . | nindent 6 }}
@@ -140,7 +154,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: package-registry-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.packageRegistryCollectorSelectorLabels" . | nindent 6 }}
@@ -155,7 +170,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: sbom-attestation-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.sbomAttestationCollectorSelectorLabels" . | nindent 6 }}
@@ -170,7 +186,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: security-alert-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.securityAlertCollectorSelectorLabels" . | nindent 6 }}
@@ -185,7 +202,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: cicd-run-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.cicdRunCollectorSelectorLabels" . | nindent 6 }}
@@ -200,7 +218,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: pagerduty-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.pagerDutyCollectorSelectorLabels" . | nindent 6 }}
@@ -215,7 +234,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: grafana-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.grafanaCollectorSelectorLabels" . | nindent 6 }}
@@ -230,7 +250,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: prometheus-mimir-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.prometheusMimirCollectorSelectorLabels" . | nindent 6 }}
@@ -245,7 +266,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: loki-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.lokiCollectorSelectorLabels" . | nindent 6 }}
@@ -260,7 +282,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: tempo-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.tempoCollectorSelectorLabels" . | nindent 6 }}
@@ -275,7 +298,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: jira-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.jiraCollectorSelectorLabels" . | nindent 6 }}
@@ -290,7 +314,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: scanner-worker
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.scannerWorkerSelectorLabels" . | nindent 6 }}
@@ -305,7 +330,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: vulnerability-intelligence-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.vulnerabilityIntelligenceCollectorSelectorLabels" . | nindent 6 }}
@@ -320,7 +346,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: kubernetes-live-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.kubernetesLiveCollectorSelectorLabels" . | nindent 6 }}
@@ -335,7 +362,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: vault-live-collector
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.vaultLiveCollectorSelectorLabels" . | nindent 6 }}
@@ -350,7 +378,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: ingester
 spec:
-  minAvailable: 1
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       {{- include "eshu.ingesterSelectorLabels" . | nindent 6 }}
