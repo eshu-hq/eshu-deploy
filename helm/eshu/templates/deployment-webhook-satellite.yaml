@@ -1,6 +1,15 @@
 {{- $webhookSatellite := default dict .Values.webhookSatellite }}
 {{- if $webhookSatellite.enabled }}
 {{- $webhookSatelliteServiceAccount := default dict $webhookSatellite.serviceAccount }}
+{{- $intake := default dict $webhookSatellite.intake }}
+{{- $github := default dict $webhookSatellite.github }}
+{{- $gitlab := default dict $webhookSatellite.gitlab }}
+{{- $bitbucket := default dict $webhookSatellite.bitbucket }}
+{{- $awsFreshness := default dict $webhookSatellite.awsFreshness }}
+{{- $gcpFreshness := default dict $webhookSatellite.gcpFreshness }}
+{{- $gcpOIDC := default dict $gcpFreshness.oidc }}
+{{- $pagerDuty := default dict $webhookSatellite.pagerDuty }}
+{{- $jira := default dict $webhookSatellite.jira }}
 # Extracted eshu-webhook provider edge (Refs eshu-hq/eshu-deploy#35,
 # eshu-hq/eshu-webhook#33). Runs as a stateless distroless binary with a
 # dedicated ServiceAccount (automountServiceAccountToken: false) and a
@@ -70,92 +79,92 @@ spec:
             - name: ESHU_WEBHOOK_LISTEN_ADDR
               value: {{ printf ":%d" (.Values.webhookSatellite.port | int) | quote }}
             - name: ESHU_WEBHOOK_INTAKE_URL
-              value: {{ .Values.webhookSatellite.intake.url | quote }}
+              value: {{ default "" $intake.url | trim | quote }}
             - name: ESHU_WEBHOOK_INTAKE_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.intake.secretName }}
-                  key: {{ .Values.webhookSatellite.intake.secretKey }}
+                  name: {{ default "" $intake.secretName | trim | quote }}
+                  key: {{ default "" $intake.secretKey | trim | quote }}
             - name: ESHU_WEBHOOK_MAX_BODY_BYTES
               value: {{ int .Values.webhookSatellite.maxBodyBytes | quote }}
-            {{- with .Values.webhookSatellite.defaultBranch }}
+            {{- with (trim (default "" $webhookSatellite.defaultBranch)) }}
             - name: ESHU_WEBHOOK_DEFAULT_BRANCH
               value: {{ . | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.github.enabled }}
+            {{- if $github.enabled }}
             - name: ESHU_WEBHOOK_GITHUB_PATH
-              value: {{ .Values.webhookSatellite.github.path | quote }}
+              value: {{ default "" $github.path | trim | quote }}
             - name: ESHU_WEBHOOK_GITHUB_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.github.secretName }}
-                  key: {{ .Values.webhookSatellite.github.secretKey }}
+                  name: {{ default "" $github.secretName | trim | quote }}
+                  key: {{ default "" $github.secretKey | trim | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.gitlab.enabled }}
+            {{- if $gitlab.enabled }}
             - name: ESHU_WEBHOOK_GITLAB_PATH
-              value: {{ .Values.webhookSatellite.gitlab.path | quote }}
+              value: {{ default "" $gitlab.path | trim | quote }}
             - name: ESHU_WEBHOOK_GITLAB_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.gitlab.secretName }}
-                  key: {{ .Values.webhookSatellite.gitlab.tokenKey }}
+                  name: {{ default "" $gitlab.secretName | trim | quote }}
+                  key: {{ default "" $gitlab.tokenKey | trim | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.bitbucket.enabled }}
+            {{- if $bitbucket.enabled }}
             - name: ESHU_WEBHOOK_BITBUCKET_PATH
-              value: {{ .Values.webhookSatellite.bitbucket.path | quote }}
+              value: {{ default "" $bitbucket.path | trim | quote }}
             - name: ESHU_WEBHOOK_BITBUCKET_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.bitbucket.secretName }}
-                  key: {{ .Values.webhookSatellite.bitbucket.secretKey }}
+                  name: {{ default "" $bitbucket.secretName | trim | quote }}
+                  key: {{ default "" $bitbucket.secretKey | trim | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.awsFreshness.enabled }}
+            {{- if $awsFreshness.enabled }}
             - name: ESHU_AWS_FRESHNESS_PATH
-              value: {{ .Values.webhookSatellite.awsFreshness.path | quote }}
+              value: {{ default "" $awsFreshness.path | trim | quote }}
             - name: ESHU_AWS_FRESHNESS_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.awsFreshness.secretName }}
-                  key: {{ .Values.webhookSatellite.awsFreshness.tokenKey }}
+                  name: {{ default "" $awsFreshness.secretName | trim | quote }}
+                  key: {{ default "" $awsFreshness.tokenKey | trim | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.gcpFreshness.enabled }}
+            {{- if $gcpFreshness.enabled }}
             - name: ESHU_GCP_FRESHNESS_PATH
-              value: {{ .Values.webhookSatellite.gcpFreshness.path | quote }}
-            {{- if .Values.webhookSatellite.gcpFreshness.secretName }}
+              value: {{ default "" $gcpFreshness.path | trim | quote }}
+            {{- if (trim (default "" $gcpFreshness.secretName)) }}
             - name: ESHU_GCP_FRESHNESS_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.gcpFreshness.secretName }}
-                  key: {{ .Values.webhookSatellite.gcpFreshness.tokenKey }}
+                  name: {{ default "" $gcpFreshness.secretName | trim | quote }}
+                  key: {{ default "" $gcpFreshness.tokenKey | trim | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.gcpFreshness.oidc.enabled }}
+            {{- if $gcpOIDC.enabled }}
             - name: ESHU_GCP_FRESHNESS_OIDC_AUDIENCE
-              value: {{ .Values.webhookSatellite.gcpFreshness.oidc.audience | quote }}
+              value: {{ default "" $gcpOIDC.audience | trim | quote }}
             - name: ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA
-              value: {{ .Values.webhookSatellite.gcpFreshness.oidc.allowedServiceAccountEmail | quote }}
+              value: {{ default "" $gcpOIDC.allowedServiceAccountEmail | trim | quote }}
             {{- end }}
             {{- end }}
-            {{- if .Values.webhookSatellite.pagerDuty.enabled }}
+            {{- if $pagerDuty.enabled }}
             - name: ESHU_WEBHOOK_PAGERDUTY_PATH
-              value: {{ .Values.webhookSatellite.pagerDuty.path | quote }}
+              value: {{ default "" $pagerDuty.path | trim | quote }}
             - name: ESHU_WEBHOOK_PAGERDUTY_SCOPE_ID
-              value: {{ .Values.webhookSatellite.pagerDuty.scopeId | quote }}
+              value: {{ default "" $pagerDuty.scopeId | trim | quote }}
             - name: ESHU_WEBHOOK_PAGERDUTY_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.pagerDuty.secretName }}
-                  key: {{ .Values.webhookSatellite.pagerDuty.secretKey }}
+                  name: {{ default "" $pagerDuty.secretName | trim | quote }}
+                  key: {{ default "" $pagerDuty.secretKey | trim | quote }}
             {{- end }}
-            {{- if .Values.webhookSatellite.jira.enabled }}
+            {{- if $jira.enabled }}
             - name: ESHU_WEBHOOK_JIRA_PATH
-              value: {{ .Values.webhookSatellite.jira.path | quote }}
+              value: {{ default "" $jira.path | trim | quote }}
             - name: ESHU_WEBHOOK_JIRA_SCOPE_ID
-              value: {{ .Values.webhookSatellite.jira.scopeId | quote }}
+              value: {{ default "" $jira.scopeId | trim | quote }}
             - name: ESHU_WEBHOOK_JIRA_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.webhookSatellite.jira.secretName }}
-                  key: {{ .Values.webhookSatellite.jira.secretKey }}
+                  name: {{ default "" $jira.secretName | trim | quote }}
+                  key: {{ default "" $jira.secretKey | trim | quote }}
             {{- end }}
             {{- with .Values.webhookSatellite.env }}
             {{- include "eshu.renderEnvMap" . | nindent 12 }}

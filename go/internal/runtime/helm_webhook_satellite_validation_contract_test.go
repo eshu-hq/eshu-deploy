@@ -95,11 +95,12 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 		return append(slices.Clone(base), extra...)
 	}
 
-	for _, tc := range []struct {
+	type failCase struct {
 		name string
 		args []string
 		want string
-	}{
+	}
+	cases := []failCase{
 		{
 			name: "missing intake url",
 			args: []string{
@@ -119,6 +120,21 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 		{
 			name: "missing intake secretKey",
 			args: withBase("--set-string", "webhookSatellite.intake.secretKey="),
+			want: "webhookSatellite.intake.secretKey",
+		},
+		{
+			name: "whitespace-padded intake url rejected",
+			args: withBase("--set-string", "webhookSatellite.intake.url= http://eshu-webhook-intake:8080 "),
+			want: "webhookSatellite.intake.url",
+		},
+		{
+			name: "whitespace-padded intake secretName rejected",
+			args: withBase("--set-string", "webhookSatellite.intake.secretName= eshu-webhook-intake "),
+			want: "webhookSatellite.intake.secretName",
+		},
+		{
+			name: "whitespace-padded intake secretKey rejected",
+			args: withBase("--set-string", "webhookSatellite.intake.secretKey= intake-token "),
 			want: "webhookSatellite.intake.secretKey",
 		},
 		{
@@ -159,14 +175,110 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 			want: "webhookSatellite.serviceAccount.name",
 		},
 		{
-			name: "github enabled without secretName rejected",
-			args: withBase("--set", "webhookSatellite.github.enabled=true"),
-			want: "webhookSatellite.github.secretName",
+			name: "serviceAccount create=false whitespace-padded name rejected",
+			args: withBase(
+				"--set", "webhookSatellite.serviceAccount.create=false",
+				"--set-string", "webhookSatellite.serviceAccount.name= precreated-sa ",
+			),
+			want: "webhookSatellite.serviceAccount.name",
+		},
+		{
+			name: "serviceAccount create=true whitespace-padded name rejected",
+			args: withBase("--set-string", "webhookSatellite.serviceAccount.name= custom-sa "),
+			want: "webhookSatellite.serviceAccount.name",
+		},
+		{
+			name: "github enabled with empty path rejected",
+			args: withBase(
+				"--set", "webhookSatellite.github.enabled=true",
+				"--set", "webhookSatellite.github.secretName=eshu-github-webhook",
+				"--set-string", "webhookSatellite.github.path=   ",
+			),
+			want: "webhookSatellite.github.path",
+		},
+		{
+			name: "whitespace-padded defaultBranch rejected",
+			args: withBase("--set-string", "webhookSatellite.defaultBranch= main "),
+			want: "webhookSatellite.defaultBranch",
 		},
 		{
 			name: "gcpFreshness enabled without token or OIDC rejected",
 			args: withBase("--set", "webhookSatellite.gcpFreshness.enabled=true"),
 			want: "webhookSatellite.gcpFreshness",
+		},
+		{
+			name: "gcpFreshness enabled with whitespace-only secretName rejected",
+			args: withBase(
+				"--set", "webhookSatellite.gcpFreshness.enabled=true",
+				"--set-string", "webhookSatellite.gcpFreshness.secretName=   ",
+			),
+			want: "webhookSatellite.gcpFreshness",
+		},
+		{
+			name: "gcpFreshness enabled with whitespace-only secretName alongside OIDC rejected",
+			args: withBase(
+				"--set", "webhookSatellite.gcpFreshness.enabled=true",
+				"--set-string", "webhookSatellite.gcpFreshness.secretName=   ",
+				"--set", "webhookSatellite.gcpFreshness.oidc.enabled=true",
+				"--set", "webhookSatellite.gcpFreshness.oidc.audience=https://webhooks.example.test/gcp",
+				"--set", "webhookSatellite.gcpFreshness.oidc.allowedServiceAccountEmail=pubsub@example.iam.gserviceaccount.com",
+			),
+			want: "webhookSatellite.gcpFreshness.secretName",
+		},
+		{
+			name: "gcpFreshness enabled with whitespace-padded secretName rejected",
+			args: withBase(
+				"--set", "webhookSatellite.gcpFreshness.enabled=true",
+				"--set-string", "webhookSatellite.gcpFreshness.secretName= eshu-gcp-freshness ",
+			),
+			want: "webhookSatellite.gcpFreshness.secretName",
+		},
+		{
+			name: "gcpFreshness enabled with empty tokenKey rejected",
+			args: withBase(
+				"--set", "webhookSatellite.gcpFreshness.enabled=true",
+				"--set", "webhookSatellite.gcpFreshness.secretName=eshu-gcp-freshness",
+				"--set-string", "webhookSatellite.gcpFreshness.tokenKey=",
+			),
+			want: "webhookSatellite.gcpFreshness.tokenKey",
+		},
+		{
+			name: "gcpFreshness oidc whitespace-only audience rejected",
+			args: withBase(
+				"--set", "webhookSatellite.gcpFreshness.enabled=true",
+				"--set", "webhookSatellite.gcpFreshness.oidc.enabled=true",
+				"--set-string", "webhookSatellite.gcpFreshness.oidc.audience=   ",
+				"--set", "webhookSatellite.gcpFreshness.oidc.allowedServiceAccountEmail=pubsub@example.iam.gserviceaccount.com",
+			),
+			want: "webhookSatellite.gcpFreshness.oidc.audience",
+		},
+		{
+			name: "gcpFreshness oidc whitespace-padded allowedServiceAccountEmail rejected",
+			args: withBase(
+				"--set", "webhookSatellite.gcpFreshness.enabled=true",
+				"--set", "webhookSatellite.gcpFreshness.oidc.enabled=true",
+				"--set", "webhookSatellite.gcpFreshness.oidc.audience=https://webhooks.example.test/gcp",
+				"--set-string", "webhookSatellite.gcpFreshness.oidc.allowedServiceAccountEmail= pubsub@example.iam.gserviceaccount.com ",
+			),
+			want: "webhookSatellite.gcpFreshness.oidc.allowedServiceAccountEmail",
+		},
+		{
+			name: "pagerDuty enabled with whitespace-only scopeId rejected",
+			args: withBase(
+				"--set", "webhookSatellite.pagerDuty.enabled=true",
+				"--set", "webhookSatellite.pagerDuty.secretName=eshu-pagerduty-webhook",
+				"--set-string", "webhookSatellite.pagerDuty.scopeId=   ",
+			),
+			want: "webhookSatellite.pagerDuty.scopeId",
+		},
+		{
+			name: "jira enabled with whitespace-padded scopeId rejected",
+			args: withBase(
+				"--set", "webhookSatellite.jira.enabled=true",
+				"--set", "webhookSatellite.jira.secretName=eshu-jira-webhook",
+				"--set-string", "webhookSatellite.jira.scopeId= jira-scope ",
+			),
+			want: "webhookSatellite.jira.scopeId",
 		},
 		{
 			name: "null image rejected",
@@ -176,6 +288,11 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 		{
 			name: "whitespace-only image repository rejected",
 			args: withBase("--set-string", "webhookSatellite.image.repository=   "),
+			want: "webhookSatellite.image.repository",
+		},
+		{
+			name: "whitespace-padded image repository rejected",
+			args: withBase("--set-string", "webhookSatellite.image.repository= ghcr.io/eshu-hq/eshu-webhook "),
 			want: "webhookSatellite.image.repository",
 		},
 		{
@@ -189,6 +306,11 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 			want: "webhookSatellite.image.tag",
 		},
 		{
+			name: "whitespace-padded image tag rejected",
+			args: withBase("--set-string", "webhookSatellite.image.tag= v0.1.0 "),
+			want: "webhookSatellite.image.tag",
+		},
+		{
 			name: "malformed image digest rejected by schema",
 			args: withBase("--set", "webhookSatellite.image.digest=not-a-digest"),
 			want: "schema",
@@ -198,7 +320,61 @@ func TestHelmWebhookSatelliteFailClosedValidation(t *testing.T) {
 			args: withBase("--set", "webhookSatellite.serviceAccount.automountServiceAccountToken=null"),
 			want: "schema",
 		},
+	}
+
+	for _, provider := range []struct {
+		name     string
+		keyField string
+		extra    []string
+	}{
+		{name: "github", keyField: "secretKey"},
+		{name: "gitlab", keyField: "tokenKey"},
+		{name: "bitbucket", keyField: "secretKey"},
+		{name: "awsFreshness", keyField: "tokenKey"},
+		{name: "pagerDuty", keyField: "secretKey", extra: []string{"--set", "webhookSatellite.pagerDuty.scopeId=pd-scope"}},
+		{name: "jira", keyField: "secretKey", extra: []string{"--set", "webhookSatellite.jira.scopeId=jira-scope"}},
 	} {
+		prefix := "webhookSatellite." + provider.name
+		enabledArgs := func(more ...string) []string {
+			args := withBase("--set", prefix+".enabled=true")
+			args = append(args, provider.extra...)
+			return append(args, more...)
+		}
+		cases = append(cases,
+			failCase{
+				name: provider.name + " without secretName rejected",
+				args: enabledArgs(),
+				want: prefix + ".secretName",
+			},
+			failCase{
+				name: provider.name + " whitespace-only secretName rejected",
+				args: enabledArgs("--set-string", prefix+".secretName=   "),
+				want: prefix + ".secretName",
+			},
+			failCase{
+				name: provider.name + " whitespace-padded secretName rejected",
+				args: enabledArgs("--set-string", prefix+".secretName= eshu-secret "),
+				want: prefix + ".secretName",
+			},
+			failCase{
+				name: provider.name + " empty " + provider.keyField + " rejected",
+				args: enabledArgs("--set", prefix+".secretName=eshu-secret", "--set-string", prefix+"."+provider.keyField+"="),
+				want: prefix + "." + provider.keyField,
+			},
+			failCase{
+				name: provider.name + " whitespace-only " + provider.keyField + " rejected",
+				args: enabledArgs("--set", prefix+".secretName=eshu-secret", "--set-string", prefix+"."+provider.keyField+"=  "),
+				want: prefix + "." + provider.keyField,
+			},
+			failCase{
+				name: provider.name + " whitespace-padded " + provider.keyField + " rejected",
+				args: enabledArgs("--set", prefix+".secretName=eshu-secret", "--set-string", prefix+"."+provider.keyField+"= key "),
+				want: prefix + "." + provider.keyField,
+			},
+		)
+	}
+
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
