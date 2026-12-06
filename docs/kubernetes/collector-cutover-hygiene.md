@@ -203,7 +203,7 @@ pending_enabled_plan AS (
     JOIN enabled_instances AS ei
         ON ei.instance_id = w.collector_instance_id
     WHERE w.collector_kind = '<collector-kind>'
-      AND w.status IN ('pending', 'claimed', 'retrying')
+      AND w.status IN ('pending', 'claimed', 'failed_retryable', 'expired')
 )
 SELECT
     s.scope_id,
@@ -281,9 +281,9 @@ settle to `completed`, `inapplicable`, or `obsolete`.
 
 | Check | How to verify | Pass bar |
 | --- | --- | --- |
-| Single active producer | Query `collector_instances` for `<collector-kind>` | Only the satellite instance is enabled; the legacy instance has `enabled = false` and `deactivated_at IS NOT NULL`. |
+| Active producer(s) enabled | Query `collector_instances` for `<collector-kind>` | Only the intended active collector instance(s) are enabled; the retired legacy instance has `enabled = false` and `deactivated_at IS NOT NULL`. |
 | No legacy backlog or leases | Query `workflow_work_items` and `workflow_claims` for `<legacy-instance-id>` | 0 `pending`, `claimed`, `failed_retryable`, or `expired` items; 0 `active` claims. |
-| No stale/unsplit active scopes | Run the step 5 `ingestion_scopes` audit query | 0 `stale_or_unsplit` rows remain with a non-null `active_generation_id`. |
+| No orphaned stale/unsplit active scopes | Run the step 5 `ingestion_scopes` audit query | 0 `stale_or_unsplit` rows without an enabled producer remain with a non-null `active_generation_id` (see step 5 for scopes still targeted by an enabled instance that has not yet planned). |
 | Producer-activation consumer active | Inspect rendered env on the reducer (or maintenance lane) Deployment and query `producer_activation_obligations` | `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED="true"` on the maintenance-running reducer pod (`"false"` on 4+1 worker lanes); `pending` obligations drain. |
 | Read-surface parity | Query the collector's HTTP/MCP read surface (for example drift, cloud inventory, or alert endpoints) | Fresh satellite observations appear with no duplicate records from retired scopes. |
 
