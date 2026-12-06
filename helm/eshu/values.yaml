@@ -365,6 +365,14 @@ resolutionEngine:
   enabled: true
   replicas: 1
   revisionHistoryLimit: 3
+  # Enables the reducer producer-activation consumer
+  # (ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED) so newly activated
+  # state_snapshot:* generations immediately reopen matching AWS drift and
+  # materialization runs instead of waiting for the 24-hour audit leg.
+  # In 4+1 lane mode (resolutionEngine.maintenance.enabled=true), this flag
+  # activates only on the singleton maintenance Deployment while worker lanes
+  # stay pinned to "false".
+  producerActivationConsumerEnabled: false
   lanes: []
   # Dedicated singleton maintenance Deployment (ESHU_REDUCER_WORKERS=0) running
   # periodic reducer maintenance loops off the stateless worker lanes

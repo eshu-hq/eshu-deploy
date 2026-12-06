@@ -324,6 +324,10 @@
         "enabled": { "type": "boolean" },
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "producerActivationConsumerEnabled": {
+          "type": "boolean",
+          "description": "Enables ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED on the reducer Deployment (or on the singleton maintenance Deployment when resolutionEngine.maintenance.enabled=true)."
+        },
         "env": {
           "type": "object",
           "additionalProperties": { "type": "string" }

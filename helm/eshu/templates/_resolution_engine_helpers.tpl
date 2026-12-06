@@ -10,7 +10,8 @@ When resolutionEngine.maintenance.enabled=true:
 - maintenance pins ESHU_REDUCER_WORKERS="0", ESHU_REDUCER_MAINTENANCE_ENABLED="true",
   and leaves claim domains unset; conflicting overrides in env,
   resolutionEngine.env, or maintenance.env fail closed.
-- worker lanes pin all four maintenance loop toggles to "false"; conflicting
+- worker lanes pin all five maintenance loop toggles (including
+  ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED) to "false"; conflicting
   overrides in env, resolutionEngine.env, or lanes[].env fail closed.
 */}}
 {{- define "eshu.validate.resolutionEngine" -}}
@@ -21,6 +22,21 @@ When resolutionEngine.maintenance.enabled=true:
 {{- $maintenance := default (dict) .Values.resolutionEngine.maintenance -}}
 {{- $maintenanceEnabled := default false $maintenance.enabled -}}
 {{- $maintenanceEnv := default (dict) $maintenance.env -}}
+{{- if hasKey $globalEnv "ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED" -}}
+{{- fail "env.ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED cannot be set; use resolutionEngine.producerActivationConsumerEnabled" -}}
+{{- end -}}
+{{- if hasKey $reEnv "ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED" -}}
+{{- fail "resolutionEngine.env.ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED cannot be set; use resolutionEngine.producerActivationConsumerEnabled" -}}
+{{- end -}}
+{{- if and $maintenanceEnabled (hasKey $maintenanceEnv "ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED") -}}
+{{- fail "resolutionEngine.maintenance.env.ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED cannot be set; use resolutionEngine.producerActivationConsumerEnabled" -}}
+{{- end -}}
+{{- range $lane := $lanes -}}
+{{- $laneEnv := default (dict) $lane.env -}}
+{{- if hasKey $laneEnv "ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED" -}}
+{{- fail (printf "resolutionEngine.lanes[%q].env.ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED cannot be set; use resolutionEngine.producerActivationConsumerEnabled" $lane.name) -}}
+{{- end -}}
+{{- end -}}
 {{- if gt (len $lanes) 0 -}}
 {{- if or (hasKey $globalEnv "ESHU_REDUCER_CLAIM_DOMAIN") (hasKey $globalEnv "ESHU_REDUCER_CLAIM_DOMAINS") -}}
 {{- fail "resolutionEngine.lanes cannot be combined with env.ESHU_REDUCER_CLAIM_DOMAIN or env.ESHU_REDUCER_CLAIM_DOMAINS; set domains on each lane" -}}
