@@ -48,8 +48,9 @@ until the legacy producer is stopped and its leases have drained.
    longer rendered:
 
 ```bash
-helm template eshu ./helm/eshu --namespace eshu -f values.yaml \
-  | rg -n 'kind: Deployment|name: eshu-'
+helm template eshu ./helm/eshu --namespace eshu \
+  -f helm/eshu/values.yaml -f <your-overlay-values.yaml> \
+  | rg -n 'kind: Deployment|name: eshu-.*collector'
 ```
 
 3. Apply the change (or sync through Argo CD) and wait until no legacy collector
@@ -172,16 +173,35 @@ ORDER BY w.scope_id;
 
 ## 5. Audit and retire superseded or unsplit ingestion scopes
 
-Compare every currently active scope for the collector kind against the scopes
-completed by the satellite instance:
+Compare every currently active scope for the collector kind against all enabled
+collector instances of that kind (not only the single newly cut-over satellite),
+so multi-instance topologies (for example, per-account AWS collectors or sharded
+alert collectors) and not-yet-planned scopes are never misclassified as stale:
 
 ```sql
-WITH satellite_scopes AS (
-    SELECT DISTINCT scope_id
-    FROM workflow_work_items
+WITH enabled_instances AS (
+    SELECT instance_id
+    FROM collector_instances
     WHERE collector_kind = '<collector-kind>'
-      AND collector_instance_id = '<satellite-instance-id>'
-      AND status = 'completed'
+      AND enabled = TRUE
+),
+latest_completed_producer AS (
+    SELECT DISTINCT ON (w.scope_id)
+        w.scope_id,
+        w.collector_instance_id,
+        w.completed_at
+    FROM workflow_work_items AS w
+    WHERE w.collector_kind = '<collector-kind>'
+      AND w.status = 'completed'
+    ORDER BY w.scope_id, w.completed_at DESC
+),
+pending_enabled_plan AS (
+    SELECT DISTINCT w.scope_id
+    FROM workflow_work_items AS w
+    JOIN enabled_instances AS ei
+        ON ei.instance_id = w.collector_instance_id
+    WHERE w.collector_kind = '<collector-kind>'
+      AND w.status IN ('pending', 'claimed', 'running')
 )
 SELECT
     s.scope_id,
@@ -189,12 +209,22 @@ SELECT
     s.source_system,
     s.active_generation_id,
     g.activated_at,
-    CASE WHEN sat.scope_id IS NOT NULL THEN 'owned_by_satellite' ELSE 'stale_or_unsplit' END AS cutover_status
+    lcp.collector_instance_id AS last_completed_instance_id,
+    CASE
+        WHEN lcp.collector_instance_id = '<satellite-instance-id>' THEN 'owned_by_target_satellite'
+        WHEN ei.instance_id IS NOT NULL THEN 'owned_by_other_enabled_instance'
+        WHEN pep.scope_id IS NOT NULL THEN 'planned_by_enabled_instance'
+        ELSE 'stale_or_unsplit'
+    END AS cutover_status
 FROM ingestion_scopes AS s
 LEFT JOIN scope_generations AS g
     ON g.generation_id = s.active_generation_id
-LEFT JOIN satellite_scopes AS sat
-    ON sat.scope_id = s.scope_id
+LEFT JOIN latest_completed_producer AS lcp
+    ON lcp.scope_id = s.scope_id
+LEFT JOIN enabled_instances AS ei
+    ON ei.instance_id = lcp.collector_instance_id
+LEFT JOIN pending_enabled_plan AS pep
+    ON pep.scope_id = s.scope_id
 WHERE s.collector_kind = '<collector-kind>'
   AND s.active_generation_id IS NOT NULL
 ORDER BY cutover_status, s.scope_id;
@@ -204,12 +234,14 @@ Handle the results according to scope shape:
 
 | Case | Meaning | Action |
 | --- | --- | --- |
-| `owned_by_satellite` (same `scope_id` preserved) | The satellite wrote to the exact same `scope_id` as the legacy collector. | No scope cleanup needed. The new active generation supersedes the old generation automatically, and the reducer's generation-retention runner prunes old generations. |
-| `stale_or_unsplit` with coordinator shard retirement (for example, sharded security-alert org scopes) | An unsplit base scope or retired shard scope is no longer planned after a split or merge. | Confirm the coordinator planned and activated a retirement generation for the old scope; wait one reconcile cycle and re-run the inventory query. |
-| `stale_or_unsplit` with no active producer (for example, legacy unsplit Terraform state or renamed cloud/cluster scopes) | No configured collector owns the old `scope_id`, so its `active_generation_id` will never be superseded on its own. | Record the exact `scope_id` and `active_generation_id` list, back up Postgres, and retire those scopes using the core-owned retirement/cleanup procedure in `eshu-hq/eshu` during a tracked maintenance window. Do not leave stale active scopes behind when switching from unsplit to per-state or per-account scopes. |
+| `owned_by_target_satellite` (same `scope_id` preserved) | The new satellite completed work on this `scope_id`. | No scope cleanup needed. The new active generation supersedes the old generation automatically, and the reducer's generation-retention runner prunes old generations. |
+| `owned_by_other_enabled_instance` or `planned_by_enabled_instance` | Another enabled collector instance of `<collector-kind>` owns this scope, or an enabled instance has already planned work for it that has not finished yet. | Do **not** retire. Wait for pending work to complete and re-run the audit query if verifying a newly planned scope. |
+| `stale_or_unsplit` with coordinator shard retirement (for example, sharded security-alert org scopes) | An unsplit base scope or retired shard scope has no enabled producer after a split or merge. | Confirm the coordinator planned and activated a retirement generation for the old scope; wait one reconcile cycle and re-run the inventory query. |
+| `stale_or_unsplit` with no enabled producer (for example, legacy unsplit Terraform state or renamed cloud/cluster scopes) | No enabled collector instance owns or plans the old `scope_id`, so its `active_generation_id` will never be superseded on its own. | Verify no enabled instance config still targets this scope, record the exact `scope_id` and `active_generation_id` list, back up Postgres, and retire those scopes using the core-owned retirement/cleanup procedure in `eshu-hq/eshu` during a tracked maintenance window. |
 
-Re-run the audit query after retirement until every active `ingestion_scopes` row
-for `<collector-kind>` reports `owned_by_satellite`.
+Re-run the audit query after retirement until zero active `ingestion_scopes`
+rows for `<collector-kind>` report `stale_or_unsplit` (every remaining active
+scope is owned or planned by an enabled collector instance).
 
 ## 6. Enable the reducer producer-activation consumer
 

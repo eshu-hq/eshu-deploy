@@ -164,11 +164,17 @@ of waiting for the 24-hour audit leg.
   `ESHU_REDUCER_MAINTENANCE_ENABLED=true`). Worker lane Deployments stay pinned
   to `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED=false` alongside the other
   maintenance-loop toggles.
-- **Fail-closed guards:** `values.schema.json` requires a boolean, and template
-  validation rejects raw `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` entries in
-  `env`, `resolutionEngine.env`, `resolutionEngine.lanes[].env`, and
+- **Fail-closed guards and upgrade migration:** `values.schema.json` requires a
+  boolean, and template validation rejects raw
+  `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` entries in `env`,
+  `resolutionEngine.env`, `resolutionEngine.lanes[].env`, and
   `resolutionEngine.maintenance.env` so container environments never receive
-  duplicate or conflicting entries.
+  duplicate or conflicting entries. When upgrading to chart `0.0.3-pre-release-41`
+  or newer, any existing values overlay that previously set
+  `env.ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` (or a workload `env` override)
+  must remove that raw env key and set
+  `resolutionEngine.producerActivationConsumerEnabled: true` (or `false`)
+  instead.
 
 See [Collector Cutover Hygiene](collector-cutover-hygiene.md) for enabling this
 flag alongside satellite collector cutovers.

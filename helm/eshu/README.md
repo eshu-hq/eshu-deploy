@@ -47,7 +47,9 @@ guidance belong in the public Kubernetes docs.
   `resolutionEngine.maintenance.enabled=true`, while worker lanes stay pinned
   to `"false"`). Raw `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` overrides in
   `env`, `resolutionEngine.env`, `resolutionEngine.lanes[].env`, or
-  `resolutionEngine.maintenance.env` fail closed.
+  `resolutionEngine.maintenance.env` fail closed — upgrade overlays that
+  previously used a raw `env` key must migrate to
+  `resolutionEngine.producerActivationConsumerEnabled`.
 - Production Postgres DSNs should use `contentStore.secretName` and
   `contentStore.dsnKey`; inline `contentStore.dsn` is for local-only or private
   operator contexts.

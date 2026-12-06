@@ -10,7 +10,8 @@ When resolutionEngine.maintenance.enabled=true:
 - maintenance pins ESHU_REDUCER_WORKERS="0", ESHU_REDUCER_MAINTENANCE_ENABLED="true",
   and leaves claim domains unset; conflicting overrides in env,
   resolutionEngine.env, or maintenance.env fail closed.
-- worker lanes pin all four maintenance loop toggles to "false"; conflicting
+- worker lanes pin all five maintenance loop toggles (including
+  ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED) to "false"; conflicting
   overrides in env, resolutionEngine.env, or lanes[].env fail closed.
 */}}
 {{- define "eshu.validate.resolutionEngine" -}}
