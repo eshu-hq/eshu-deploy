@@ -346,10 +346,14 @@ refused in this mode, so one collector never inherits another's secret.
   copy later.
 - One NetworkPolicy covers every worker, so all activations share the same
   egress classes.
-- Each worker has a PodDisruptionBudget with `minAvailable: 1`. With the default
-  one replica, that budget blocks a voluntary node drain until you scale the
-  worker up, delete the activation, or accept the disruption. Set `replicas: 2`
-  on a worker that must survive routine node maintenance.
+- Each worker has a PodDisruptionBudget with `maxUnavailable: 1` (from
+  `podDisruptionBudget.maxUnavailable`) and
+  `unhealthyPodEvictionPolicy: AlwaysAllow`. At the default one replica, that
+  allows voluntary node drains without blocking (the budget is a no-op at one
+  replica and bounds concurrent voluntary evictions at two or more replicas).
+  Set `replicas: 2` on a worker that must keep an available pod during routine
+  node maintenance. `unhealthyPodEvictionPolicy` is GA in Kubernetes 1.31 (beta
+  and on by default since 1.27).
 - Strict trust mode is not charted. Use `trustMode: allowlist`.
 - Each manifest declares exactly one collector kind.
 

@@ -112,6 +112,16 @@ guidance belong in the public Kubernetes docs.
   concurrent evictions. There is no `preStop` sleep: the in-process readiness
   delay covers endpoint propagation. See
   `docs/kubernetes/helm-runtime-values.md`.
+- Chart workload PodDisruptionBudgets (`pdb.yaml`,
+  `pdb-component-extension-collector.yaml`, and
+  `pdb-component-activation.yaml`; Refs eshu-hq/eshu-deploy#59) use
+  `maxUnavailable: 1` (from `podDisruptionBudget.maxUnavailable`, integer
+  `>= 1`) and `unhealthyPodEvictionPolicy: AlwaysAllow`, matching
+  `extractedApi`'s PDB (`extractedApi.podDisruptionBudget.maxUnavailable`).
+  `minAvailable: 1` at the default single replica blocks node drains; with
+  `maxUnavailable: 1` the budget is a no-op at one replica and bounds
+  concurrent voluntary evictions at `replicas >= 2`. `unhealthyPodEvictionPolicy`
+  is GA in Kubernetes 1.31 (beta and on by default since 1.27).
 - Bootstrap identity seeding (epic #4962/#4963) reuses the same
   `api.extraVolumes`/`api.extraVolumeMounts` + `api.env` convention above —
   there is no dedicated chart value for it. Two operator-managed Secrets are

@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
+  "required": ["podDisruptionBudget"],
   "definitions": {
     "poolSizeValue": {
       "oneOf": [
@@ -193,6 +194,15 @@
           "type": "integer",
           "minimum": 1
         }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxUnavailable"],
+      "description": "Shared PodDisruptionBudget policy for chart workload PDBs (pdb.yaml, pdb-component-extension-collector.yaml, pdb-component-activation.yaml). extractedApi keeps its own extractedApi.podDisruptionBudget.",
+      "properties": {
+        "maxUnavailable": { "type": "integer", "minimum": 1 }
       }
     },
     "podSecurityContext": {
