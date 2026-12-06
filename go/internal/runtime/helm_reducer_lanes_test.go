@@ -222,8 +222,8 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 			t.Fatalf("%s-metrics selector eshu.io/reducer-lane = %q, want %q", deployName, got, laneName)
 		}
 	}
-	if len(seenDomains) != 74 {
-		t.Fatalf("total unique domains across 4 worker lanes = %d, want 74", len(seenDomains))
+	if len(seenDomains) != 75 {
+		t.Fatalf("total unique domains across 4 worker lanes = %d, want 75", len(seenDomains))
 	}
 
 	maintDep := requireHelmManifest(t, manifests, "Deployment", "eshu-resolution-engine-maintenance")
