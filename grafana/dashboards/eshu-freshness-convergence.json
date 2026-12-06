@@ -901,7 +901,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Webhook request rate by outcome and reason. Rejected or errored requests at the edge mean change events never even reach trigger evaluation.",
+      "description": "Webhook request rate by outcome and reason across the provider edge (eshu-webhook-satellite: eshu_webhook_requests_total) and core intake (eshu-webhook-intake: eshu_dp_webhook_requests_total). Rejected or errored requests at the edge or intake mean change events never reach trigger evaluation.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -934,9 +934,18 @@
             "type": "prometheus",
             "uid": "mimir"
           },
-          "expr": "sum by (outcome, reason) (rate(eshu_dp_webhook_requests_total{service_name=~\"$service\"}[$__rate_interval]))",
-          "legendFormat": "{{outcome}} / {{reason}}",
+          "expr": "sum by (outcome, reason) (rate(eshu_webhook_requests_total[$__rate_interval]))",
+          "legendFormat": "satellite {{outcome}} / {{reason}}",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "expr": "sum by (outcome, reason) (rate(eshu_dp_webhook_requests_total{service_name=~\"$service\"}[$__rate_interval]))",
+          "legendFormat": "intake {{outcome}} / {{reason}}",
+          "refId": "B"
         }
       ],
       "title": "Webhook Requests",

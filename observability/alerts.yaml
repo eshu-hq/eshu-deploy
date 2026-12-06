@@ -672,7 +672,7 @@ groups:
           runbook: |
             1. Inspect failure shape: `eshu_dp_webhook_store_operations_total{status="failed"}` by `outcome` and `eshu_dp_webhook_trigger_decisions_total{status="failed"}` by `decision`/`reason`.
             2. Confirm the trigger store backend (Postgres) is healthy and reachable from the webhook intake host.
-            3. Check webhook request edge (`eshu-webhook-satellite` / `eshu-webhook-intake`): `eshu_dp_webhook_requests_total` by `outcome`/`reason` to separate rejected-at-edge from accepted-but-not-stored.
+            3. Check webhook edge (`eshu-webhook-satellite` `/metrics`): `eshu_webhook_requests_total` by `outcome`/`reason` to separate provider-edge `rejected`/`ignored`/`accepted` from `intake_failed`; check core intake (`eshu-webhook-intake`): `eshu_dp_webhook_requests_total` by `outcome`/`reason` to separate satellite-to-core `rejected` from `stored`/`failed`.
             4. Labels are bounded enums — no payloads or delivery IDs. For per-event detail use logs/traces, not metrics.
             5. Distinguish from a healthy ignore path: `decision=ignored` with `status` other than failed is expected and must not alert.
 

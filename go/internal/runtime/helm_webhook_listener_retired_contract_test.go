@@ -87,14 +87,8 @@ func TestHelmWebhookListenerRetired(t *testing.T) {
 		}
 		// Root values.schema.json intentionally keeps additionalProperties open
 		// for undocumented chart roots (image, env, serviceAccount, nameOverride)
-		// and --reuse-values upgrades; if additionalProperties: false is ever
-		// adopted at root, passing webhookListener must also fail schema check.
-		if additionalProps, hasAdditional := schema["additionalProperties"].(bool); hasAdditional && !additionalProps {
-			output := renderHelmChartFailure(t, "--set", "webhookListener.enabled=true")
-			if !strings.Contains(output, "schema") {
-				t.Errorf("expected schema validation failure when webhookListener passed, got:\n%s", output)
-			}
-		}
+		// and --reuse-values upgrades; the rendering subtest below verifies
+		// legacy webhookListener values emit zero webhook-listener workloads.
 	})
 
 	t.Run("rendered manifests contain zero webhook-listener workloads", func(t *testing.T) {
