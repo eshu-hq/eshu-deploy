@@ -525,6 +525,92 @@ webhookListener:
       cpu: 1000m
       memory: 1Gi
 
+webhookSatellite:
+  # Extracted eshu-webhook provider edge (Refs eshu-hq/eshu-deploy#35,
+  # eshu-hq/eshu-webhook#33). Opt-in and disabled by default so default chart
+  # renders remain unchanged; legacy webhookListener stays intact until live
+  # cutover completes (eshu-hq/eshu-deploy#36).
+  enabled: false
+  replicas: 1
+  revisionHistoryLimit: 3
+  port: 8080
+  image:
+    repository: ghcr.io/eshu-hq/eshu-webhook
+    # v0.1.0 is the published baseline pin. /metrics scraping
+    # (eshu-webhook#37) and gcpFreshness.oidc (eshu-webhook#51) require
+    # overriding webhookSatellite.image.{tag,digest} to a post-v0.1.0 image
+    # build (or the next tagged release).
+    tag: v0.1.0
+    # Digest pin (sha256:<64 hex>). Appended as @digest when set.
+    digest: "sha256:7d03c22715183021cf0d0a4b50a1021f006f960d6860d8dcdf9b28c1b04d8786"
+  # Dedicated ServiceAccount (eshu-hq/eshu-deploy#35): defaults to creating a
+  # dedicated SA with automountServiceAccountToken: false on both the
+  # ServiceAccount and the Pod spec.
+  serviceAccount:
+    create: true
+    name: ""
+    annotations: {}
+    automountServiceAccountToken: false
+  # Dedicated core intake uplink (eshu-hq/eshu-deploy#35): url, secretName,
+  # and secretKey are required when enabled=true, and secretName must not reuse
+  # apiAuth.secretName (eshu-api-auth).
+  intake:
+    url: ""
+    secretName: ""
+    secretKey: intake-token
+  maxBodyBytes: 1048576
+  defaultBranch: ""
+  github:
+    enabled: false
+    path: /webhooks/github
+    secretName: ""
+    secretKey: secret
+  gitlab:
+    enabled: false
+    path: /webhooks/gitlab
+    secretName: ""
+    tokenKey: token
+  bitbucket:
+    enabled: false
+    path: /webhooks/bitbucket
+    secretName: ""
+    secretKey: secret
+  awsFreshness:
+    enabled: false
+    path: /webhooks/aws/eventbridge
+    secretName: ""
+    tokenKey: token
+  gcpFreshness:
+    enabled: false
+    path: /webhook/gcp-freshness
+    secretName: ""
+    tokenKey: token
+    oidc:
+      enabled: false
+      audience: ""
+      allowedServiceAccountEmail: ""
+  pagerDuty:
+    enabled: false
+    path: /webhooks/pagerduty
+    secretName: ""
+    secretKey: secret
+    scopeId: ""
+  jira:
+    enabled: false
+    path: /webhooks/jira
+    secretName: ""
+    secretKey: secret
+    scopeId: ""
+  env: {}
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
 confluenceCollector:
   enabled: false
   replicas: 1

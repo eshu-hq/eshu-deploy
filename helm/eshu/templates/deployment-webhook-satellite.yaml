@@ -1,0 +1,198 @@
+{{- $webhookSatellite := default dict .Values.webhookSatellite }}
+{{- if $webhookSatellite.enabled }}
+{{- $webhookSatelliteServiceAccount := default dict $webhookSatellite.serviceAccount }}
+{{- $intake := default dict $webhookSatellite.intake }}
+{{- $github := default dict $webhookSatellite.github }}
+{{- $gitlab := default dict $webhookSatellite.gitlab }}
+{{- $bitbucket := default dict $webhookSatellite.bitbucket }}
+{{- $awsFreshness := default dict $webhookSatellite.awsFreshness }}
+{{- $gcpFreshness := default dict $webhookSatellite.gcpFreshness }}
+{{- $gcpOIDC := default dict $gcpFreshness.oidc }}
+{{- $pagerDuty := default dict $webhookSatellite.pagerDuty }}
+{{- $jira := default dict $webhookSatellite.jira }}
+# Extracted eshu-webhook provider edge (Refs eshu-hq/eshu-deploy#35,
+# eshu-hq/eshu-webhook#33). Runs as a stateless distroless binary with a
+# dedicated ServiceAccount (automountServiceAccountToken: false) and a
+# dedicated intake bearer secret rather than inheriting eshu-api-auth.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "eshu.webhookSatelliteFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: webhook-satellite
+spec:
+  replicas: {{ .Values.webhookSatellite.replicas }}
+  revisionHistoryLimit: {{ .Values.webhookSatellite.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "eshu.webhookSatelliteSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "eshu.webhookSatelliteSelectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "eshu.webhookSatelliteServiceAccountName" . }}
+      automountServiceAccountToken: {{ if hasKey $webhookSatelliteServiceAccount "automountServiceAccountToken" }}{{ $webhookSatelliteServiceAccount.automountServiceAccountToken }}{{ else }}false{{ end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: webhook-satellite
+          image: "{{ include "eshu.webhookSatelliteImage" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            - name: ESHU_WEBHOOK_LISTEN_ADDR
+              value: {{ printf ":%d" (.Values.webhookSatellite.port | int) | quote }}
+            - name: ESHU_WEBHOOK_INTAKE_URL
+              value: {{ default "" $intake.url | trim | quote }}
+            - name: ESHU_WEBHOOK_INTAKE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $intake.secretName | trim | quote }}
+                  key: {{ default "" $intake.secretKey | trim | quote }}
+            - name: ESHU_WEBHOOK_MAX_BODY_BYTES
+              value: {{ int .Values.webhookSatellite.maxBodyBytes | quote }}
+            {{- with (trim (default "" $webhookSatellite.defaultBranch)) }}
+            - name: ESHU_WEBHOOK_DEFAULT_BRANCH
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if $github.enabled }}
+            - name: ESHU_WEBHOOK_GITHUB_PATH
+              value: {{ default "" $github.path | trim | quote }}
+            - name: ESHU_WEBHOOK_GITHUB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $github.secretName | trim | quote }}
+                  key: {{ default "" $github.secretKey | trim | quote }}
+            {{- end }}
+            {{- if $gitlab.enabled }}
+            - name: ESHU_WEBHOOK_GITLAB_PATH
+              value: {{ default "" $gitlab.path | trim | quote }}
+            - name: ESHU_WEBHOOK_GITLAB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $gitlab.secretName | trim | quote }}
+                  key: {{ default "" $gitlab.tokenKey | trim | quote }}
+            {{- end }}
+            {{- if $bitbucket.enabled }}
+            - name: ESHU_WEBHOOK_BITBUCKET_PATH
+              value: {{ default "" $bitbucket.path | trim | quote }}
+            - name: ESHU_WEBHOOK_BITBUCKET_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $bitbucket.secretName | trim | quote }}
+                  key: {{ default "" $bitbucket.secretKey | trim | quote }}
+            {{- end }}
+            {{- if $awsFreshness.enabled }}
+            - name: ESHU_AWS_FRESHNESS_PATH
+              value: {{ default "" $awsFreshness.path | trim | quote }}
+            - name: ESHU_AWS_FRESHNESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $awsFreshness.secretName | trim | quote }}
+                  key: {{ default "" $awsFreshness.tokenKey | trim | quote }}
+            {{- end }}
+            {{- if $gcpFreshness.enabled }}
+            - name: ESHU_GCP_FRESHNESS_PATH
+              value: {{ default "" $gcpFreshness.path | trim | quote }}
+            {{- if (trim (default "" $gcpFreshness.secretName)) }}
+            - name: ESHU_GCP_FRESHNESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $gcpFreshness.secretName | trim | quote }}
+                  key: {{ default "" $gcpFreshness.tokenKey | trim | quote }}
+            {{- end }}
+            {{- if $gcpOIDC.enabled }}
+            - name: ESHU_GCP_FRESHNESS_OIDC_AUDIENCE
+              value: {{ default "" $gcpOIDC.audience | trim | quote }}
+            - name: ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA
+              value: {{ default "" $gcpOIDC.allowedServiceAccountEmail | trim | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if $pagerDuty.enabled }}
+            - name: ESHU_WEBHOOK_PAGERDUTY_PATH
+              value: {{ default "" $pagerDuty.path | trim | quote }}
+            - name: ESHU_WEBHOOK_PAGERDUTY_SCOPE_ID
+              value: {{ default "" $pagerDuty.scopeId | trim | quote }}
+            - name: ESHU_WEBHOOK_PAGERDUTY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $pagerDuty.secretName | trim | quote }}
+                  key: {{ default "" $pagerDuty.secretKey | trim | quote }}
+            {{- end }}
+            {{- if $jira.enabled }}
+            - name: ESHU_WEBHOOK_JIRA_PATH
+              value: {{ default "" $jira.path | trim | quote }}
+            - name: ESHU_WEBHOOK_JIRA_SCOPE_ID
+              value: {{ default "" $jira.scopeId | trim | quote }}
+            - name: ESHU_WEBHOOK_JIRA_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default "" $jira.secretName | trim | quote }}
+                  key: {{ default "" $jira.secretKey | trim | quote }}
+            {{- end }}
+            {{- with .Values.webhookSatellite.env }}
+            {{- include "eshu.renderEnvMap" . | nindent 12 }}
+            {{- end }}
+            {{- with .Values.webhookSatellite.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.webhookSatellite.port }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1
+          resources:
+            {{- toYaml .Values.webhookSatellite.resources | nindent 12 }}
+{{- end }}

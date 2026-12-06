@@ -1,5 +1,6 @@
 {{- include "eshu.validate.core" . -}}
 {{- include "eshu.validate.extractedApi" . -}}
+{{- include "eshu.validate.webhookSatellite" . -}}
 {{- include "eshu.validate.resolutionEngine" . -}}
 {{- if .Values.awsCloudCollector.enabled -}}
 {{- if not .Values.awsCloudCollector.instanceId -}}

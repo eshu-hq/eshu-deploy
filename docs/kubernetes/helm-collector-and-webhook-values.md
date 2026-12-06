@@ -10,6 +10,7 @@ intake. Runtime ownership lives in
 | --- | --- | --- | --- |
 | `workflowCoordinator` | Workflow coordinator | collector instance config and claim scheduling | disabled |
 | `webhookListener` | Webhook listener | GitHub, GitLab, Bitbucket, AWS, PagerDuty, and Jira freshness deliveries | disabled |
+| `webhookSatellite` | Extracted `eshu-webhook` provider edge | GitHub, GitLab, Bitbucket, AWS, GCP, PagerDuty, and Jira webhook deliveries forwarded to core intake; see [Webhook Satellite](helm-runtime-values.md#webhook-satellite) | disabled |
 | `confluenceCollector` | Confluence collector | direct Confluence crawl scope | disabled |
 | `ociRegistryCollector` | OCI registry collector | direct target list | disabled |
 | `terraformStateCollector` | Terraform-state collector | workflow claims | disabled |

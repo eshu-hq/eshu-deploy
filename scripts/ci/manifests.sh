@@ -66,6 +66,10 @@ helm template eshu helm/eshu --namespace eshu \
 helm template eshu helm/eshu --namespace eshu \
   --set extractedApi.enabled=true > "${out_dir}/render-extracted-api.yaml"
 helm template eshu helm/eshu --namespace eshu \
+  --set webhookSatellite.enabled=true \
+  --set webhookSatellite.intake.url=http://eshu-webhook-intake:8080 \
+  --set webhookSatellite.intake.secretName=eshu-webhook-intake > "${out_dir}/render-webhook-satellite.yaml"
+helm template eshu helm/eshu --namespace eshu \
   -f helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml > "${out_dir}/render-reducer-lanes.yaml"
 
 printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMIT}"
@@ -79,6 +83,7 @@ printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMI
   "${out_dir}/render-default.yaml" \
   "${out_dir}/render-ci.yaml" \
   "${out_dir}/render-extracted-api.yaml" \
+  "${out_dir}/render-webhook-satellite.yaml" \
   "${out_dir}/render-reducer-lanes.yaml" \
   observability/id-anchor-census-prometheus-rule.yaml \
   observability/graph-orphan-prometheus-rule.yaml \
