@@ -41,6 +41,11 @@ guidance belong in the public Kubernetes docs.
   empty `lanes`, reserved lane name `maintenance`, or conflicting worker/claim/
   maintenance env overrides. `ci/reducer-four-plus-one-lanes.values.yaml`
   defines the canonical 4+1 layout across all reducer domains (`KnownDomains()`).
+  Because `eshu`'s 4+1 contract test pins this file ahead of additive reducer
+  domains landing in core, pair it with an `eshu` core build that includes the
+  latest additive domains (`terraform_state_cloud_materialization`,
+  `dns_record_materialization`, `terraform_catalog_projection`); the chart's
+  default `v0.0.3-pre-release-18` image predates them.
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
   Deployment (or solely onto `eshu-resolution-engine-maintenance` when
