@@ -69,3 +69,5 @@ Unsupported graph backends are not official.
 7. [Production Checklist](production-checklist.md) before exposing the service.
 8. [Collector Cutover Hygiene](collector-cutover-hygiene.md) when migrating
    from legacy in-tree collectors to extracted satellites.
+9. [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
+   when provisioning IRSA and the read-only IAM policy for `awsCloudCollector`.
