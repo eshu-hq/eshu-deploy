@@ -203,6 +203,7 @@ uses `awsCloudCollector.serviceAccount.*` for IRSA.
 Start with:
 
 - [Collector and Webhook Values](../kubernetes/helm-collector-and-webhook-values.md)
+- [AWS Cloud Collector IAM Policy And IRSA Setup](../kubernetes/aws-collector-iam-policy.md)
 - [AWS Cloud Collector](../../services/collector-aws-cloud.md)
 - [AWS Collector Security And Config](../../services/collector-aws-cloud-security.md)
 

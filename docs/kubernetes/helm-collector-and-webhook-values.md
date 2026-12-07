@@ -76,7 +76,7 @@ coordinator's registry itself, so the volume values above stay empty. See
 | Confluence | `baseUrl`, credentials Secret, exactly one of `spaceId`, `spaceIds`, `rootPageId` | Read-only direct crawler. |
 | OCI registry | at least one target with `provider` and `repository` | Use target env fields or `extraEnv` Secret refs for credentials. |
 | Terraform state | `instanceId`, `collectorInstances`, redaction Secret, redaction key key, `redaction.rulesetVersion` | Redaction env is mandatory. See [Terraform State Collector](../../services/collector-terraform-state.md). |
-| AWS cloud | `instanceId`, `collectorInstances` | Use `serviceAccount.*` for IRSA. Redaction Secret is optional in Helm but required by the binary when ECS, Lambda, or Security Hub scans are enabled. See [AWS Cloud Collector](../../services/collector-aws-cloud.md). |
+| AWS cloud | `instanceId`, `collectorInstances` | Use `serviceAccount.*` for IRSA; see [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md) for the 114-action read-only IAM policy, security exclusions, and graceful `AccessDenied` degradation. Redaction Secret is optional in Helm but required by the binary when `ecs` is enabled in `allowed_services`. See [AWS Cloud Collector](../../services/collector-aws-cloud.md). |
 | GCP cloud | `instanceId`, `collectorInstances` with a matching enabled `gcp` instance, `live_collection_enabled=true`, at least one enabled scope with `credential_ref`, and redaction Secret/key | Uses `serviceAccount.*` for Workload Identity annotations. Helm mounts redaction material as a read-only Secret file and starts `-mode claimed-live`; credential values must stay out of values. |
 | Azure cloud | POC-retired to the `eshu-collector-azure-cloud` satellite: no chart block, no values, no in-tree binary. | The satellite is live-unproven and gated; core retains the fact kinds, reducer admission, and read surfaces as contract only. |
 | Package registry | `instanceId`, `collectorInstances` | Claim-driven package metadata fetch. |
@@ -184,3 +184,4 @@ mount `componentHome`.
 - [Helm Values](helm-values.md)
 - [Runtime Values](helm-runtime-values.md)
 - [Routing And Storage Values](helm-routing-and-storage-values.md)
+- [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
