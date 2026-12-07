@@ -4,6 +4,14 @@
 # worker lanes can scale horizontally while periodic maintenance loops remain
 # single-replica off the worker path.
 #
+# Core image compatibility: this canonical lane file is pinned by eshu's
+# `helm_reducer_four_plus_one_contract_test.go` before additive domains land in
+# core. Pair this profile with an eshu core build that includes the additive
+# domains (`terraform_state_cloud_materialization` #12219,
+# `dns_record_materialization` #12224, `terraform_catalog_projection` #12225) —
+# the chart's default `v0.0.3-pre-release-18` image predates them and cannot
+# claim those domains.
+#
 # Cross-repo sync contract: eshu-hq/eshu owns the authoritative domain list in
 # go/internal/reducer/contract/domain.go (KnownDomains()) and pins this repo via
 # expectedDeployCheckoutCommit. The companion contract test in eshu-hq/eshu
