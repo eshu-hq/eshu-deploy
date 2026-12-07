@@ -142,7 +142,7 @@ When enabled:
   an override of `ESHU_REDUCER_MAINTENANCE_ENABLED` on maintenance, or
   conflicting maintenance-loop toggles in `env`/`resolutionEngine.env`/`lanes[].env`.
 - Use `helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml` as the canonical
-  4+1 baseline covering all 74 reducer domains across four worker lanes
+  4+1 baseline covering all reducer domains (`KnownDomains()`) across four worker lanes
   (`reducer-vuln-impact`, `reducer-code-search`, `reducer-cloud-infra`,
   `reducer-correlation`) plus the isolated maintenance Deployment.
 
