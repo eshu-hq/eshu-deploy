@@ -1,5 +1,5 @@
 # Canonical 4+1 resolution-engine topology: four stateless worker lanes
-# covering all 74 KnownDomains() plus one isolated singleton maintenance lane
+# covering all KnownDomains() plus one isolated singleton maintenance lane
 # (Refs eshu-hq/eshu#11939). Apply with `-f` on top of environment values so
 # worker lanes can scale horizontally while periodic maintenance loops remain
 # single-replica off the worker path.

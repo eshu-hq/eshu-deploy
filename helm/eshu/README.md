@@ -40,7 +40,7 @@ guidance belong in the public Kubernetes docs.
   worker lane Deployment. The chart fails closed on `maintenance.replicas > 1`,
   empty `lanes`, reserved lane name `maintenance`, or conflicting worker/claim/
   maintenance env overrides. `ci/reducer-four-plus-one-lanes.values.yaml`
-  defines the canonical 4+1 layout across all 74 reducer domains.
+  defines the canonical 4+1 layout across all reducer domains (`KnownDomains()`).
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
   Deployment (or solely onto `eshu-resolution-engine-maintenance` when
