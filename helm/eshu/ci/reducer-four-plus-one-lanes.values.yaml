@@ -59,6 +59,7 @@ resolutionEngine:
         - cloud_inventory_admission
         - config_state_drift
         - crossplane_satisfied_by_materialization
+        - dns_record_materialization
         - ec2_block_device_kms_posture_materialization
         - ec2_instance_identity_materialization
         - ec2_instance_node_materialization
