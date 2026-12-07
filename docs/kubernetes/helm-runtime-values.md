@@ -144,7 +144,12 @@ When enabled:
 - Use `helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml` as the canonical
   4+1 baseline covering all reducer domains (`KnownDomains()`) across four worker lanes
   (`reducer-vuln-impact`, `reducer-code-search`, `reducer-cloud-infra`,
-  `reducer-correlation`) plus the isolated maintenance Deployment.
+  `reducer-correlation`) plus the isolated maintenance Deployment. Because
+  `eshu`'s 4+1 contract test pins this file ahead of additive reducer domains
+  landing in core, pair this profile with an `eshu` core build newer than the
+  chart's default `v0.0.3-pre-release-18` image that includes
+  `terraform_state_cloud_materialization`, `dns_record_materialization`, and
+  `terraform_catalog_projection`.
 
 ### Producer-Activation Consumer (`resolutionEngine.producerActivationConsumerEnabled`)
 
