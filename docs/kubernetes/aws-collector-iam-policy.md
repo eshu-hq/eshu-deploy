@@ -317,7 +317,8 @@ The collector rejects any `role_arn` whose account ID does not match
 ## Explicit Security Exclusions
 
 Do not grant data-plane secret reads, payload reads, or write permissions to
-the collector role. The collector never calls these APIs:
+the collector role. The collector never calls the excluded APIs below and omits
+sensitive control-plane response fields before emitting facts:
 
 | Excluded Action / Class | Why It Is Excluded |
 | --- | --- |
@@ -328,7 +329,8 @@ the collector role. The collector never calls these APIs:
 | `guardduty:GetFindings` | GuardDuty finding bodies stay unread; only detector configuration and publishing destinations are collected. |
 | `secretsmanager:GetSecretValue` | Secret values stay unread (`secretsmanager:ListSecrets` collects metadata only). |
 | `ssm:GetParameter*`, `kms:Decrypt`, `kms:GenerateDataKey`, `kms:GetKeyPolicy`, `dynamodb:GetItem`/`Scan`/`Query` | Parameter values, cryptographic operations, key policy bodies, and table item data are never accessed. |
-| CloudTrail event logs, VPC Flow Log payloads, WAFv2 raw rule expressions/IP sets, OpenSearch access policies/master user options | Only control-plane posture metadata is collected and emitted. |
+| `cloudtrail:LookupEvents`, `wafv2:GetIPSet`, `wafv2:ListIPSets` | CloudTrail event logs, VPC Flow Log payloads, and WAFv2 IP set contents are never fetched; only trail/flow-log/web-ACL control-plane metadata is read. |
+| Omitted control-plane fields (`UserData` on launch templates, raw WAFv2 rule expressions from `wafv2:GetWebACL`, OpenSearch `AccessPolicies`/`MasterUserOptions` from `es:DescribeDomains`) | Although the parent control-plane describe calls are granted for posture metadata, these sensitive/raw fields are dropped in the collector mapper and never emitted in facts. |
 | Any write, mutation, or privilege-escalation action (`Create*`, `Put*`, `Update*`, `Delete*`, `Modify*`, `Attach*`, `Detach*`, `PassRole`) | The collector is strictly read-only. |
 
 ## Graceful `AccessDenied` Degradation
@@ -371,4 +373,4 @@ role without breaking collection generations:
 - [Deploy To EKS](../eks/index.md)
 - [Deploy To Kubernetes](index.md)
 - [Chart `values.yaml`](../../helm/eshu/values.yaml)
-- [Upstream AWS Collector IAM Reference](https://github.com/eshu-hq/eshu-collector-aws-cloud/blob/main/docs/reference/iam-readonly-policy.md)
+- [Upstream AWS Collector IAM Reference (`b98e9c93`)](https://github.com/eshu-hq/eshu-collector-aws-cloud/blob/b98e9c931ce0ecb8fa08ac79f49ac1a02f88fdc2/docs/reference/iam-readonly-policy.md)
