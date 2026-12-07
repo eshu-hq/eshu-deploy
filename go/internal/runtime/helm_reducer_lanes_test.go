@@ -176,9 +176,9 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 		"reducer-vuln-impact": 2,
 		"reducer-code-search": 16,
 		"reducer-cloud-infra": 39,
-		"reducer-correlation": 19,
+		"reducer-correlation": 20,
 	}
-	seenDomains := make(map[string]string, 76)
+	seenDomains := make(map[string]string, 77)
 	workerDisableEnvs := []string{
 		"ESHU_REDUCER_MAINTENANCE_ENABLED",
 		"ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED",
@@ -222,8 +222,11 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 			t.Fatalf("%s-metrics selector eshu.io/reducer-lane = %q, want %q", deployName, got, laneName)
 		}
 	}
-	if len(seenDomains) != 76 {
-		t.Fatalf("total unique domains across 4 worker lanes = %d, want 76", len(seenDomains))
+	if len(seenDomains) != 77 {
+		t.Fatalf("total unique domains across 4 worker lanes = %d, want 77", len(seenDomains))
+	}
+	if gotLane, ok := seenDomains["terraform_catalog_projection"]; !ok || gotLane != "reducer-correlation" {
+		t.Fatalf("terraform_catalog_projection assigned to lane %q (present=%v), want reducer-correlation", gotLane, ok)
 	}
 	if gotLane, ok := seenDomains["dns_record_materialization"]; !ok || gotLane != "reducer-cloud-infra" {
 		t.Fatalf("dns_record_materialization assigned to lane %q (present=%v), want reducer-cloud-infra", gotLane, ok)

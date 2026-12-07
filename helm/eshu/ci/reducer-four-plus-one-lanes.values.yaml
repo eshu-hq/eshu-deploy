@@ -107,6 +107,7 @@ resolutionEngine:
         - sbom_attestation_attachment
         - security_alert_reconciliation
         - service_catalog_correlation
+        - terraform_catalog_projection
         - workload_cloud_relationship_materialization
         - workload_identity
         - workload_materialization
