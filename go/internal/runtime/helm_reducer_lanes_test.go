@@ -175,10 +175,10 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 	wantLaneCounts := map[string]int{
 		"reducer-vuln-impact": 2,
 		"reducer-code-search": 16,
-		"reducer-cloud-infra": 39,
+		"reducer-cloud-infra": 40,
 		"reducer-correlation": 20,
 	}
-	seenDomains := make(map[string]string, 77)
+	seenDomains := make(map[string]string, 78)
 	workerDisableEnvs := []string{
 		"ESHU_REDUCER_MAINTENANCE_ENABLED",
 		"ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED",
@@ -222,17 +222,18 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 			t.Fatalf("%s-metrics selector eshu.io/reducer-lane = %q, want %q", deployName, got, laneName)
 		}
 	}
-	if len(seenDomains) != 77 {
-		t.Fatalf("total unique domains across 4 worker lanes = %d, want 77", len(seenDomains))
+	if len(seenDomains) != 78 {
+		t.Fatalf("total unique domains across 4 worker lanes = %d, want 78", len(seenDomains))
 	}
-	if gotLane, ok := seenDomains["terraform_catalog_projection"]; !ok || gotLane != "reducer-correlation" {
-		t.Fatalf("terraform_catalog_projection assigned to lane %q (present=%v), want reducer-correlation", gotLane, ok)
-	}
-	if gotLane, ok := seenDomains["dns_record_materialization"]; !ok || gotLane != "reducer-cloud-infra" {
-		t.Fatalf("dns_record_materialization assigned to lane %q (present=%v), want reducer-cloud-infra", gotLane, ok)
-	}
-	if gotLane, ok := seenDomains["terraform_state_cloud_materialization"]; !ok || gotLane != "reducer-cloud-infra" {
-		t.Fatalf("terraform_state_cloud_materialization assigned to lane %q (present=%v), want reducer-cloud-infra", gotLane, ok)
+	for _, want := range [][2]string{
+		{"cloudflare_resource_materialization", "reducer-cloud-infra"},
+		{"dns_record_materialization", "reducer-cloud-infra"},
+		{"terraform_catalog_projection", "reducer-correlation"},
+		{"terraform_state_cloud_materialization", "reducer-cloud-infra"},
+	} {
+		if gotLane, ok := seenDomains[want[0]]; !ok || gotLane != want[1] {
+			t.Fatalf("%s assigned to lane %q (present=%v), want %s", want[0], gotLane, ok, want[1])
+		}
 	}
 
 	maintDep := requireHelmManifest(t, manifests, "Deployment", "eshu-resolution-engine-maintenance")

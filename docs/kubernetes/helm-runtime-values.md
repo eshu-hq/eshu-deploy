@@ -148,8 +148,8 @@ When enabled:
   `eshu`'s 4+1 contract test pins this file ahead of additive reducer domains
   landing in core, pair this profile with an `eshu` core build newer than the
   chart's default `v0.0.3-pre-release-18` image that includes
-  `terraform_state_cloud_materialization`, `dns_record_materialization`, and
-  `terraform_catalog_projection`.
+  `terraform_state_cloud_materialization`, `dns_record_materialization`,
+  `terraform_catalog_projection`, and `cloudflare_resource_materialization`.
 
 ### Producer-Activation Consumer (`resolutionEngine.producerActivationConsumerEnabled`)
 
