@@ -44,7 +44,8 @@ guidance belong in the public Kubernetes docs.
   Because `eshu`'s 4+1 contract test pins this file ahead of additive reducer
   domains landing in core, pair it with an `eshu` core build that includes the
   latest additive domains (`terraform_state_cloud_materialization`,
-  `dns_record_materialization`, `terraform_catalog_projection`); the chart's
+  `dns_record_materialization`, `terraform_catalog_projection`,
+  `cloudflare_resource_materialization`); the chart's
   default `v0.0.3-pre-release-18` image predates them.
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
