@@ -9,7 +9,8 @@
 # core. Pair this profile with an eshu core build that includes the additive
 # domains (`terraform_state_cloud_materialization` #12219,
 # `dns_record_materialization` #12224, `terraform_catalog_projection` #12225,
-# `cloudflare_resource_materialization` #12303) —
+# `cloudflare_resource_materialization` #12303,
+# `cloud_security_finding_materialization` #12405) —
 # the chart's default `v0.0.3-pre-release-18` image predates them and cannot
 # claim those domains.
 #
@@ -66,6 +67,7 @@ resolutionEngine:
         - azure_resource_materialization
         - cloud_asset_resolution
         - cloud_inventory_admission
+        - cloud_security_finding_materialization
         - cloudflare_resource_materialization
         - config_state_drift
         - crossplane_satisfied_by_materialization
