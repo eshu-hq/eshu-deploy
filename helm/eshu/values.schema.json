@@ -850,6 +850,20 @@
           "type": "object",
           "properties": {
             "create": { "type": "boolean" },
+            "optionalCrds": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "externalSecrets": { "type": "boolean" },
+                "secretsStoreCsi": { "type": "boolean" },
+                "gatewayApi": { "type": "boolean" },
+                "argocd": { "type": "boolean" },
+                "fluxKustomize": { "type": "boolean" },
+                "fluxHelm": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "allowSecretMetadataList": { "type": "boolean" },
             "extraRules": { "type": "array", "items": { "type": "object" } }
           }
         },

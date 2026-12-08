@@ -16,9 +16,13 @@ rules:
   - apiGroups: [""]
     resources:
       - namespaces
+      - nodes
       - pods
       - services
       - serviceaccounts
+      - persistentvolumeclaims
+      - persistentvolumes
+      - configmaps
     verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources:
@@ -35,6 +39,15 @@ rules:
   - apiGroups: ["networking.k8s.io"]
     resources:
       - ingresses
+      - networkpolicies
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources:
+      - horizontalpodautoscalers
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["policy"]
+    resources:
+      - poddisruptionbudgets
     verbs: ["get", "list", "watch"]
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources:
@@ -43,6 +56,52 @@ rules:
       - clusterroles
       - clusterrolebindings
     verbs: ["get", "list", "watch"]
+  {{- $optionalCrds := .Values.kubernetesLiveCollector.rbac.optionalCrds }}
+  {{- if and $optionalCrds.enabled $optionalCrds.externalSecrets }}
+  - apiGroups: ["external-secrets.io"]
+    resources:
+      - externalsecrets
+    verbs: ["get", "list", "watch"]
+  {{- end }}
+  {{- if and $optionalCrds.enabled $optionalCrds.secretsStoreCsi }}
+  - apiGroups: ["secrets-store.csi.x-k8s.io"]
+    resources:
+      - secretproviderclasses
+    verbs: ["get", "list", "watch"]
+  {{- end }}
+  {{- if and $optionalCrds.enabled $optionalCrds.gatewayApi }}
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources:
+      - gateways
+      - httproutes
+      - grpcroutes
+    verbs: ["get", "list", "watch"]
+  {{- end }}
+  {{- if and $optionalCrds.enabled $optionalCrds.argocd }}
+  - apiGroups: ["argoproj.io"]
+    resources:
+      - applications
+      - applicationsets
+    verbs: ["get", "list", "watch"]
+  {{- end }}
+  {{- if and $optionalCrds.enabled $optionalCrds.fluxKustomize }}
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources:
+      - kustomizations
+    verbs: ["get", "list", "watch"]
+  {{- end }}
+  {{- if and $optionalCrds.enabled $optionalCrds.fluxHelm }}
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources:
+      - helmreleases
+    verbs: ["get", "list", "watch"]
+  {{- end }}
+  {{- if .Values.kubernetesLiveCollector.rbac.allowSecretMetadataList }}
+  - apiGroups: [""]
+    resources:
+      - secrets
+    verbs: ["get", "list", "watch"]
+  {{- end }}
   {{- with .Values.kubernetesLiveCollector.rbac.extraRules }}
   {{- toYaml . | nindent 2 }}
   {{- end }}

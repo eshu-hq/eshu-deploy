@@ -210,10 +210,23 @@ guidance belong in the public Kubernetes docs.
   in `kubernetesLiveCollector.clusters` declares its own durable `cluster_id` and
   read-only `auth_mode` (`in_cluster` or `kubeconfig`). For `in_cluster` auth keep
   `serviceAccount.create=true` and `rbac.create=true` so the chart binds a
-  read-only ClusterRole (namespaces, pods, services, serviceaccounts, deployments,
-  replicasets, statefulsets, daemonsets, jobs, cronjobs, ingresses, roles,
-  rolebindings, clusterroles, clusterrolebindings) to the collector
-  ServiceAccount. The RBAC objects render only when at least one
+  read-only (`get`, `list`, `watch`) ClusterRole (namespaces, nodes, pods,
+  services, serviceaccounts, persistentvolumeclaims, persistentvolumes,
+  configmaps, deployments, replicasets, statefulsets, daemonsets, jobs,
+  cronjobs, ingresses, networkpolicies, horizontalpodautoscalers,
+  poddisruptionbudgets, roles, rolebindings, clusterroles, clusterrolebindings)
+  to the collector ServiceAccount. The ClusterRole also reads these optional
+  CRDs by default: externalsecrets, secretproviderclasses, gateways,
+  httproutes, grpcroutes, applications, applicationsets, kustomizations, and
+  helmreleases. A rule for a CRD that is not installed is inert. Set
+  `kubernetesLiveCollector.rbac.optionalCrds.enabled=false` to drop all of
+  them, or turn off one group (`externalSecrets`, `secretsStoreCsi`,
+  `gatewayApi`, `argocd`, `fluxKustomize`, `fluxHelm`). The default ClusterRole
+  never names core `secrets`. Setting
+  `kubernetesLiveCollector.rbac.allowSecretMetadataList=true` appends read-only
+  `get`, `list`, `watch` on core `secrets`; Kubernetes RBAC cannot limit that
+  grant to metadata, so list and watch return full Secret objects. The RBAC
+  objects render only when at least one
   configured cluster uses `auth_mode: in_cluster`. For `kubeconfig` auth set
   `kubernetesLiveCollector.kubeconfig.secretName` to an operator-managed read-only
   Secret, point each cluster's `kubeconfig_path` at the mount path, and set

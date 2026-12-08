@@ -690,9 +690,12 @@ gcpCloudCollector:
       memory: 2Gi
 
 # kubernetesLiveCollector runs the live Kubernetes secrets/IAM collector. It is
-# gated off by default. It reads read-only cluster metadata (namespaces, pods,
-# services, serviceaccounts, deployments, replicasets, ingresses, roles,
-# rolebindings, clusterroles, clusterrolebindings) and is not claim-driven: each
+# gated off by default. It reads read-only cluster metadata (namespaces, nodes,
+# pods, services, serviceaccounts, persistentvolumeclaims, persistentvolumes,
+# configmaps, deployments, replicasets, statefulsets, daemonsets, jobs, cronjobs,
+# ingresses, networkpolicies, horizontalpodautoscalers, poddisruptionbudgets,
+# roles, rolebindings, clusterroles, clusterrolebindings, plus optional CRDs
+# when installed) and is not claim-driven: each
 # configured cluster declares its own durable identity and read-only auth. For
 # in_cluster auth, leave serviceAccount.create=true and rbac.create=true so the
 # chart binds a read-only ClusterRole to the collector ServiceAccount. For
@@ -729,6 +732,28 @@ kubernetesLiveCollector:
     # in_cluster target fails render so kubeconfig-only deployments do not get
     # an unused cluster-wide grant.
     create: true
+    # optionalCrds adds read-only (get, list, watch) rules for CRDs that many
+    # clusters install: external-secrets.io externalsecrets,
+    # secrets-store.csi.x-k8s.io secretproviderclasses,
+    # gateway.networking.k8s.io gateways/httproutes/grpcroutes, argoproj.io
+    # applications/applicationsets, kustomize.toolkit.fluxcd.io kustomizations,
+    # and helm.toolkit.fluxcd.io helmreleases. A rule for a CRD that is not
+    # installed is inert. Set enabled=false to drop every CRD rule, or turn off
+    # one group to keep the rest.
+    optionalCrds:
+      enabled: true
+      externalSecrets: true
+      secretsStoreCsi: true
+      gatewayApi: true
+      argocd: true
+      fluxKustomize: true
+      fluxHelm: true
+    # allowSecretMetadataList stays false so the default ClusterRole never
+    # names core secrets. Set true to append read-only (get, list, watch)
+    # access to core secrets. Kubernetes RBAC cannot limit a secrets grant to
+    # metadata: list and watch return the full Secret objects, so enable this
+    # only when you accept that exposure for the collector ServiceAccount.
+    allowSecretMetadataList: false
     extraRules: []
   kubeconfig:
     # secretName names an operator-managed read-only Secret holding kubeconfig
