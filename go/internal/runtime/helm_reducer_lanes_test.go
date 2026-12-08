@@ -52,7 +52,6 @@ resolutionEngine:
 	if err := os.WriteFile(valuesPath, values, 0o600); err != nil {
 		t.Fatalf("write reducer lane values: %v", err)
 	}
-
 	manifests := renderHelmChart(t, "-f", valuesPath)
 	if helmManifestExists(manifests, "Deployment", "eshu-resolution-engine") {
 		t.Fatal("lane render included the undifferentiated resolution-engine deployment")
@@ -60,7 +59,6 @@ resolutionEngine:
 	if helmManifestExists(manifests, "Deployment", "eshu-resolution-engine-maintenance") {
 		t.Fatal("legacy lane render without maintenance.enabled included the maintenance deployment")
 	}
-
 	codeDeployment := requireHelmManifest(t, manifests, "Deployment", "eshu-resolution-engine-code-graph")
 	codeSpec := helmMap(codeDeployment["spec"])
 	if got, want := codeSpec["replicas"], 3; got != want {
@@ -84,7 +82,6 @@ resolutionEngine:
 	if got, want := helmString(codeRequests["cpu"]), "750m"; got != want {
 		t.Fatalf("code lane cpu request = %q, want %q", got, want)
 	}
-
 	cloudDeployment := requireHelmManifest(t, manifests, "Deployment", "eshu-resolution-engine-cloud-drift")
 	cloudSpec := helmMap(cloudDeployment["spec"])
 	if got, want := cloudSpec["replicas"], 2; got != want {
@@ -95,7 +92,6 @@ resolutionEngine:
 	assertHelmLiteralEnv(t, cloudEnv, "ESHU_REDUCER_CLAIM_DOMAINS", "aws_cloud_runtime_drift")
 	assertHelmLiteralEnv(t, cloudEnv, "ESHU_REDUCER_SECRETS_IAM_GRAPH_PROJECTION_ENABLED", "true")
 	assertHelmLiteralEnv(t, cloudEnv, "ESHU_REDUCER_WORKERS", "3")
-
 	requireHelmManifest(t, manifests, "Service", "eshu-resolution-engine-code-graph-metrics")
 	requireHelmManifest(t, manifests, "Service", "eshu-resolution-engine-cloud-drift-metrics")
 	requireHelmManifest(t, manifests, "ServiceMonitor", "eshu-resolution-engine-metrics")
@@ -103,7 +99,6 @@ resolutionEngine:
 
 func TestHelmResolutionEngineRendersCodeCallProjectionConcurrency(t *testing.T) {
 	t.Parallel()
-
 	manifests := renderHelmChart(t)
 	deployment := requireHelmManifest(t, manifests, "Deployment", "eshu-resolution-engine")
 	if helmManifestExists(manifests, "Deployment", "eshu-resolution-engine-maintenance") {
@@ -111,7 +106,6 @@ func TestHelmResolutionEngineRendersCodeCallProjectionConcurrency(t *testing.T) 
 	}
 	container := requireHelmContainer(t, deployment, "resolution-engine")
 	env := helmEnvByName(container)
-
 	assertHelmLiteralEnv(t, env, "ESHU_SHARED_PROJECTION_PARTITION_COUNT", "8")
 	assertHelmLiteralEnv(t, env, "ESHU_SHARED_PROJECTION_WORKERS", "8")
 	assertHelmLiteralEnv(t, env, "ESHU_CODE_CALL_PROJECTION_PARTITION_COUNT", "8")
@@ -226,8 +220,10 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 		t.Fatalf("total unique domains across 4 worker lanes = %d, want 79", len(seenDomains))
 	}
 	for _, want := range [][2]string{
-		{"cloud_security_finding_materialization", "reducer-cloud-infra"}, {"cloudflare_resource_materialization", "reducer-cloud-infra"},
-		{"dns_record_materialization", "reducer-cloud-infra"}, {"terraform_catalog_projection", "reducer-correlation"},
+		{"cloud_security_finding_materialization", "reducer-cloud-infra"},
+		{"cloudflare_resource_materialization", "reducer-cloud-infra"},
+		{"dns_record_materialization", "reducer-cloud-infra"},
+		{"terraform_catalog_projection", "reducer-correlation"},
 		{"terraform_state_cloud_materialization", "reducer-cloud-infra"},
 	} {
 		if gotLane, ok := seenDomains[want[0]]; !ok || gotLane != want[1] {
@@ -248,17 +244,20 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 		t.Fatalf("maintenance metadata eshu.io/reducer-lane = %q, want maintenance", got)
 	}
 	maintContainer := requireHelmContainer(t, maintDep, "resolution-engine")
-	assertUniqueHelmLiteralEnv(t, maintContainer, "ESHU_REDUCER_WORKERS", "0")
-	assertUniqueHelmLiteralEnv(t, maintContainer, "ESHU_REDUCER_MAINTENANCE_ENABLED", "true")
-	assertUniqueHelmLiteralEnv(t, maintContainer, "ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED", "true")
-	assertUniqueHelmLiteralEnv(t, maintContainer, "ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED", "true")
-	assertUniqueHelmLiteralEnv(t, maintContainer, "ESHU_SECRET_LINES_REPAIR_ENABLED", "true")
-	maintEnv := helmEnvByName(maintContainer)
-	if _, ok := maintEnv["ESHU_REDUCER_CLAIM_DOMAINS"]; ok {
-		t.Fatal("maintenance Deployment must not set ESHU_REDUCER_CLAIM_DOMAINS")
+	for _, kv := range [][2]string{
+		{"ESHU_REDUCER_WORKERS", "0"},
+		{"ESHU_REDUCER_MAINTENANCE_ENABLED", "true"},
+		{"ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED", "true"},
+		{"ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED", "true"},
+		{"ESHU_SECRET_LINES_REPAIR_ENABLED", "true"},
+	} {
+		assertUniqueHelmLiteralEnv(t, maintContainer, kv[0], kv[1])
 	}
-	if _, ok := maintEnv["ESHU_REDUCER_CLAIM_DOMAIN"]; ok {
-		t.Fatal("maintenance Deployment must not set ESHU_REDUCER_CLAIM_DOMAIN")
+	maintEnv := helmEnvByName(maintContainer)
+	for _, forbidden := range []string{"ESHU_REDUCER_CLAIM_DOMAINS", "ESHU_REDUCER_CLAIM_DOMAIN"} {
+		if _, ok := maintEnv[forbidden]; ok {
+			t.Fatalf("maintenance Deployment must not set %s", forbidden)
+		}
 	}
 	maintRequests := helmMap(helmMap(maintContainer["resources"])["requests"])
 	if got, want := helmString(maintRequests["cpu"]), "500m"; got != want {
