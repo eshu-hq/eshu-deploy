@@ -220,7 +220,12 @@ guidance belong in the public Kubernetes docs.
   to the collector ServiceAccount. The ClusterRole also reads these optional
   CRDs by default: externalsecrets, secretproviderclasses, gateways,
   httproutes, grpcroutes, applications, applicationsets, kustomizations, and
-  helmreleases. A rule for a CRD that is not installed is inert. Set
+  helmreleases. The `externalSecrets` toggle also grants `get` and `list` (no
+  `watch`) on `secretstores` and `clustersecretstores`, so the collector can
+  resolve each store's provider family. RBAC cannot narrow that grant: `get`
+  and `list` return the full store spec, including auth config and secret
+  references (not secret values). A rule for a CRD that is not
+  installed is inert. Set
   `kubernetesLiveCollector.rbac.optionalCrds.enabled=false` to drop all of
   them, or turn off one group (`externalSecrets`, `secretsStoreCsi`,
   `gatewayApi`, `argocd`, `fluxKustomize`, `fluxHelm`). The default ClusterRole
