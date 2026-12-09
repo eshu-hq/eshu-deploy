@@ -737,9 +737,14 @@ kubernetesLiveCollector:
     # secrets-store.csi.x-k8s.io secretproviderclasses,
     # gateway.networking.k8s.io gateways/httproutes/grpcroutes, argoproj.io
     # applications/applicationsets, kustomize.toolkit.fluxcd.io kustomizations,
-    # and helm.toolkit.fluxcd.io helmreleases. A rule for a CRD that is not
-    # installed is inert. Set enabled=false to drop every CRD rule, or turn off
-    # one group to keep the rest.
+    # and helm.toolkit.fluxcd.io helmreleases. The externalSecrets toggle also
+    # adds get and list (no watch) on external-secrets.io secretstores and
+    # clustersecretstores so the collector can resolve each store's provider
+    # family. RBAC cannot narrow that grant: get and list return the full
+    # store spec, including auth config and secret references (not secret
+    # values). A rule for a CRD that is not installed is inert. Set
+    # enabled=false to drop every CRD rule, or turn off one group to keep the
+    # rest.
     optionalCrds:
       enabled: true
       externalSecrets: true

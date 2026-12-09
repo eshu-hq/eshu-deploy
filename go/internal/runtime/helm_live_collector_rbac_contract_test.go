@@ -44,7 +44,11 @@ var liveCollectorCoreResources = []string{
 // liveCollectorOptionalCRDGroups maps each optionalCrds toggle to the
 // "<apiGroup>/<resource>" entries it controls.
 var liveCollectorOptionalCRDGroups = map[string][]string{
-	"externalSecrets": {"external-secrets.io/externalsecrets"},
+	"externalSecrets": {
+		"external-secrets.io/externalsecrets",
+		"external-secrets.io/secretstores",
+		"external-secrets.io/clustersecretstores",
+	},
 	"secretsStoreCsi": {"secrets-store.csi.x-k8s.io/secretproviderclasses"},
 	"gatewayApi": {
 		"gateway.networking.k8s.io/gateways",
@@ -57,6 +61,16 @@ var liveCollectorOptionalCRDGroups = map[string][]string{
 	},
 	"fluxKustomize": {"kustomize.toolkit.fluxcd.io/kustomizations"},
 	"fluxHelm":      {"helm.toolkit.fluxcd.io/helmreleases"},
+}
+
+// liveCollectorGetListOnlyResources are the rules that grant exactly get and
+// list, never watch. The collector needs only the provider family name from
+// SecretStore and ClusterSecretStore objects
+// (eshu-hq/eshu-collector-kubernetes-live#45), so it gets no watch stream on
+// them.
+var liveCollectorGetListOnlyResources = []string{
+	"external-secrets.io/secretstores",
+	"external-secrets.io/clustersecretstores",
 }
 
 const liveCollectorInClusterValues = `
@@ -113,14 +127,18 @@ func writeLiveCollectorValues(t *testing.T, content string) string {
 	return path
 }
 
-// requireOnlyReadVerbs fails when any rule grants more than get, list, watch.
-// The collector is read-only by contract, so a write verb or wildcard on any
+// requireOnlyReadVerbs fails when any rule grants more than get, list, watch,
+// or when a get/list-only rule grants anything but exactly get and list. The
+// collector is read-only by contract, so a write verb or wildcard on any
 // resource is a regression.
 func requireOnlyReadVerbs(t *testing.T, rules map[string][]string) {
 	t.Helper()
 
-	want := []string{"get", "list", "watch"}
 	for key, verbs := range rules {
+		want := []string{"get", "list", "watch"}
+		if slices.Contains(liveCollectorGetListOnlyResources, key) {
+			want = []string{"get", "list"}
+		}
 		if !slices.Equal(verbs, want) {
 			t.Fatalf("ClusterRole rule %q verbs = %v, want read-only %v", key, verbs, want)
 		}
@@ -171,6 +189,28 @@ func TestHelmKubernetesLiveCollectorDefaultRBACRules(t *testing.T) {
 	requireOnlyReadVerbs(t, rules)
 	if hasSecretsRule(rules) {
 		t.Fatalf("default ClusterRole grants secrets access: %v", rules)
+	}
+}
+
+// TestHelmKubernetesLiveCollectorSecretStoreRules proves the default render
+// grants exactly get and list on SecretStore and ClusterSecretStore, with no
+// watch, and still names no core secrets.
+func TestHelmKubernetesLiveCollectorSecretStoreRules(t *testing.T) {
+	t.Parallel()
+
+	rules := renderLiveCollectorRules(t)
+
+	for _, key := range liveCollectorGetListOnlyResources {
+		verbs, ok := rules[key]
+		if !ok {
+			t.Fatalf("default ClusterRole is missing %q", key)
+		}
+		if !slices.Equal(verbs, []string{"get", "list"}) {
+			t.Fatalf("ClusterRole rule %q verbs = %v, want exactly [get list]", key, verbs)
+		}
+	}
+	if _, ok := rules["/secrets"]; ok {
+		t.Fatalf("default ClusterRole grants core secrets: %v", rules["/secrets"])
 	}
 }
 
@@ -229,6 +269,11 @@ func TestHelmKubernetesLiveCollectorSecretListOptIn(t *testing.T) {
 	if hasSecretsRule(explicitOff) {
 		t.Fatalf("allowSecretMetadataList=false grants secrets access: %v", explicitOff)
 	}
+	if _, ok := explicitOff["/secrets"]; ok {
+		t.Fatalf("allowSecretMetadataList=false grants core secrets: %v", explicitOff["/secrets"])
+	}
+	requireRuleKeys(t, explicitOff, append(slices.Clone(liveCollectorCoreResources), allLiveCollectorOptionalCRDs()...))
+	requireOnlyReadVerbs(t, explicitOff)
 }
 
 // TestHelmKubernetesLiveCollectorRBACSchemaRejectsBadValues proves

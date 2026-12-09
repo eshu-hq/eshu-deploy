@@ -62,6 +62,11 @@ rules:
     resources:
       - externalsecrets
     verbs: ["get", "list", "watch"]
+  - apiGroups: ["external-secrets.io"]
+    resources:
+      - secretstores
+      - clustersecretstores
+    verbs: ["get", "list"]
   {{- end }}
   {{- if and $optionalCrds.enabled $optionalCrds.secretsStoreCsi }}
   - apiGroups: ["secrets-store.csi.x-k8s.io"]
