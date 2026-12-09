@@ -149,8 +149,9 @@ When enabled:
   landing in core, pair this profile with an `eshu` core build newer than the
   chart's default `v0.0.3-pre-release-18` image that includes
   `terraform_state_cloud_materialization`, `dns_record_materialization`,
-  `terraform_catalog_projection`, `cloudflare_resource_materialization`, and
-  `cloud_security_finding_materialization`.
+  `terraform_catalog_projection`, `cloudflare_resource_materialization`,
+  `cloud_security_finding_materialization`, and
+  `kubernetes_topology_materialization`.
 
 ### Producer-Activation Consumer (`resolutionEngine.producerActivationConsumerEnabled`)
 

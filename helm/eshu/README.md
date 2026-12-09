@@ -46,7 +46,8 @@ guidance belong in the public Kubernetes docs.
   latest additive domains (`terraform_state_cloud_materialization`,
   `dns_record_materialization`, `terraform_catalog_projection`,
   `cloudflare_resource_materialization`,
-  `cloud_security_finding_materialization`); the chart's
+  `cloud_security_finding_materialization`,
+  `kubernetes_topology_materialization`); the chart's
   default `v0.0.3-pre-release-18` image predates them.
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
