@@ -27,7 +27,7 @@ per `eshu-hq/eshu#8871`) is superseded.
 
 | Component | Oldest supported | Newest tested |
 | --- | --- | --- |
-| eshu core (`ghcr.io/eshu-hq/eshu`) | `v0.0.3-pre-release-18` | `v0.0.3-pre-release-18` (4+1 canonical profile requires a newer core build with `terraform_state_cloud_materialization`, `dns_record_materialization`, `terraform_catalog_projection`, `cloudflare_resource_materialization`, `cloud_security_finding_materialization`, and `kubernetes_topology_materialization`) |
+| eshu core (`ghcr.io/eshu-hq/eshu`) | `v0.0.3-pre-release-18` | `v0.0.3-pre-release-18` (4+1 canonical profile requires a newer core build with `terraform_state_cloud_materialization`, `dns_record_materialization`, `terraform_catalog_projection`, `cloudflare_resource_materialization`, `cloud_security_finding_materialization`, `kubernetes_topology_materialization`, and `cloud_resource_ownership_correlation`) |
 | eshu chart (`eshu`) | `0.0.3-pre-release-34` | `0.0.3-pre-release-35` |
 | Loki collector (digest-pinned) | `sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d` | `sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d` |
 | Tempo collector (digest-pinned) | `sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac` | `sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac` |

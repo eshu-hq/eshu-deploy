@@ -11,7 +11,8 @@
 # `dns_record_materialization` #12224, `terraform_catalog_projection` #12225,
 # `cloudflare_resource_materialization` #12303,
 # `cloud_security_finding_materialization` #12405,
-# `kubernetes_topology_materialization` #12231) —
+# `kubernetes_topology_materialization` #12231,
+# `cloud_resource_ownership_correlation` #12462) —
 # the chart's default `v0.0.3-pre-release-18` image predates them and cannot
 # claim those domains.
 #
@@ -68,6 +69,7 @@ resolutionEngine:
         - azure_resource_materialization
         - cloud_asset_resolution
         - cloud_inventory_admission
+        - cloud_resource_ownership_correlation
         - cloud_security_finding_materialization
         - cloudflare_resource_materialization
         - config_state_drift

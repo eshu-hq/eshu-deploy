@@ -169,10 +169,10 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 	wantLaneCounts := map[string]int{
 		"reducer-vuln-impact": 2,
 		"reducer-code-search": 16,
-		"reducer-cloud-infra": 42,
+		"reducer-cloud-infra": 43,
 		"reducer-correlation": 20,
 	}
-	seenDomains := make(map[string]string, 80)
+	seenDomains := make(map[string]string, 81)
 	workerDisableEnvs := []string{
 		"ESHU_REDUCER_MAINTENANCE_ENABLED",
 		"ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED",
@@ -216,10 +216,11 @@ func TestHelmResolutionEngineFourPlusOneLanesContract(t *testing.T) {
 			t.Fatalf("%s-metrics selector eshu.io/reducer-lane = %q, want %q", deployName, got, laneName)
 		}
 	}
-	if len(seenDomains) != 80 {
-		t.Fatalf("total unique domains across 4 worker lanes = %d, want 80", len(seenDomains))
+	if len(seenDomains) != 81 {
+		t.Fatalf("total unique domains across 4 worker lanes = %d, want 81", len(seenDomains))
 	}
 	for _, want := range [][2]string{
+		{"cloud_resource_ownership_correlation", "reducer-cloud-infra"},
 		{"cloud_security_finding_materialization", "reducer-cloud-infra"},
 		{"cloudflare_resource_materialization", "reducer-cloud-infra"},
 		{"dns_record_materialization", "reducer-cloud-infra"},
