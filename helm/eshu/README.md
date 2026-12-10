@@ -222,7 +222,11 @@ guidance belong in the public Kubernetes docs.
   volume managed by the chart. The reconcile script writes each producer
   grant once per unique `(component, version, kind, scope)` before the first
   activation of that component, and the render fails when activations of one
-  component disagree on a grant's `schemaVersions` or `expiresIn`. See
+  component disagree on a grant's `schemaVersions` or `expiresIn`. An activation
+  may set `scanInterval` (a Go duration such as `24h`); it renders as the
+  top-level `scan_interval` key of the activation file, is omitted when unset,
+  and must be an integer multiple of the coordinator reconcile interval
+  (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`, default `30s`). See
   `docs/public/deploy/kubernetes/run-an-extracted-collector.md`.
 - `gcpCloudCollector` is off by default. When enabled, it starts only explicit
   claimed-live mode, requires active workflow claims, mounts the redaction key

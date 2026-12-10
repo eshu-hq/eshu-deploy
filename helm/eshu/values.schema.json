@@ -131,6 +131,7 @@
         },
         "config": { "type": "object" },
         "grants": { "type": "array", "items": { "$ref": "#/definitions/componentActivationGrant" } },
+        "scanInterval": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|μs|ms|s|m|h))+$", "description": "Scheduled-scan cadence for this activation as a Go duration (for example 24h). Rendered as the top-level scan_interval key of the activation runtime file, beside host, process and config, never inside config. The coordinator refuses a value that is not an integer multiple of its reconcile interval (ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL, default 30s), so 24h is valid and 45s is not. Omit to run on the reconcile interval." },
         "pollInterval": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h))+$" },
         "claimLeaseTTL": { "type": "string", "pattern": "^([0-9]+(h|m|s))+$" },
         "heartbeatInterval": { "type": "string", "pattern": "^([0-9]+(h|m|s))+$" },
