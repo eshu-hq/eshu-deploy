@@ -66,6 +66,7 @@ spec:
             {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "resolution-engine") | nindent 12 }}
             {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" . | nindent 12 }}
+            {{- include "eshu.renderSSMHostInventoryEnv" . | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list .Values.env .Values.resolutionEngine.env) | nindent 12 }}
           ports:
             - name: http
@@ -197,6 +198,7 @@ spec:
             {{- include "eshu.renderOtelEnv" (dict "Values" $root.Values "component" "resolution-engine") | nindent 12 }}
             {{- include "eshu.renderPrometheusEnv" $root | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" $root | nindent 12 }}
+            {{- include "eshu.renderSSMHostInventoryEnv" $root | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list $root.Values.env $root.Values.resolutionEngine.env $lane.env) | nindent 12 }}
           ports:
             - name: http
@@ -318,6 +320,7 @@ spec:
             {{- include "eshu.renderOtelEnv" (dict "Values" $root.Values "component" "resolution-engine") | nindent 12 }}
             {{- include "eshu.renderPrometheusEnv" $root | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" $root | nindent 12 }}
+            {{- include "eshu.renderSSMHostInventoryEnv" $root | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list $maintenanceLoopDefaults $root.Values.env $root.Values.resolutionEngine.env $maintenance.env) | nindent 12 }}
           ports:
             - name: http

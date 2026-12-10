@@ -537,3 +537,38 @@ exposes `/metrics`. When `observability.prometheus.enabled=true` and
 renders `ServiceMonitor/<release>-webhook-satellite-metrics` scraping
 `path: /metrics` on `port: http` using the shared `interval`, `scrapeTimeout`,
 and `labels` values.
+
+## SSM Host Inventory Freshness (`ssmHostInventory`)
+
+`ssmHostInventory` configures the freshness bounds enforced by Eshu core when
+materializing and querying AWS SSM host inventory views (Refs
+`eshu-hq/eshu-deploy#80`, `eshu-hq/eshu#12453`). The chart renders all three
+variables onto core API (`eshu-api`), MCP server (`eshu-mcp-server`), and every
+resolution-engine Deployment (single Deployment, per-lane worker Deployments,
+and the singleton maintenance Deployment). `extractedApi` is an edge proxy only
+and does not receive these variables.
+
+| Key | Default | Renders |
+| --- | --- | --- |
+| `ssmHostInventory.maxCaptureAge` | `"24h"` | `ESHU_SSM_HOST_MAX_CAPTURE_AGE` |
+| `ssmHostInventory.maxCrossTypeSkew` | `"1h"` | `ESHU_SSM_HOST_MAX_CROSS_TYPE_SKEW` |
+| `ssmHostInventory.maxPlatformObservationAge` | `"72h"` | `ESHU_SSM_HOST_MAX_PLATFORM_OBSERVATION_AGE` |
+
+**Validation and invariants.** All three values must be strictly positive Go
+durations (`time.ParseDuration` syntax such as `"24h"`, `"1h30m"`, `"90m"`;
+empty, zero, negative, and malformed values fail closed), and
+`ssmHostInventory.maxCrossTypeSkew` must be less than or equal to
+`ssmHostInventory.maxCaptureAge` (`maxCrossTypeSkew <= maxCaptureAge`, enforced
+across units in `templates/validate.yaml` even under
+`--skip-schema-validation`). Setting `ESHU_SSM_HOST_MAX_CAPTURE_AGE`,
+`ESHU_SSM_HOST_MAX_CROSS_TYPE_SKEW`, or
+`ESHU_SSM_HOST_MAX_PLATFORM_OBSERVATION_AGE` directly in `env`,
+`api.{env,extraEnv}`, `mcpServer.{env,extraEnv}`, or
+`resolutionEngine.{env,lanes[].env,maintenance.env}` fails the render so chart
+values stay the single source of truth.
+
+**Upgrade compatibility.** When upgrading from `<= 0.0.3-pre-release-52` with
+`helm upgrade --reuse-values`, use `--reset-then-reuse-values` (or pass
+`ssmHostInventory.{maxCaptureAge,maxCrossTypeSkew,maxPlatformObservationAge}`
+explicitly) so the required `ssmHostInventory` block is merged from the new
+chart defaults instead of failing validation.

@@ -421,6 +421,19 @@ resolutionEngine:
       cpu: 8000m
       memory: 32Gi
 
+# SSM host inventory freshness bounds (Refs eshu-hq/eshu-deploy#80,
+# eshu-hq/eshu#12453). Rendered onto core API, MCP server, and every
+# resolution-engine workload (single Deployment, per-lane worker Deployments,
+# and singleton maintenance Deployment) as ESHU_SSM_HOST_MAX_CAPTURE_AGE,
+# ESHU_SSM_HOST_MAX_CROSS_TYPE_SKEW, and
+# ESHU_SSM_HOST_MAX_PLATFORM_OBSERVATION_AGE. All three must be positive Go
+# durations and maxCrossTypeSkew <= maxCaptureAge (core fails closed otherwise).
+# Do not set ESHU_SSM_HOST_MAX_* in raw env or extraEnv blocks.
+ssmHostInventory:
+  maxCaptureAge: "24h"
+  maxCrossTypeSkew: "1h"
+  maxPlatformObservationAge: "72h"
+
 workflowCoordinator:
   enabled: false
   deploymentMode: dark
