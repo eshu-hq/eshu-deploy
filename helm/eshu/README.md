@@ -225,8 +225,9 @@ guidance belong in the public Kubernetes docs.
   component disagree on a grant's `schemaVersions` or `expiresIn`. An activation
   may set `scanInterval` (a Go duration such as `24h`); it renders as the
   top-level `scan_interval` key of the activation file, is omitted when unset,
-  and must be an integer multiple of the coordinator reconcile interval
-  (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`, default `30s`). See
+  and must be at least `1s`, at least the coordinator reconcile interval, and an
+  integer multiple of it (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`,
+  default `30s`; the chart leaves it unset). See
   `docs/public/deploy/kubernetes/run-an-extracted-collector.md`.
 - `gcpCloudCollector` is off by default. When enabled, it starts only explicit
   claimed-live mode, requires active workflow claims, mounts the redaction key
