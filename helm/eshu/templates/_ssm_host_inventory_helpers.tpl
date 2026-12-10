@@ -16,7 +16,10 @@ chart ownership (forbidding duplicate/override entries in raw env/extraEnv
 blocks), including under --skip-schema-validation and --reuse-values upgrades.
 */}}
 {{- define "eshu.renderSSMHostInventoryEnv" -}}
-{{- $cfg := default (dict) .Values.ssmHostInventory -}}
+{{- $cfg := dict -}}
+{{- if kindIs "map" .Values.ssmHostInventory -}}
+{{- $cfg = .Values.ssmHostInventory -}}
+{{- end -}}
 - name: ESHU_SSM_HOST_MAX_CAPTURE_AGE
   value: {{ get $cfg "maxCaptureAge" | quote }}
 - name: ESHU_SSM_HOST_MAX_CROSS_TYPE_SKEW
@@ -38,6 +41,7 @@ blocks), including under --skip-schema-validation and --reuse-values upgrades.
 {{- if not (regexMatch $pattern $raw) -}}
 {{- fail (printf "ssmHostInventory.%s=%q must be a positive Go duration (e.g. \"24h\", \"1h\", \"90m\")" $field $raw) -}}
 {{- end -}}
+{{- $maxInt64 := int64 9223372036854775807 -}}
 {{- $unitMultipliers := dict "ns" (int64 1) "us" (int64 1000) "µs" (int64 1000) "μs" (int64 1000) "ms" (int64 1000000) "s" (int64 1000000000) "m" (int64 60000000000) "h" (int64 3600000000000) -}}
 {{- $total := int64 0 -}}
 {{- range $part := regexFindAll `([0-9]+(\.[0-9]*)?|\.[0-9]+)(ns|us|µs|μs|ms|s|m|h)` $raw -1 -}}
@@ -52,10 +56,28 @@ blocks), including under --skip-schema-validation and --reuse-values upgrades.
 {{- $fracStr = index $pieces 1 -}}
 {{- end -}}
 {{- $intStr = regexReplaceAll `^0+` $intStr "" | default "0" -}}
-{{- $partNanos := mul (int64 $intStr) $mult -}}
+{{- if or (gt (len $intStr) 19) (ne (toString (int64 $intStr)) $intStr) -}}
+{{- fail (printf "ssmHostInventory.%s=%q overflows Go time.Duration (int64 nanoseconds)" $field $raw) -}}
+{{- end -}}
+{{- $intVal := int64 $intStr -}}
+{{- if gt $intVal (div $maxInt64 $mult) -}}
+{{- fail (printf "ssmHostInventory.%s=%q overflows Go time.Duration (int64 nanoseconds)" $field $raw) -}}
+{{- end -}}
+{{- $intNanos := mul $intVal $mult -}}
+{{- $fracNanos := int64 0 -}}
 {{- if ne $fracStr "" -}}
-{{- $fracVal := float64 (printf "0.%s" $fracStr) -}}
-{{- $partNanos = add $partNanos (int64 (mulf $fracVal (float64 $mult))) -}}
+{{- $fracLen := len $fracStr -}}
+{{- range $idx := untilStep (int (sub $fracLen 1)) -1 -1 -}}
+{{- $digit := int64 (substr $idx (int (add $idx 1)) $fracStr) -}}
+{{- $fracNanos = div (add (mul $digit $mult) $fracNanos) (int64 10) -}}
+{{- end -}}
+{{- end -}}
+{{- if gt $fracNanos (sub $maxInt64 $intNanos) -}}
+{{- fail (printf "ssmHostInventory.%s=%q overflows Go time.Duration (int64 nanoseconds)" $field $raw) -}}
+{{- end -}}
+{{- $partNanos := add $intNanos $fracNanos -}}
+{{- if gt $partNanos (sub $maxInt64 $total) -}}
+{{- fail (printf "ssmHostInventory.%s=%q overflows Go time.Duration (int64 nanoseconds)" $field $raw) -}}
 {{- end -}}
 {{- $total = add $total $partNanos -}}
 {{- end -}}
