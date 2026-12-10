@@ -150,8 +150,9 @@ When enabled:
   chart's default `v0.0.3-pre-release-18` image that includes
   `terraform_state_cloud_materialization`, `dns_record_materialization`,
   `terraform_catalog_projection`, `cloudflare_resource_materialization`,
-  `cloud_security_finding_materialization`, and
-  `kubernetes_topology_materialization`.
+  `cloud_security_finding_materialization`,
+  `kubernetes_topology_materialization`, and
+  `cloud_resource_ownership_correlation`.
 
 ### Producer-Activation Consumer (`resolutionEngine.producerActivationConsumerEnabled`)
 
