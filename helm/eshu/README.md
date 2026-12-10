@@ -58,6 +58,22 @@ guidance belong in the public Kubernetes docs.
   `resolutionEngine.maintenance.env` fail closed — upgrade overlays that
   previously used a raw `env` key must migrate to
   `resolutionEngine.producerActivationConsumerEnabled`.
+- `ssmHostInventory` (Refs `eshu-hq/eshu-deploy#80`, `eshu-hq/eshu#12453`) sets
+  the SSM host inventory freshness bounds (`maxCaptureAge: "24h"`,
+  `maxCrossTypeSkew: "1h"`, `maxPlatformObservationAge: "72h"`) and renders
+  `ESHU_SSM_HOST_MAX_CAPTURE_AGE`, `ESHU_SSM_HOST_MAX_CROSS_TYPE_SKEW`, and
+  `ESHU_SSM_HOST_MAX_PLATFORM_OBSERVATION_AGE` onto core API (`eshu-api`),
+  MCP server (`eshu-mcp-server`), and every resolution-engine Deployment
+  (single Deployment, per-lane worker Deployments, and singleton maintenance
+  Deployment; not `extractedApi`, which is an edge proxy). All three must be
+  positive Go durations and `maxCrossTypeSkew <= maxCaptureAge` (validated in
+  both `values.schema.json` and `templates/validate.yaml`); raw overrides of
+  `ESHU_SSM_HOST_MAX_*` in `env`, `api.{env,extraEnv}`,
+  `mcpServer.{env,extraEnv}`, or
+  `resolutionEngine.{env,lanes[].env,maintenance.env}` fail closed. When
+  upgrading from `<= 0.0.3-pre-release-52` with `helm upgrade --reuse-values`,
+  use `--reset-then-reuse-values` (or pass all three `ssmHostInventory.*`
+  values explicitly) so the required `ssmHostInventory` block is populated.
 - Production Postgres DSNs should use `contentStore.secretName` and
   `contentStore.dsnKey`; inline `contentStore.dsn` is for local-only or private
   operator contexts.

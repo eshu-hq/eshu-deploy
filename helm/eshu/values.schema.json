@@ -1,8 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
-  "required": ["podDisruptionBudget"],
+  "required": ["podDisruptionBudget", "ssmHostInventory"],
   "definitions": {
+    "positiveGoDuration": {
+      "type": "string",
+      "pattern": "^((0+(\\.0+)?|\\.0+)(ns|us|µs|μs|ms|s|m|h))*((0*[1-9][0-9]*(\\.[0-9]*)?|0*\\.0*[1-9][0-9]*)(ns|us|µs|μs|ms|s|m|h))(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))*$",
+      "description": "Strictly positive Go time.ParseDuration string (rejects empty, zero, negative, and malformed values)."
+    },
     "poolSizeValue": {
       "oneOf": [
         { "type": "integer", "minimum": 1 },
@@ -203,6 +208,17 @@
       "description": "Shared PodDisruptionBudget policy for chart workload PDBs (pdb.yaml, pdb-component-extension-collector.yaml, pdb-component-activation.yaml). extractedApi keeps its own extractedApi.podDisruptionBudget.",
       "properties": {
         "maxUnavailable": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ssmHostInventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxCaptureAge", "maxCrossTypeSkew", "maxPlatformObservationAge"],
+      "description": "SSM host inventory freshness bounds rendered as ESHU_SSM_HOST_MAX_* on core API, MCP server, and all resolution-engine Deployments. Cross-field invariant maxCrossTypeSkew <= maxCaptureAge is enforced in validate.yaml.",
+      "properties": {
+        "maxCaptureAge": { "$ref": "#/definitions/positiveGoDuration" },
+        "maxCrossTypeSkew": { "$ref": "#/definitions/positiveGoDuration" },
+        "maxPlatformObservationAge": { "$ref": "#/definitions/positiveGoDuration" }
       }
     },
     "podSecurityContext": {

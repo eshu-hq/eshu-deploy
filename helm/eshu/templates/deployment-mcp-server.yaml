@@ -93,6 +93,7 @@ spec:
             {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "mcp-server") | nindent 12 }}
             {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" . | nindent 12 }}
+            {{- include "eshu.renderSSMHostInventoryEnv" . | nindent 12 }}
             - name: ESHU_API_KEY
               valueFrom:
                 secretKeyRef:
