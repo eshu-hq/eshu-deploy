@@ -131,7 +131,7 @@
         },
         "config": { "type": "object" },
         "grants": { "type": "array", "items": { "$ref": "#/definitions/componentActivationGrant" } },
-        "scanInterval": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|μs|ms|s|m|h))+$", "description": "Scheduled-scan cadence for this activation as a Go duration (for example 24h). Rendered as the top-level scan_interval key of the activation runtime file, beside host, process and config, never inside config. The coordinator refuses a value under 1s, shorter than its reconcile interval, or not an integer multiple of it (ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL, default 30s, unset by the chart), so 24h is valid and 10s and 45s are not. Omit to run on the reconcile interval." },
+        "scanInterval": { "type": "string", "pattern": "^(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+$", "description": "Scheduled-scan cadence for this activation as a Go duration (for example 24h). Rendered as the top-level scan_interval key of the activation runtime file, beside host, process and config, never inside config. The coordinator refuses a value under 1s, shorter than its reconcile interval, or not an integer multiple of it (ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL, default 30s, unset by the chart), so 24h is valid and 10s and 45s are not. Omit to run on the reconcile interval." },
         "pollInterval": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h))+$" },
         "claimLeaseTTL": { "type": "string", "pattern": "^([0-9]+(h|m|s))+$" },
         "heartbeatInterval": { "type": "string", "pattern": "^([0-9]+(h|m|s))+$" },

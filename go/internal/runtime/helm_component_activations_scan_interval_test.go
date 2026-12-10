@@ -92,7 +92,7 @@ func TestHelmComponentActivationsRenderScanIntervalTopLevel(t *testing.T) {
 func TestHelmComponentActivationsAcceptGoDurationScanIntervals(t *testing.T) {
 	t.Parallel()
 
-	for _, interval := range []string{"30m", "24h", "1h30m", "1.5h", "90s", "500ms", "100us", "100µs", "100μs", "10ns"} {
+	for _, interval := range []string{"30m", "24h", "1h30m", "1.5h", ".5h", "1.h", "90s", "500ms", "100us", "100µs", "100μs", "10ns"} {
 		t.Run(interval, func(t *testing.T) {
 			t.Parallel()
 
@@ -118,6 +118,7 @@ func TestHelmComponentActivationsRejectInvalidScanInterval(t *testing.T) {
 		{"empty string", `""`},
 		{"padded", `" 6h"`},
 		{"boolean", "true"},
+		{"bare dot", `".h"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
