@@ -63,42 +63,53 @@ func TestHelmWorkflowCoordinatorReconcileGrantsDeduped(t *testing.T) {
 			}
 		}
 		firstReconcile := strings.Index(script, "reconcile_activation 'pagerduty-a'")
+		wantOwner := map[string]string{
+			"incident.record":          "pagerduty-a",
+			"incident.lifecycle_event": "pagerduty-b",
+		}
 		for _, kind := range []string{"incident.record", "incident.lifecycle_event"} {
 			line := grantLines(script, kind)[0]
 			if at := strings.Index(script, line); at < 0 || at > firstReconcile {
 				t.Fatalf("grant for %s at %d, want before first reconcile at %d", kind, at, firstReconcile)
 			}
-			if !strings.HasPrefix(line, "run_grant 'pagerduty-a' ") {
-				t.Fatalf("grant for %s must keep first-instance attribution:\n%s", kind, line)
+			wantPrefix := "run_grant '" + wantOwner[kind] + "' "
+			if !strings.HasPrefix(line, wantPrefix) {
+				t.Fatalf("grant for %s must attribute to declaring instance %q:\n%s", kind, wantOwner[kind], line)
 			}
 		}
 	})
 
-	t.Run("reordered schema versions and explicit default expiry still dedupe", func(t *testing.T) {
+	t.Run("reordered duplicate schema versions and equivalent expiry spellings dedupe", func(t *testing.T) {
 		t.Parallel()
 
 		first := strings.Replace(pagerDutyActivationValues, "expiresIn: 360h", "expiresIn: 720h", 1)
 		second := pagerDutyClone(t, pagerDutyActivationValues, "pagerduty-b")
-		second = strings.Replace(second, `schemaVersions: ["1.0.0", "1.1.0"]`, `schemaVersions: ["1.1.0", "1.0.0"]`, 1)
+		second = strings.Replace(second, `schemaVersions: ["1.0.0", "1.1.0"]`, `schemaVersions: ["1.1.0", "1.0.0", "1.0.0"]`, 1)
 		second = strings.Replace(second, "          expiresIn: 360h\n", "", 1)
-		script := coordinatorGrantScript(t, componentActivationsValues(first, second))
+		third := pagerDutyClone(t, pagerDutyActivationValues, "pagerduty-c")
+		third = strings.Replace(third, "expiresIn: 360h", "expiresIn: 720h0m0s", 1)
+		script := coordinatorGrantScript(t, componentActivationsValues(first, second, third))
 		if got := grantLines(script, "incident.record"); len(got) != 1 {
-			t.Fatalf("grant lines = %d, want 1 (same version set, unset expiry defaults to 720h):\n%s", len(got), strings.Join(got, "\n"))
+			t.Fatalf("grant lines = %d, want 1 (same version set, equivalent 720h expiry):\n%s", len(got), strings.Join(got, "\n"))
+		}
+		if !strings.Contains(grantLines(script, "incident.record")[0], "--expires-in '720h'") {
+			t.Fatalf("expected first raw expiresIn spelling '720h', got:\n%s", grantLines(script, "incident.record")[0])
 		}
 	})
 
-	t.Run("distinct scope and distinct component version are not collapsed", func(t *testing.T) {
+	t.Run("distinct scope and distinct componentId at same version are not collapsed", func(t *testing.T) {
 		t.Parallel()
 
 		otherScope := strings.Replace(pagerDutyClone(t, pagerDutyActivationValues, "pagerduty-b"),
 			"scope: pagerduty\n", "scope: pagerduty-eu\n", 1)
-		jiraGrant := strings.Replace(jiraActivationValues, "      replicas: 2\n",
+		jiraGrant := strings.Replace(jiraActivationValues, "componentVersion: 0.2.0\n", "componentVersion: 0.1.0\n", 1)
+		jiraGrant = strings.Replace(jiraGrant, "      replicas: 2\n",
 			"      grants:\n        - kind: incident.record\n          schemaVersions: [\"1.0.0\", \"1.1.0\"]\n          scope: pagerduty\n          expiresIn: 360h\n", 1)
 		script := coordinatorGrantScript(t, componentActivationsValues(
 			pagerDutyActivationValues, otherScope, jiraGrant,
 		))
 		if got := grantLines(script, "incident.record"); len(got) != 3 {
-			t.Fatalf("grant lines = %d, want 3 distinct (scope, component/version):\n%s", len(got), strings.Join(got, "\n"))
+			t.Fatalf("grant lines = %d, want 3 distinct (scope, componentId):\n%s", len(got), strings.Join(got, "\n"))
 		}
 	})
 }
@@ -146,8 +157,10 @@ func TestHelmWorkflowCoordinatorReconcileGrantConflictsFailRender(t *testing.T) 
 			} {
 				output := renderHelmChartFailure(t, args...)
 				if !strings.Contains(output, "conflicting producer grant") ||
-					!strings.Contains(output, "incident.record") {
-					t.Fatalf("helm template error = %q, want conflicting producer grant for incident.record", output)
+					!strings.Contains(output, "incident.record") ||
+					!strings.Contains(output, `"pagerduty-a"`) ||
+					!strings.Contains(output, `"pagerduty-b"`) {
+					t.Fatalf("helm template error = %q, want conflicting producer grant naming pagerduty-a and pagerduty-b for incident.record", output)
 				}
 			}
 		})
