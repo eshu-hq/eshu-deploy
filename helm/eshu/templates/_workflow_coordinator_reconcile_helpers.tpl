@@ -9,6 +9,15 @@ deduplicates seed images into seed-<hash12> initContainers targeting
 initContainer from a ConfigMap script that hardlinks each activation's runtime
 directory and preserves fail-closed grant -> install -> list-version-check ->
 enable reconciliation.
+
+Producer grants are deduplicated by (component, normalized version, kind,
+scope) -- the grant identity in eshu core producer_grant.go, where the
+version compares after trimming whitespace and adding an optional "v"
+prefix and there is no instance in the key (eshu-hq/eshu-deploy#84). Each
+unique grant is written once, before the first reconcile_activation call
+for its component and version. Two activations that disagree on the
+schemaVersions set or on the effective expiresIn (an unset expiresIn
+means 720h) for one key fail the render instead of silently keeping one.
 */}}
 
 {{- define "eshu.workflowCoordinatorReconcileConfigMapName" -}}
@@ -127,13 +136,48 @@ reconcile_activation() {
     esac
   fi
 }
+{{- /* First pass: collect each unique grant once per (component, normalized
+       version) in first-seen order, and fail on conflicting fingerprints.
+       The fingerprint canonicalizes schemaVersions as a sorted set because
+       core authorizes by membership, and resolves expiresIn to its
+       effective value because an unset expiresIn already renders as 720h. */}}
+{{- $grantFingerprints := dict }}
+{{- $grantsByComponent := dict }}
+{{- range $activation := .Values.componentExtensionCollector.activations }}
+{{- $normalizedVersion := printf "v%s" (trimPrefix "v" (trim (toString (default "" $activation.componentVersion)))) }}
+{{- $componentKey := printf "%s|%s" (toString $activation.componentId) $normalizedVersion }}
+{{- range $grant := default (list) $activation.grants }}
+{{- $schemaVersions := list }}
+{{- range $schemaVersion := default (list) $grant.schemaVersions }}
+{{- $schemaVersions = append $schemaVersions (trim (toString $schemaVersion)) }}
+{{- end }}
+{{- $expiresIn := trim (toString (default "720h" $grant.expiresIn)) }}
+{{- $fingerprint := printf "schemaVersions=%s expiresIn=%s" ($schemaVersions | uniq | sortAlpha | join ",") $expiresIn }}
+{{- $grantKey := printf "%s|%s|%s" $componentKey (toString $grant.kind) (toString $grant.scope) }}
+{{- if hasKey $grantFingerprints $grantKey }}
+{{- if ne (get $grantFingerprints $grantKey) $fingerprint }}
+{{- fail (printf "componentExtensionCollector.activations: conflicting producer grant for component %q version %q kind %q scope %q: activation %q has %s but an earlier activation has %s; align schemaVersions and expiresIn for this (component, version, kind, scope) grant on every activation" $activation.componentId $normalizedVersion $grant.kind $grant.scope $activation.instanceId $fingerprint (get $grantFingerprints $grantKey)) }}
+{{- end }}
+{{- else }}
+{{- $_ := set $grantFingerprints $grantKey $fingerprint }}
+{{- $entry := dict "componentVersion" $activation.componentVersion "kind" $grant.kind "schemaVersions" $grant.schemaVersions "scope" $grant.scope "expiresIn" $expiresIn }}
+{{- $_ := set $grantsByComponent $componentKey (append (default (list) (get $grantsByComponent $componentKey)) $entry) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $grantedComponents := dict }}
 {{- range $activation := .Values.componentExtensionCollector.activations }}
 {{- $ctx := dict "root" $ "activation" $activation }}
 {{- $hash := include "eshu.workflowCoordinatorSeedHash" $activation }}
+{{- $normalizedVersion := printf "v%s" (trimPrefix "v" (trim (toString (default "" $activation.componentVersion)))) }}
+{{- $componentKey := printf "%s|%s" (toString $activation.componentId) $normalizedVersion }}
 
 stage_activation {{ $activation.instanceId | squote }} {{ $hash | squote }}
-{{- range $grant := default (list) $activation.grants }}
-run_grant {{ $activation.instanceId | squote }} {{ $activation.componentId | squote }} --component-home "${ESHU_COMPONENT_HOME}" --version {{ $activation.componentVersion | squote }} --kind {{ $grant.kind | squote }}{{ range $version := $grant.schemaVersions }} --schema-version {{ $version | squote }}{{ end }} --scope {{ $grant.scope | squote }} --expires-in {{ default "720h" $grant.expiresIn | squote }}
+{{- if not (hasKey $grantedComponents $componentKey) }}
+{{- $_ := set $grantedComponents $componentKey true }}
+{{- range $grant := default (list) (get $grantsByComponent $componentKey) }}
+run_grant {{ $activation.instanceId | squote }} {{ $activation.componentId | squote }} --component-home "${ESHU_COMPONENT_HOME}" --version {{ $grant.componentVersion | squote }} --kind {{ $grant.kind | squote }}{{ range $version := $grant.schemaVersions }} --schema-version {{ $version | squote }}{{ end }} --scope {{ $grant.scope | squote }} --expires-in {{ $grant.expiresIn | squote }}
+{{- end }}
 {{- end }}
 reconcile_activation {{ $activation.instanceId | squote }} {{ $activation.componentId | squote }} {{ $activation.componentVersion | squote }} {{ default "scheduled" $activation.mode | squote }} {{ include "eshu.componentActivationConfigPath" $ctx | squote }}
 {{- end }}

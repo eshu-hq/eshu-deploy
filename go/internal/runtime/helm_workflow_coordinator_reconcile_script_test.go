@@ -191,7 +191,8 @@ func wantCoordinatorReconcileCalls(homeDir, revokeFlags string) []string {
 		installCall("pagerduty-a"),
 		listCall,
 		enableCall(scriptPagerDutyID, "pagerduty-a"),
-		"component grant " + scriptPagerDutyID + " --component-home " + homeDir + " --version 0.1.0 --kind incident.record --schema-version 1.0.0 --schema-version 1.1.0 --scope pagerduty --expires-in 360h",
+		// No grant repeats for pagerduty-b: grants dedupe by (component,
+		// version, kind, scope) and were issued before pagerduty-a (#84).
 		installCall("pagerduty-b"),
 		listCall,
 		enableCall(scriptPagerDutyID, "pagerduty-b"),

@@ -219,7 +219,10 @@ guidance belong in the public Kubernetes docs.
   `(image, command, pullPolicy)` tuple (hardlinked into each activation's
   runtime directory on `emptyDir`) plus one `reconcile-activations` init
   container (`kubectl logs <pod> -c reconcile-activations`), with the registry
-  volume managed by the chart. See
+  volume managed by the chart. The reconcile script writes each producer
+  grant once per unique `(component, version, kind, scope)` before the first
+  activation of that component, and the render fails when activations of one
+  component disagree on a grant's `schemaVersions` or `expiresIn`. See
   `docs/public/deploy/kubernetes/run-an-extracted-collector.md`.
 - `gcpCloudCollector` is off by default. When enabled, it starts only explicit
   claimed-live mode, requires active workflow claims, mounts the redaction key
