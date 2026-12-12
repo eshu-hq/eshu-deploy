@@ -164,7 +164,11 @@ runs one deduplicated `seed-<12hex>` init container per unique
 `reconcile-activations` init container that runs `reconcile.sh` from
 `<release>-workflow-coordinator-reconcile`, hardlinks each seeded image
 directory into `<componentHome>/runtime/<instanceId>` on the `emptyDir`, and
-reconciles every activation fail-closed. Checksum annotations restart the
+reconciles every activation fail-closed. Producer grants are deduplicated by
+`(component, version, kind, scope)`, so adding an activation of an existing
+component does not repeat its grant lines; activations of one component must
+agree on each grant's `schemaVersions` and `expiresIn` (unset means `720h`),
+or the render fails. Checksum annotations restart the
 coordinator and all workers together when `<release>-component-activations`
 changes, and restart the coordinator when
 `<release>-workflow-coordinator-reconcile` changes.
