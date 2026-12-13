@@ -1021,6 +1021,15 @@ componentExtensionCollector:
   #       schemaVersions: ["1.0.0"]
   #       scope: pagerduty
   #       expiresIn: 720h
+  #   scanInterval: 24h                      # optional Go duration; scheduled-scan cadence for this activation.
+  #                                          # Requires core v0.0.3-pre-release-19 or newer; older cores ignore
+  #                                          # the key without error and run on the reconcile interval.
+  #                                          # Renders as top-level scan_interval in the activation file (not in
+  #                                          # config). The coordinator refuses a value under 1s, shorter
+  #                                          # than its reconcile interval, or not an integer multiple of it
+  #                                          # (ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL, default 30s; the
+  #                                          # chart leaves it unset, override via the coordinator env).
+  #                                          # Omit to run on the reconcile interval.
   #   pollInterval: 30s                      # optional, overrides pollInterval above
   #   claimLeaseTTL: 5m                      # optional, overrides claimLeaseTTL above
   #   heartbeatInterval: 30s                 # optional; must be less than claimLeaseTTL

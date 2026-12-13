@@ -121,6 +121,7 @@ Every entry needs its own `instanceId`.
 | `host.sourceSystem`, `host.scope.id`, `host.scope.kind` | yes | Claim identity the coordinator copies into planned work. An activation plans exactly one host scope, its `host.scope.id`, and a `vulnerability_intelligence` activation also plans the derived OSV scopes described in "Derived OSV Scopes". Other component configuration that names scopes is still never collected, so run one activation per host scope. |
 | `process.args`, `process.env`, `process.stdoutLimitBytes`, `process.stderrLimitBytes` | no | How the worker starts the binary. The chart sets the command itself. The worker reads 4 MiB of collector output by default; raise `stdoutLimitBytes` for a collector that emits more (for example 33554432 for 32 MiB, 67108864 for 64 MiB). |
 | `claimLeaseTTL`, `heartbeatInterval`, `pollInterval` | no | Per-worker claim timing. Each overrides the value of the same name under `componentExtensionCollector`. Durations use `h`, `m` and `s` (`pollInterval` also accepts `ms`). The heartbeat must be less than the lease. See "Set The Claim Lease". |
+| `scanInterval` | no | Scheduled-scan cadence for this activation, a Go duration such as `24h`, `90m` or `1h30m`. Requires core `v0.0.3-pre-release-19` or newer; older cores ignore the key without error and run on the reconcile interval. The chart writes it as the top-level `scan_interval` key of the activation runtime file, beside `host`, `process` and `config`, never inside `config`; it is omitted when unset, so an activation without it renders exactly as before. The coordinator refuses a value under `1s`, shorter than its reconcile interval, or not an integer multiple of it (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`, default `30s`): `24h` is valid, `10s` and `45s` are not. The chart leaves that variable unset, so the coordinator default applies; override it through the coordinator's env. Without `scanInterval` the activation runs on the reconcile interval. The schema checks the duration syntax only (not int64 range overflow or cadence bounds); the coordinator parses and validates the value at startup. |
 | `config` | no | Non-secret collector settings, passed to the collector as its config block. For a core collector kind with host-planned derived scopes, today `vulnerability_intelligence`, the coordinator also reads that kind's derive sections from this block (see "Derived OSV Scopes"); the block is still passed to the collector verbatim. |
 | `grants` | no | Producer grants for core-owned fact kinds: `kind`, `schemaVersions`, `scope`, and `expiresIn` (default `720h`, a positive duration whose first number is not zero). Each `kind` must be an exact core fact kind such as `incident.record`; `eshu component grant` refuses anything else and the pod stays in `Init:Error`. The scope is the collector kind (for example `jira` or `documentation`), and a grant is needed for each core fact kind and schema version the manifest declares before install succeeds. |
 | `replicas`, `resources`, `env`, `extraEnv`, `extraVolumes`, `extraVolumeMounts` | no | Per-worker overrides. `extraEnv` is where credentials go. |
@@ -147,7 +148,8 @@ Shared across activations:
 
 - Two ConfigMaps when the workflow coordinator is enabled:
   `<release>-component-activations`, with one `<instanceId>.yaml` per activation
-  holding the host block, the process command and the `config` block, and
+  holding the host block, the process command, the `config` block, and optional
+  top-level `scan_interval`, and
   `<release>-workflow-coordinator-reconcile`, holding the `reconcile.sh` script
   that reconciles every activation on the coordinator.
 - The existing ServiceMonitor and NetworkPolicy, which select every worker by
@@ -207,8 +209,9 @@ one claim per derived OSV scope, the same way it does for an in-tree instance
   they are in-tree and in the collector.
 - `target_limit` (default 100, at most 5000) and `planning_mode` (`rotating` or
   `single_pass`) are host-only: the coordinator applies them, and collector
-  v0.1.0 ignores them. Rotation buckets on the coordinator's reconcile interval,
-  because an activation sets no `scan_interval`. See
+  v0.1.0 ignores them. Rotation buckets on the activation's `scanInterval` when
+  set (requiring core `v0.0.3-pre-release-19` or newer), or on the coordinator's
+  reconcile interval when unset. See
   [Derived Target Rotation](#derived-target-rotation) for how a window picks
   its targets.
 - Derived scopes ride a second run beside the host-scope claim. The open-target

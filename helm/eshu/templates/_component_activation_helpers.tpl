@@ -51,6 +51,11 @@ eshu.dev/component-instance: {{ .activation.instanceId | quote }}
 Activation runtime config the worker and the coordinator read (componentRuntimeFile
 in go/cmd/collector-component-extension/config.go). It holds only non-secret
 claim metadata and collector config; credentials arrive as environment variables.
+
+The optional scanInterval value (a Go duration) renders as the top-level
+scan_interval key beside host/process/config, never inside config: core reads
+it from the top level (internal/component activation_host_config.go). It is
+omitted when unset, so an activation without it renders as before.
 */}}
 {{- define "eshu.componentActivationConfigYAML" -}}
 {{- $activation := .activation -}}
@@ -63,6 +68,7 @@ claim metadata and collector config; credentials arrive as environment variables
 {{- $host := dict "sourceSystem" $activation.host.sourceSystem "scope" (dict "id" $activation.host.scope.id "kind" $activation.host.scope.kind) -}}
 {{- $file := dict "host" $host "process" $runner -}}
 {{- with $activation.config }}{{ $_ := set $file "config" . }}{{ end -}}
+{{- with $activation.scanInterval }}{{ $_ := set $file "scan_interval" . }}{{ end -}}
 {{- toYaml $file -}}
 {{- end -}}
 
