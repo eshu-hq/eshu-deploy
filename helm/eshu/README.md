@@ -223,7 +223,9 @@ guidance belong in the public Kubernetes docs.
   grant once per unique `(component, version, kind, scope)` before the first
   activation of that component, and the render fails when activations of one
   component disagree on a grant's `schemaVersions` or `expiresIn`. An activation
-  may set `scanInterval` (a Go duration such as `24h`); it renders as the
+  may set `scanInterval` (a Go duration such as `24h`, requiring core
+  `v0.0.3-pre-release-19` or newer; older cores ignore the key without error
+  and run on the reconcile interval); it renders as the
   top-level `scan_interval` key of the activation file, is omitted when unset,
   and must be at least `1s`, at least the coordinator reconcile interval, and an
   integer multiple of it (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`,
