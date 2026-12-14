@@ -151,8 +151,9 @@ When enabled:
   `terraform_state_cloud_materialization`, `dns_record_materialization`,
   `terraform_catalog_projection`, `cloudflare_resource_materialization`,
   `cloud_security_finding_materialization`,
-  `kubernetes_topology_materialization`, and
-  `cloud_resource_ownership_correlation`.
+  `kubernetes_topology_materialization`,
+  `cloud_resource_ownership_correlation`, `gcp_iam_binding_read_model`, and
+  `work_item_read_model`.
 
 ### Producer-Activation Consumer (`resolutionEngine.producerActivationConsumerEnabled`)
 
