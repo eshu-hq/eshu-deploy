@@ -12,7 +12,8 @@
 # `cloudflare_resource_materialization` #12303,
 # `cloud_security_finding_materialization` #12405,
 # `kubernetes_topology_materialization` #12231,
-# `cloud_resource_ownership_correlation` #12462) —
+# `cloud_resource_ownership_correlation` #12462,
+# `gcp_iam_binding_read_model` and `work_item_read_model` #12262) —
 # the chart's default `v0.0.3-pre-release-18` image predates them and cannot
 # claim those domains.
 #
@@ -80,6 +81,7 @@ resolutionEngine:
         - ec2_instance_node_materialization
         - ec2_internet_exposure_materialization
         - ec2_uses_profile_materialization
+        - gcp_iam_binding_read_model
         - gcp_relationship_materialization
         - gcp_resource_materialization
         - iam_can_assume_materialization
@@ -124,6 +126,7 @@ resolutionEngine:
         - security_alert_reconciliation
         - service_catalog_correlation
         - terraform_catalog_projection
+        - work_item_read_model
         - workload_cloud_relationship_materialization
         - workload_identity
         - workload_materialization

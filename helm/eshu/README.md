@@ -48,7 +48,8 @@ guidance belong in the public Kubernetes docs.
   `cloudflare_resource_materialization`,
   `cloud_security_finding_materialization`,
   `kubernetes_topology_materialization`,
-  `cloud_resource_ownership_correlation`); the chart's
+  `cloud_resource_ownership_correlation`,
+  `gcp_iam_binding_read_model`, `work_item_read_model`); the chart's
   default `v0.0.3-pre-release-18` image predates them.
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
