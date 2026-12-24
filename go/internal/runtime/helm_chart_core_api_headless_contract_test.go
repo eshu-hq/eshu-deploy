@@ -209,6 +209,14 @@ func TestHelmCoreApiCommitListenerWiringAndGuards(t *testing.T) {
 		assertHelmLiteralEnv(t, env, "ESHU_COMMIT_INSTANCE_ID", "gh-prod")
 
 		svc := requireHelmManifest(t, manifests, "Service", "eshu-api-commit")
+		svcLabels := helmMapToStrings(helmMap(svc["metadata"])["labels"])
+		if svcLabels["app.kubernetes.io/component"] != "api-commit" {
+			t.Fatalf("commit Service component label = %q, want api-commit (must not join api ServiceMonitor)", svcLabels["app.kubernetes.io/component"])
+		}
+		svcSelector := helmMapToStrings(helmMap(svc["spec"])["selector"])
+		if svcSelector["app.kubernetes.io/component"] != "api" {
+			t.Fatalf("commit Service selector component = %q, want api (must route to core-api Deployment)", svcSelector["app.kubernetes.io/component"])
+		}
 		ports := helmMapSlice(helmMap(svc["spec"])["ports"])
 		if helmString(ports[0]["name"]) != "commit" {
 			t.Fatalf("commit Service port name = %q, want commit", helmString(ports[0]["name"]))

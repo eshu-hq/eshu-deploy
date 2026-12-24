@@ -418,7 +418,7 @@ listener via `api.commitListener`).
 | `extractedApi.postgres.adminWrite.{secretName,key,maxConns}` | `""` / `admin-write-dsn` / `4` (2..124) | `ESHU_API_ADMIN_WRITE_DSN` + `ESHU_API_ADMIN_WRITE_MAX_CONNS` |
 | `extractedApi.postgres.auditWrite.{enabled,secretName,key,maxConns}` | `false` / `""` / `audit-write-dsn` / `2` (2..124) | Optional 4th audit-isolation pool (`ESHU_API_AUDIT_WRITE_*`) |
 | `extractedApi.graphRead.{enabled,uri,database,maxConns,auth}` | `false` / `""` / `neo4j` / `4` (1..4) | `ESHU_API_GRAPH_READ_*` (requires effective `ESHU_GRAPH_BACKEND=neo4j`) |
-| `extractedApi.unifiedAuth` | `false` | `ESHU_API_UNIFIED_AUTH="true"` (requires `read` + `authWrite` pools) |
+| `extractedApi.unifiedAuth` | `false` | `ESHU_API_UNIFIED_AUTH="true"` (requires `authWrite` pool; audit appends ride `authWrite` or optional `auditWrite`) |
 | `extractedApi.roleGrants.enabled` | `false` | Renders `ConfigMap`/`Job` applying verbatim SQL (`helm/eshu/files/api-role-grants/*.sql`) at hook weight `-5` / ArgoCD syncWave `-5` |
 
 - `*_MAX_CONNS` is emitted strictly when the matching `*_DSN` is configured.

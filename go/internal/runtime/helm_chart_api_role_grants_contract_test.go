@@ -184,6 +184,20 @@ func TestHelmApiRoleGrantsCustomRolesCreateRolesAndArgoCD(t *testing.T) {
 		if !strings.Contains(sql, `CREATE ROLE "custom_read" LOGIN`) {
 			t.Fatal("createRoles=true missing CREATE ROLE for custom_read")
 		}
+		if !strings.Contains(sql, "END $$;\n\n-- Verbatim role-grant SQL") {
+			t.Fatalf("createRoles=true did not separate END $$; from SQL header with a blank line:\n%s", sql[:min(len(sql), 600)])
+		}
+		for _, line := range strings.Split(sql, "\n") {
+			if strings.Contains(line, "END $$;") && !strings.HasSuffix(line, "END $$;") {
+				t.Fatalf("END $$; must terminate its own line, got: %q", line)
+			}
+		}
+		if !strings.Contains(sql, "-- Role: custom_read (137 statements)") {
+			t.Fatal("rendered SQL header comment did not substitute custom read role name")
+		}
+		if !strings.Contains(sql, "-- Role: eshu_api_read base without folded audit append (77 statements)") {
+			t.Fatal("rendered SQL header comment did not substitute swapped authWrite role name")
+		}
 		stmts := extractGrantStatements(sql)
 		if got := countGrantsForRole(stmts, "custom_read"); got != 137 {
 			t.Fatalf("custom_read GRANT count = %d, want 137", got)

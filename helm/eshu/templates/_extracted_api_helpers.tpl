@@ -90,7 +90,7 @@ app.kubernetes.io/component: api-role-grants
 {{- $backend = toString (get $entry "value") -}}
 {{- end -}}
 {{- end -}}
-{{- lower (trim $backend) -}}
+{{- trim $backend -}}
 {{- end -}}
 
 {{/* Renders 3+1 cohesive Postgres pool env vars. Emits *_MAX_CONNS strictly when matching *_DSN is configured. */}}
@@ -154,15 +154,18 @@ app.kubernetes.io/component: api-role-grants
 {{- $pg := default dict .Values.extractedApi.postgres -}}
 {{- $auditCfg := default dict $pg.auditWrite -}}
 {{- $auditIsolation := default false $auditCfg.enabled -}}
+{{- $blocks := list -}}
 {{- if $rg.createRoles -}}
 {{- $activeRoles := list $readRole $authRole $adminRole -}}
 {{- if $auditIsolation -}}
 {{- $activeRoles = append $activeRoles $auditRole -}}
 {{- end -}}
-{{- range $r := $activeRoles }}
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $r }}') THEN CREATE ROLE "{{ $r }}" LOGIN; END IF; END $$;
-{{- end }}
-{{- end }}
+{{- $creates := list -}}
+{{- range $r := $activeRoles -}}
+{{- $creates = append $creates (printf "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '%s') THEN CREATE ROLE \"%s\" LOGIN; END IF; END $$;" $r $r) -}}
+{{- end -}}
+{{- $blocks = append $blocks (printf "%s\n" (join "\n" $creates)) -}}
+{{- end -}}
 {{- $parts := list
   (.Files.Get "files/api-role-grants/eshu_api_read.sql")
   (.Files.Get "files/api-role-grants/eshu_api_auth_write.sql")
@@ -174,15 +177,20 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $r }}') TH
 {{- $parts = append $parts (.Files.Get "files/api-role-grants/eshu_api_audit_folded.sql") -}}
 {{- end -}}
 {{- $sql := join "\n" $parts -}}
+{{- $sql = replace "-- Role: eshu_api_read" "-- Role: __ESHU_ROLE_READ__" $sql -}}
+{{- $sql = replace "-- Role: eshu_api_auth_write" "-- Role: __ESHU_ROLE_AUTH_WRITE__" $sql -}}
+{{- $sql = replace "-- Role: eshu_api_admin_write" "-- Role: __ESHU_ROLE_ADMIN_WRITE__" $sql -}}
+{{- $sql = replace "-- Role: eshu_api_audit_write" "-- Role: __ESHU_ROLE_AUDIT_WRITE__" $sql -}}
 {{- $sql = replace "\"eshu_api_read\"" "\"__ESHU_ROLE_READ__\"" $sql -}}
 {{- $sql = replace "\"eshu_api_auth_write\"" "\"__ESHU_ROLE_AUTH_WRITE__\"" $sql -}}
 {{- $sql = replace "\"eshu_api_admin_write\"" "\"__ESHU_ROLE_ADMIN_WRITE__\"" $sql -}}
 {{- $sql = replace "\"eshu_api_audit_write\"" "\"__ESHU_ROLE_AUDIT_WRITE__\"" $sql -}}
-{{- $sql = replace "\"__ESHU_ROLE_READ__\"" (printf "\"%s\"" $readRole) $sql -}}
-{{- $sql = replace "\"__ESHU_ROLE_AUTH_WRITE__\"" (printf "\"%s\"" $authRole) $sql -}}
-{{- $sql = replace "\"__ESHU_ROLE_ADMIN_WRITE__\"" (printf "\"%s\"" $adminRole) $sql -}}
-{{- $sql = replace "\"__ESHU_ROLE_AUDIT_WRITE__\"" (printf "\"%s\"" $auditRole) $sql -}}
-{{- $sql -}}
+{{- $sql = replace "__ESHU_ROLE_READ__" $readRole $sql -}}
+{{- $sql = replace "__ESHU_ROLE_AUTH_WRITE__" $authRole $sql -}}
+{{- $sql = replace "__ESHU_ROLE_ADMIN_WRITE__" $adminRole $sql -}}
+{{- $sql = replace "__ESHU_ROLE_AUDIT_WRITE__" $auditRole $sql -}}
+{{- $blocks = append $blocks $sql -}}
+{{- join "\n" $blocks -}}
 {{- end -}}
 
 {{/* Render-time validation for extractedApi (pools, flags, drain floor, graphRead, unifiedAuth, roleGrants). */}}
@@ -382,10 +390,9 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $r }}') TH
 {{- end -}}
 {{- end -}}
 {{- if default false $ea.unifiedAuth -}}
-{{- $hasRead := eq (include "eshu.extractedApiHasPoolEnv" (dict "root" . "poolName" "read" "dsnEnv" "ESHU_API_READ_DSN")) "true" -}}
 {{- $hasAuth := eq (include "eshu.extractedApiHasPoolEnv" (dict "root" . "poolName" "authWrite" "dsnEnv" "ESHU_API_AUTH_WRITE_DSN")) "true" -}}
-{{- if not (and $hasRead $hasAuth) -}}
-{{- fail "extractedApi.unifiedAuth=true requires both read and authWrite Postgres pools to be configured" -}}
+{{- if not $hasAuth -}}
+{{- fail "extractedApi.unifiedAuth=true requires the authWrite Postgres pool (ESHU_API_AUTH_WRITE_DSN) to be configured" -}}
 {{- end -}}
 {{- end -}}
 {{- $hasAdminWrite := eq (include "eshu.extractedApiHasPoolEnv" (dict "root" . "poolName" "adminWrite" "dsnEnv" "ESHU_API_ADMIN_WRITE_DSN")) "true" -}}

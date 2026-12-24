@@ -244,9 +244,17 @@ func TestHelmExtractedApiPoolAndFlagGuards(t *testing.T) {
 			want: "optional=true is not allowed",
 		},
 		{
-			name: "unifiedAuth without read and authWrite pools rejected",
+			name: "unifiedAuth without authWrite pool rejected",
 			args: []string{"--set", "extractedApi.unifiedAuth=true"},
-			want: "requires both read and authWrite",
+			want: "requires the authWrite Postgres pool",
+		},
+		{
+			name: "unifiedAuth with read pool only rejected",
+			args: []string{
+				"--set", "extractedApi.postgres.read.secretName=pg-read",
+				"--set", "extractedApi.unifiedAuth=true",
+			},
+			want: "requires the authWrite Postgres pool",
 		},
 	}
 
@@ -265,12 +273,11 @@ func TestHelmExtractedApiPoolAndFlagGuards(t *testing.T) {
 func TestHelmExtractedApiUnifiedAuthAndGraphRead(t *testing.T) {
 	t.Parallel()
 
-	t.Run("unifiedAuth and graphRead wire cleanly on neo4j", func(t *testing.T) {
+	t.Run("unifiedAuth wires with authWrite pool alone and graphRead wires on neo4j", func(t *testing.T) {
 		t.Parallel()
 
 		manifests := renderHelmChart(
 			t,
-			"--set", "extractedApi.postgres.read.secretName=pg-read",
 			"--set", "extractedApi.postgres.authWrite.secretName=pg-auth",
 			"--set", "extractedApi.unifiedAuth=true",
 			"--set", "extractedApi.graphRead.enabled=true",
@@ -301,6 +308,16 @@ func TestHelmExtractedApiUnifiedAuthAndGraphRead(t *testing.T) {
 		args []string
 		want string
 	}{
+		{
+			name: "graphRead refused under mixed-case Neo4j backend",
+			args: []string{
+				"--set", "env.ESHU_GRAPH_BACKEND=Neo4j",
+				"--set", "extractedApi.graphRead.enabled=true",
+				"--set", "extractedApi.graphRead.uri=bolt://neo4j:7687",
+				"--set", "extractedApi.graphRead.auth.secretName=eshu-graph-ro",
+			},
+			want: "requires effective ESHU_GRAPH_BACKEND=neo4j",
+		},
 		{
 			name: "graphRead refused under nornicdb",
 			args: []string{

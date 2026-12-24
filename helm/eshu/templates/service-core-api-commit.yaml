@@ -7,7 +7,7 @@ metadata:
   name: {{ include "eshu.coreApiCommitServiceName" . }}
   labels:
     {{- include "eshu.labels" . | nindent 4 }}
-    app.kubernetes.io/component: api
+    app.kubernetes.io/component: api-commit
 spec:
   type: ClusterIP
   selector:

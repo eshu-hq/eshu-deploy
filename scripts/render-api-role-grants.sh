@@ -69,6 +69,7 @@ if [[ "${create_roles}" == true ]]; then
   for r in "${roles[@]}"; do
     printf 'DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '\''%s'\'') THEN CREATE ROLE "%s" LOGIN; END IF; END $$;\n' "${r}" "${r}"
   done
+  printf '\n'
 fi
 
 files=(
@@ -83,11 +84,15 @@ else
 fi
 
 cat "${files[@]}" | sed \
+  -e 's/-- Role: eshu_api_read/-- Role: __ESHU_ROLE_READ__/g' \
+  -e 's/-- Role: eshu_api_auth_write/-- Role: __ESHU_ROLE_AUTH_WRITE__/g' \
+  -e 's/-- Role: eshu_api_admin_write/-- Role: __ESHU_ROLE_ADMIN_WRITE__/g' \
+  -e 's/-- Role: eshu_api_audit_write/-- Role: __ESHU_ROLE_AUDIT_WRITE__/g' \
   -e 's/"eshu_api_read"/"__ESHU_ROLE_READ__"/g' \
   -e 's/"eshu_api_auth_write"/"__ESHU_ROLE_AUTH_WRITE__"/g' \
   -e 's/"eshu_api_admin_write"/"__ESHU_ROLE_ADMIN_WRITE__"/g' \
   -e 's/"eshu_api_audit_write"/"__ESHU_ROLE_AUDIT_WRITE__"/g' \
-  -e "s/\"__ESHU_ROLE_READ__\"/\"${read_role}\"/g" \
-  -e "s/\"__ESHU_ROLE_AUTH_WRITE__\"/\"${auth_role}\"/g" \
-  -e "s/\"__ESHU_ROLE_ADMIN_WRITE__\"/\"${admin_role}\"/g" \
-  -e "s/\"__ESHU_ROLE_AUDIT_WRITE__\"/\"${audit_role}\"/g"
+  -e "s/__ESHU_ROLE_READ__/${read_role}/g" \
+  -e "s/__ESHU_ROLE_AUTH_WRITE__/${auth_role}/g" \
+  -e "s/__ESHU_ROLE_ADMIN_WRITE__/${admin_role}/g" \
+  -e "s/__ESHU_ROLE_AUDIT_WRITE__/${audit_role}/g"

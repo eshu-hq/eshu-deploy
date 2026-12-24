@@ -24,13 +24,16 @@ extractedApi:
   # derives terminationGracePeriodSeconds=420.
   drain:
     budgetSeconds: 390
-  # Optional Neo4j read-only graph pool (requires ESHU_GRAPH_BACKEND=neo4j):
-  # graphRead:
-  #   enabled: true
-  #   uri: bolt://neo4j.platform.svc.cluster.local:7687
-  #   database: neo4j
-  #   auth:
-  #     secretName: eshu-neo4j-ro
+
+# Optional Neo4j read-only graph pool under extractedApi (requires
+# ESHU_GRAPH_BACKEND=neo4j):
+# extractedApi:
+#   graphRead:
+#     enabled: true
+#     uri: bolt://neo4j.platform.svc.cluster.local:7687
+#     database: neo4j
+#     auth:
+#       secretName: eshu-neo4j-ro
 
 exposure:
   ingress:
