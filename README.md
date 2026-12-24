@@ -149,6 +149,5 @@ opt-in collectors.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks. Run `make ci`
 before you push. Please use the [Security policy](SECURITY.md) for
-vulnerabilities, not a public issue. This repo has no top-level `LICENSE`
-file. The chart metadata in `helm/eshu/Chart.yaml` lists `MIT` for the chart,
-so check that file before you reuse chart content.
+vulnerabilities, not a public issue. The license is MIT; see [LICENSE](LICENSE). The chart metadata in `helm/eshu/Chart.yaml` also lists `MIT`
+for the chart.
