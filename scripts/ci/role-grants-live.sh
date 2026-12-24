@@ -124,6 +124,7 @@ for doc in docs:
         continue
     in_data = False
     block_indent = None
+    chomp = ""
     sql_lines = []
     for line in lines:
         if not in_data:
@@ -136,6 +137,7 @@ for doc in docs:
                 header_val = stripped.split(":", 1)[1].strip()
                 if not header_val.startswith("|"):
                     raise SystemExit(f"expected block scalar for grants.sql, got: {header_val!r}")
+                chomp = header_val[1:]
                 block_indent = -1
             continue
         if line and not line.startswith(" "):
@@ -151,6 +153,9 @@ for doc in docs:
                 continue
             break
         sql_lines.append(line[block_indent:])
+    if chomp != "+":
+        while sql_lines and sql_lines[-1] == "":
+            sql_lines.pop()
     found_sql = "\n".join(sql_lines) + "\n"
     break
 
