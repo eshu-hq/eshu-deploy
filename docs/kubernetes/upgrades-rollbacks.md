@@ -69,7 +69,7 @@ claims so rollback never depends on reusing one binary's graph files with the
 other binary.
 
 ```bash
-helm template eshu ./deploy/helm/eshu \
+helm template eshu ./helm/eshu \
   --namespace eshu \
   -f values.eshu.yaml
 
@@ -119,7 +119,7 @@ its full replay replaces duplicate or propertyless legacy `RUNS_ON` and workload
 stop applies to every lane Deployment; changing one lane at a time is unsafe.
 
 ```bash
-helm upgrade eshu ./deploy/helm/eshu \
+helm upgrade eshu ./helm/eshu \
   --namespace eshu \
   -f values.eshu.yaml
 ```
@@ -247,6 +247,6 @@ decision point, graph rebuild plan, and operator decision boundary.
 
 ## Related
 
-- [QA drill window](../../operate/qa-drill-window.md) — rehearses this
+- [QA drill window](https://github.com/eshu-hq/eshu/blob/main/docs/internal/runbooks/qa-drill-window.md) — rehearses this
   checklist on a QA environment before the real cutover.
-- [Collector cutover rollback](../../operate/collector-cutover-rollback.md)
+- [Collector cutover rollback](https://github.com/eshu-hq/eshu/blob/main/docs/internal/runbooks/collector-cutover-rollback.md)

@@ -2,7 +2,44 @@
 
 Use Helm when you want the supported split-service Kubernetes deployment. Keep
 the first install small: API, MCP, ingester, resolution engine, schema
-bootstrap, Postgres, and an existing graph backend.
+bootstrap, Postgres, and an existing Neo4j graph backend.
+
+## Before You Start
+
+- `kubectl` access to the target cluster, and Helm 3.8 or newer (OCI chart
+  support; the chart release workflow uses Helm v4.2.3).
+- A Postgres database and a Neo4j instance the cluster can reach. The chart
+  installs neither. Neo4j is the supported deployed graph backend. See
+  [Prerequisites](prerequisites.md) and [Storage](storage.md).
+- No `eshu` source checkout. The chart runs the pre-built Eshu image named by
+  `image.repository` and `image.tag` in the chart values (repository
+  `ghcr.io/eshu-hq/eshu`).
+
+## Pick A Chart Source
+
+You can install the published chart or the chart in a checkout of this
+repository. Both commands below take the same values file.
+
+| Source | Chart reference | Needs |
+| --- | --- | --- |
+| Published OCI chart | `oci://ghcr.io/eshu-hq/charts/eshu --version <chart-version>` | Helm and network access to `ghcr.io` |
+| This repository | `./helm/eshu` | A clone of `eshu-deploy` |
+
+Always pass `--version` with the OCI chart. Published versions are
+pre-releases such as `0.0.3-pre-release-57`, and without `--version` Helm
+picks the newest stable version instead, which is an older chart. The
+`version:` field in [`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml) on
+`main` names the newest published chart. Chart versions are immutable; see
+[Rollout and Recovery](../rollout-recovery.md).
+
+```bash
+export ESHU_CHART_VERSION="0.0.3-pre-release-57"  # version: in helm/eshu/Chart.yaml
+helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
+```
+
+Check that the image tag the chart will run exists before you install, for
+example with `docker manifest inspect ghcr.io/eshu-hq/eshu:<tag>`. Set
+`image.tag` in your values when you need a different published image.
 
 ## 1. Create Namespace
 
@@ -30,8 +67,8 @@ kubectl -n eshu create secret generic eshu-postgres \
   --from-literal=dsn="$ESHU_POSTGRES_DSN"
 
 kubectl -n eshu create secret generic eshu-neo4j \
-  --from-literal=username="$NORNICDB_USERNAME" \
-  --from-literal=password="$NORNICDB_PASSWORD"
+  --from-literal=username="$NEO4J_USERNAME" \
+  --from-literal=password="$NEO4J_PASSWORD"
 
 kubectl -n eshu create secret generic github-app-credentials \
   --from-literal=app-id="$GITHUB_APP_ID" \
@@ -55,16 +92,7 @@ contentStore:
   dsnKey: dsn
 
 neo4j:
-  uri: bolt://nornicdb.platform.svc.cluster.local:7687
-
-env:
-  ESHU_GRAPH_BACKEND: nornicdb
-  DEFAULT_DATABASE: nornic
-  NEO4J_DATABASE: nornic
-
-nornicdb:
-  capabilities:
-    relationshipMergePropertyIdentity: true
+  uri: bolt://neo4j.platform.svc.cluster.local:7687
 
 repoSync:
   source:
@@ -75,17 +103,20 @@ repoSync:
         value: eshu-hq/eshu
 ```
 
-For bundled NornicDB, read [Storage](storage.md) first. Helm-hook schema
-bootstrap cannot run before chart-managed NornicDB exists. Set the capability
-acknowledgement only after verifying the endpoint's immutable backend build.
+The chart defaults already select Neo4j (`env.ESHU_GRAPH_BACKEND: neo4j`,
+`DEFAULT_DATABASE: neo4j`, `NEO4J_DATABASE: neo4j`), so the minimal values only
+point `neo4j.uri` at your instance. Replace the host with your own service
+address.
 
 For EKS-specific ingress, IRSA, and External Secrets guidance, use
 [Deploy to EKS](../eks/index.md).
 
 ## 4. Render, Then Install
 
+From a checkout of this repository:
+
 ```bash
-helm template eshu ./deploy/helm/eshu -f values.eshu.yaml
+helm template eshu ./helm/eshu -f values.eshu.yaml
 
 scripts/verify-hosted-helm-rollout-proof.sh \
   --out-dir .proof/helm-install \
@@ -95,10 +126,27 @@ scripts/verify-hosted-helm-rollout-proof.sh \
 
 scripts/verify-hosted-security-posture.sh -f values.eshu.yaml
 
-helm upgrade --install eshu ./deploy/helm/eshu \
+helm upgrade --install eshu ./helm/eshu \
   --namespace eshu \
   -f values.eshu.yaml
 ```
+
+From the published chart, with no checkout:
+
+```bash
+helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
+  --version "$ESHU_CHART_VERSION" \
+  --namespace eshu \
+  -f values.eshu.yaml
+
+helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \
+  --version "$ESHU_CHART_VERSION" \
+  --namespace eshu \
+  -f values.eshu.yaml
+```
+
+The two `scripts/verify-hosted-*.sh` checks run from a checkout of this
+repository and use `./helm/eshu` by default.
 
 The proof script records the chart version, app version, image reference,
 rendered workload set, schema-bootstrap hook, and Helm dry-run result before a

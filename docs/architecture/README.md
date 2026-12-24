@@ -36,11 +36,13 @@ The chart lives in `helm/eshu/`. Compose stacks live in `compose/`, and GitOps
 examples live in `gitops/`. You'll find dashboards and alerts in `grafana/`
 and `observability/`, guides in `docs/`, and check helpers in `scripts/`. The
 chart release workflow, `.github/workflows/chart-release.yml`, pushes the chart
-to `oci://ghcr.io/<owner>/charts`.
+to `oci://ghcr.io/<owner>/charts`; for this repository that is
+`oci://ghcr.io/eshu-hq/charts/eshu`.
 
-One path warning. Some older guide pages still show `deploy/helm/eshu`,
-`deploy/argocd`, or `deploy/manifests/minimal`. In this repo, use `helm/eshu`,
-`gitops/argocd`, and `gitops/manifests/minimal` instead.
+These paths replace the `deploy/helm/eshu`, `deploy/argocd`, and
+`deploy/manifests/minimal` paths the same files had inside `eshu`. If you
+follow an older page or script that still names a `deploy/` path, use
+`helm/eshu`, `gitops/argocd`, and `gitops/manifests/minimal` here.
 
 ## How the pieces connect
 
@@ -49,6 +51,5 @@ One path warning. Some older guide pages still show `deploy/helm/eshu`,
   [Helm Quickstart](../kubernetes/helm-quickstart.md).
 - From Git: start from `gitops/argocd/base/` and read
   [Argo CD and GitOps](../kubernetes/argocd.md).
-- Where these files came from: [Seed Provenance](../seed-provenance.md).
 - Which versions were tested together:
   [Compatibility Matrix](../compatibility-matrix.md).

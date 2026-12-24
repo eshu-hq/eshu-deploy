@@ -1,5 +1,8 @@
 # Seed Provenance
 
+Internal maintainer record. It is not part of the operator docs and is
+not linked from the documentation index.
+
 Seed of `eshu-deploy` from the contracted in-tree deployment assets for
 `eshu-hq/eshu#8871` (cutover step 1: population plus independent
 build and release proof).

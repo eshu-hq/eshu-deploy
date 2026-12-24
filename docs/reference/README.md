@@ -44,8 +44,3 @@ Set only what your path needs. The full list lives in
 | `ESHU_POSTGRES_PASSWORD`, `ESHU_NEO4J_PASSWORD` | Compose | Local database passwords. They ship as `change-me`, so change them before any non-local use. |
 | `ESHU_API_KEY` | API auth | An optional explicit key for the API and MCP server. |
 | `ESHU_HTTP_PORT` | If you want | Moves the local API port. It defaults to `8080`. |
-
-## Provenance
-
-- [Seed Provenance](../seed-provenance.md) — where the files in this repo
-  came from, commit by commit.
