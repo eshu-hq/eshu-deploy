@@ -13,16 +13,20 @@ different wrapping. If you want the ideas in plain words first, read
 flowchart LR
   Repos["Your repositories"]
   Setup["One-shot setup: db-migrate, workspace-setup, bootstrap-index"]
+  Roles["One-shot: db-api-roles (3 least-privilege Postgres roles)"]
   Ingester["ingester"]
   Pg[("postgres: facts and queues")]
   Reducer["resolution-engine (reducer)"]
   Projector["projector"]
   Graph[("nornicdb: graph")]
-  API["eshu API :8080"]
+  API["eshu (standalone eshu-api :8080)"]
+  CoreAPI["core-api (headless, Postgres only)"]
   MCP["mcp-server :8081"]
   You["You and your assistants"]
   Setup --> Pg
   Setup --> Graph
+  Setup --> Roles
+  Roles -->|"role grants"| Pg
   Repos --> Ingester
   Ingester -->|"facts"| Pg
   Pg -->|"queued work"| Reducer
@@ -30,17 +34,22 @@ flowchart LR
   Reducer -->|"linked graph"| Graph
   You --> API
   You --> MCP
-  API --> Pg
-  API --> Graph
+  API -->|"3 Postgres pools"| Pg
+  CoreAPI -->|"Postgres only"| Pg
+  MCP --> API
   MCP --> Pg
   MCP --> Graph
 ```
 
-In words: the one-shot jobs prepare Postgres and the graph, then the ingester
-keeps feeding facts into Postgres while the reducer links them into NornicDB.
-You query the API on port 8080 or the MCP server on port 8081. The projector
-runs alongside and drains source-local projection work the first pass left
-behind.
+In words: `db-migrate`, `workspace-setup`, and `bootstrap-index` prepare
+Postgres, the workspace, and NornicDB, and `db-api-roles` runs after
+`db-migrate` to provision the three least-privilege Postgres roles for
+`eshu-api`. The ingester feeds facts into Postgres while the reducer links
+them into NornicDB and the projector drains source-local projection work. You
+query the standalone `eshu` API on port 8080 (backed by its three cohesive
+Postgres pools; optional Neo4j graph-read is enabled only in the Neo4j overlay)
+or `mcp-server` on port 8081. Headless `core-api` runs alongside with Postgres
+only and no graph connection.
 
 ## As a shared service with Helm
 
@@ -50,8 +59,10 @@ behind.
 flowchart LR
   You["You: values file and Secrets"]
   Helm["Helm or Argo CD"]
-  Job["Schema bootstrap Job (runs first)"]
-  API["API Deployment"]
+  Job["schemaBootstrap Job (wave -10, runs first)"]
+  RoleGrants["Optional: api-role-grants Job (wave -5)"]
+  ExtractedAPI["extracted-api Deployment + Service (HTTP API :8080)"]
+  CoreAPI["core-api Deployment (headless, optional :8089 commit listener)"]
   MCP["MCP Deployment"]
   Ingester["Ingester StatefulSet + PVC"]
   Reducer["Resolution Engine Deployment"]
@@ -60,28 +71,38 @@ flowchart LR
   Graph[("Bolt graph backend (yours, or chart NornicDB)")]
   You --> Helm
   Helm --> Job
-  Helm --> API
+  Helm -.-> RoleGrants
+  Job -.->|"then"| RoleGrants
+  Helm --> ExtractedAPI
+  Helm --> CoreAPI
   Helm --> MCP
   Helm --> Ingester
   Helm --> Reducer
   Helm -.-> Extra
   Job --> Pg
   Job --> Graph
+  RoleGrants -.->|"role grants"| Pg
   Ingester -->|"facts"| Pg
   Pg -->|"queued work"| Reducer
   Reducer -->|"linked graph"| Graph
   Extra -->|"facts"| Pg
-  API --> Pg
-  API --> Graph
+  ExtractedAPI -->|"3+1 Postgres pools"| Pg
+  ExtractedAPI -.->|"optional graphRead (Neo4j)"| Graph
+  CoreAPI -->|"Postgres only"| Pg
   MCP --> Pg
   MCP --> Graph
 ```
 
-In words: Helm runs the schema bootstrap Job first, then rolls out the API,
-MCP server, ingester, and resolution engine as separate workloads. Postgres
-is yours to provide, because the chart doesn't install it. The graph backend
-is usually an endpoint you point at, though the chart can run NornicDB for you
-if you ask it to.
+In words: Helm (or Argo CD) runs `schemaBootstrap` first at wave `-10`,
+followed by the optional `api-role-grants` Job at wave `-5` when enabled to
+apply least-privilege Postgres grants. It then rolls out `extracted-api`
+(Deployment and Service serving the HTTP API on `:8080` over 3+1 cohesive
+Postgres pools plus an optional Neo4j `graphRead` pool), headless `core-api`
+(Postgres-only lifecycle and optional `:8089` CommitClaimFacts listener, with
+zero graph connection and no `:8080` API Service), MCP server, ingester, and
+resolution engine as separate workloads. Postgres is yours to provide, because
+the chart doesn't install it. The graph backend is usually an endpoint you
+point at, though the chart can run NornicDB for you if you ask it to.
 
 ## Related diagrams
 

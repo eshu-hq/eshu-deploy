@@ -369,3 +369,109 @@ func TestHelmExtractedApiUnifiedAuthAndGraphRead(t *testing.T) {
 		})
 	}
 }
+
+func TestHelmExtractedApiExtraEnvSecretKeyRefFailClosed(t *testing.T) {
+	t.Parallel()
+
+	t.Run("valid secretKeyRef with optional omitted or false passes", func(t *testing.T) {
+		t.Parallel()
+
+		manifests := renderHelmChart(
+			t,
+			"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+			"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.name=pg-read",
+			"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.key=read-dsn",
+			"--set", "extractedApi.extraEnv[1].name=ESHU_API_GRAPH_READ_PASSWORD",
+			"--set", "extractedApi.extraEnv[1].valueFrom.secretKeyRef.name=eshu-graph-ro",
+			"--set", "extractedApi.extraEnv[1].valueFrom.secretKeyRef.key=password",
+			"--set", "extractedApi.extraEnv[1].valueFrom.secretKeyRef.optional=false",
+		)
+		env := helmEnvByName(requireHelmContainer(t, requireHelmManifest(t, manifests, "Deployment", "eshu-extracted-api"), "extracted-api"))
+		requireSecretKeyRef(t, env, "ESHU_API_READ_DSN", "pg-read", "read-dsn")
+		requireSecretKeyRef(t, env, "ESHU_API_GRAPH_READ_PASSWORD", "eshu-graph-ro", "password")
+	})
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "literal ESHU_API_READ_DSN rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+				"--set-string", "extractedApi.extraEnv[0].value=postgres://plain@pg:5432/eshu",
+			},
+			want: "never a literal value",
+		},
+		{
+			name: "empty literal ESHU_API_READ_DSN rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+				"--set-string", "extractedApi.extraEnv[0].value=",
+			},
+			want: "never a literal value",
+		},
+		{
+			name: "configMapKeyRef ESHU_API_READ_DSN rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+				"--set", "extractedApi.extraEnv[0].valueFrom.configMapKeyRef.name=pg-cm",
+				"--set", "extractedApi.extraEnv[0].valueFrom.configMapKeyRef.key=read-dsn",
+			},
+			want: "valueFrom.secretKeyRef",
+		},
+		{
+			name: "missing valueFrom on ESHU_API_READ_DSN rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+			},
+			want: "valueFrom.secretKeyRef",
+		},
+		{
+			name: "literal ESHU_API_GRAPH_READ_PASSWORD rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_GRAPH_READ_PASSWORD",
+				"--set-string", "extractedApi.extraEnv[0].value=super-secret",
+			},
+			want: "never a literal value",
+		},
+		{
+			name: "secretKeyRef missing name rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+				"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.key=read-dsn",
+			},
+			want: "non-empty name and key",
+		},
+		{
+			name: "secretKeyRef missing key rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_READ_DSN",
+				"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.name=pg-read",
+			},
+			want: "non-empty name and key",
+		},
+		{
+			name: "secretKeyRef optional=true on graph password rejected",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=ESHU_API_GRAPH_READ_PASSWORD",
+				"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.name=eshu-graph-ro",
+				"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.key=password",
+				"--set", "extractedApi.extraEnv[0].valueFrom.secretKeyRef.optional=true",
+			},
+			want: "optional=true is not allowed",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			output := renderHelmChartFailure(t, tc.args...)
+			if !strings.Contains(output, tc.want) {
+				t.Fatalf("rejection missing %q:\n%s", tc.want, output)
+			}
+		})
+	}
+}

@@ -340,13 +340,25 @@ app.kubernetes.io/component: api-role-grants
 {{- if hasKey $ownedKeys $k -}}
 {{- fail (printf "%s is owned by %s; remove duplicate from extractedApi.extraEnv" $k (get $ownedKeys $k)) -}}
 {{- end -}}
-{{- if or (hasSuffix "_DSN" $k) (eq $k "ESHU_API_GRAPH_READ_USERNAME") (eq $k "ESHU_API_GRAPH_READ_PASSWORD") -}}
-{{- if hasPrefix "ESHU_API_" $k -}}
-{{- $vf := default dict (get $entry "valueFrom") -}}
-{{- $sk := default dict (get $vf "secretKeyRef") -}}
-{{- if eq (toString (get $sk "optional")) "true" -}}
-{{- fail (printf "extractedApi.extraEnv %s secretKeyRef.optional=true is not allowed" $k) -}}
+{{- if or (eq $k "ESHU_API_READ_DSN") (eq $k "ESHU_API_AUTH_WRITE_DSN") (eq $k "ESHU_API_ADMIN_WRITE_DSN") (eq $k "ESHU_API_AUDIT_WRITE_DSN") (eq $k "ESHU_API_GRAPH_READ_USERNAME") (eq $k "ESHU_API_GRAPH_READ_PASSWORD") -}}
+{{- if hasKey $entry "value" -}}
+{{- fail (printf "extractedApi.extraEnv %s must use valueFrom.secretKeyRef, never a literal value" $k) -}}
 {{- end -}}
+{{- $vf := get $entry "valueFrom" -}}
+{{- if not (kindIs "map" $vf) -}}
+{{- fail (printf "extractedApi.extraEnv %s must set valueFrom.secretKeyRef" $k) -}}
+{{- end -}}
+{{- $sk := get $vf "secretKeyRef" -}}
+{{- if or (not (kindIs "map" $sk)) (ne (len $vf) 1) -}}
+{{- fail (printf "extractedApi.extraEnv %s must set valueFrom.secretKeyRef (non-secret valueFrom sources are not allowed)" $k) -}}
+{{- end -}}
+{{- $skName := trim (toString (default "" (get $sk "name"))) -}}
+{{- $skKey := trim (toString (default "" (get $sk "key"))) -}}
+{{- if or (eq $skName "") (eq $skKey "") -}}
+{{- fail (printf "extractedApi.extraEnv %s valueFrom.secretKeyRef requires non-empty name and key" $k) -}}
+{{- end -}}
+{{- if eq (lower (trim (toString (default "" (get $sk "optional"))))) "true" -}}
+{{- fail (printf "extractedApi.extraEnv %s secretKeyRef.optional=true is not allowed" $k) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -363,6 +375,9 @@ app.kubernetes.io/component: api-role-grants
 {{- if hasSuffix "_DSN" $k -}}
 {{- fail (printf "%s must be mounted via extractedApi.postgres (secretKeyRef) or extractedApi.extraEnv, never as a literal value in %s" $k $src.label) -}}
 {{- end -}}
+{{- end -}}
+{{- if or (eq $k "ESHU_API_GRAPH_READ_USERNAME") (eq $k "ESHU_API_GRAPH_READ_PASSWORD") -}}
+{{- fail (printf "%s must be mounted via extractedApi.graphRead.auth (secretKeyRef) or extractedApi.extraEnv, never as a literal value in %s" $k $src.label) -}}
 {{- end -}}
 {{- if hasKey $ownedKeys $k -}}
 {{- fail (printf "%s is owned by %s; remove duplicate from %s" $k (get $ownedKeys $k) $src.label) -}}
