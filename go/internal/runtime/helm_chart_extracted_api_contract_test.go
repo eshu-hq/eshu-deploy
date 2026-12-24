@@ -8,22 +8,48 @@ import (
 	"testing"
 )
 
-// TestHelmExtractedApiDisabledByDefault is the eshu-hq/eshu#9633 review P2
-// regression: the extracted-api Deployment/Service/probe surface must not
-// render (and must not move any workload) until the cutover window flips
-// extractedApi.enabled on.
-func TestHelmExtractedApiDisabledByDefault(t *testing.T) {
+// TestHelmExtractedApiEnabledByDefault verifies that standalone eshu-api
+// renders by default alongside headless core-api, and that disabling
+// extractedApi suppresses its Deployment, Service, PDB, NetworkPolicy, and
+// ServiceMonitor.
+func TestHelmExtractedApiEnabledByDefault(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderHelmChart(t)
-	if helmManifestExists(manifests, "Deployment", "eshu-extracted-api") {
-		t.Fatal("default render includes extracted-api Deployment, want none")
+	requireHelmManifest(t, manifests, "Deployment", "eshu-extracted-api")
+	requireHelmManifest(t, manifests, "Service", "eshu-extracted-api")
+	requireHelmManifest(t, manifests, "PodDisruptionBudget", "eshu-extracted-api")
+	requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-extracted-api")
+
+	disabled := renderHelmChart(t, "--set", "extractedApi.enabled=false")
+	if helmManifestExists(disabled, "Deployment", "eshu-extracted-api") {
+		t.Fatal("disabled render includes extracted-api Deployment, want none")
 	}
-	if helmManifestExists(manifests, "Service", "eshu-extracted-api") {
-		t.Fatal("default render includes extracted-api Service, want none")
+	if helmManifestExists(disabled, "Service", "eshu-extracted-api") {
+		t.Fatal("disabled render includes extracted-api Service, want none")
 	}
-	if helmManifestExists(manifests, "PodDisruptionBudget", "eshu-extracted-api") {
-		t.Fatal("default render includes extracted-api PodDisruptionBudget, want none")
+	if helmManifestExists(disabled, "PodDisruptionBudget", "eshu-extracted-api") {
+		t.Fatal("disabled render includes extracted-api PodDisruptionBudget, want none")
+	}
+	if helmManifestExists(disabled, "NetworkPolicy", "eshu-extracted-api") {
+		t.Fatal("disabled render includes extracted-api NetworkPolicy, want none")
+	}
+}
+
+// TestHelmDefaultCoreImageTagHasNoLeadingV guards the launch-blocker fix
+// (eshu-hq/eshu-deploy#88#issuecomment-8017916731): GHCR publishes
+// 0.0.3-pre-release-* tags without a leading v.
+func TestHelmDefaultCoreImageTagHasNoLeadingV(t *testing.T) {
+	t.Parallel()
+
+	manifests := renderHelmChart(t)
+	apiContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "Deployment", "eshu-api"), "eshu")
+	if got := helmString(apiContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.0.3-pre-release-18" {
+		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.0.3-pre-release-18", got)
+	}
+	output := renderHelmChartFailure(t, "--set-string", "image.tag=v0.0.3-pre-release-18")
+	if !strings.Contains(output, "schema") {
+		t.Fatalf("expected schema rejection for leading-v image.tag, got:\n%s", output)
 	}
 }
 
@@ -86,9 +112,8 @@ func TestHelmExtractedApiImage(t *testing.T) {
 	}
 }
 
-// TestHelmExtractedApiArgs is the eshu-hq/eshu#9633 review P2 regression:
-// the container runs /eshu-api with --addr, and --core-base-url appears
-// only when coreBaseURL is set (empty fails closed at startup).
+// TestHelmExtractedApiArgs verifies standalone eshu-api runs /eshu-api with
+// --addr only and fails closed if legacy extractedApi.coreBaseURL is passed.
 func TestHelmExtractedApiArgs(t *testing.T) {
 	t.Parallel()
 
@@ -100,16 +125,12 @@ func TestHelmExtractedApiArgs(t *testing.T) {
 	}
 	args := helmStringSlice(container["args"])
 	if !stringSlicesEqual(args, []string{"--addr", ":8080"}) {
-		t.Fatalf("extracted-api args without coreBaseURL = %#v, want [--addr :8080]", args)
+		t.Fatalf("extracted-api args = %#v, want [--addr :8080]", args)
 	}
 
-	withCore := requireHelmManifest(t,
-		requireExtractedAPIEnabled(t, "--set", "extractedApi.coreBaseURL=https://core:8443"),
-		"Deployment", "eshu-extracted-api")
-	coreArgs := helmStringSlice(requireHelmContainer(t, withCore, "extracted-api")["args"])
-	want := []string{"--addr", ":8080", "--core-base-url", "https://core:8443"}
-	if !stringSlicesEqual(coreArgs, want) {
-		t.Fatalf("extracted-api args with coreBaseURL = %#v, want %#v", coreArgs, want)
+	output := renderHelmChartFailure(t, "--set", "extractedApi.coreBaseURL=https://core:8443")
+	if !strings.Contains(output, "extractedApi.coreBaseURL was removed") {
+		t.Fatalf("expected coreBaseURL rejection, got:\n%s", output)
 	}
 }
 

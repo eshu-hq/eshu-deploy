@@ -64,7 +64,20 @@ helm template eshu helm/eshu --namespace eshu > "${out_dir}/render-default.yaml"
 helm template eshu helm/eshu --namespace eshu \
   -f helm/eshu/ci/governance-two-team-k8s.values.yaml > "${out_dir}/render-ci.yaml"
 helm template eshu helm/eshu --namespace eshu \
-  --set extractedApi.enabled=true > "${out_dir}/render-extracted-api.yaml"
+  --set extractedApi.enabled=true \
+  --set extractedApi.postgres.secretName=eshu-api-postgres \
+  --set extractedApi.drain.budgetSeconds=390 \
+  --set extractedApi.unifiedAuth=true \
+  --set extractedApi.graphRead.enabled=true \
+  --set extractedApi.graphRead.uri=bolt://neo4j.eshu.svc:7687 \
+  --set extractedApi.graphRead.auth.secretName=eshu-graph-read \
+  --set extractedApi.roleGrants.enabled=true \
+  --set api.commitListener.enabled=true \
+  --set api.commitListener.manifestPath=/etc/eshu/manifest.json \
+  --set api.commitListener.claimPlaneURL=http://eshu-workflow-coordinator:8080 \
+  --set api.commitListener.sourceSystem=github \
+  --set api.commitListener.scopeKind=repository \
+  --set api.commitListener.instanceID=gh-primary > "${out_dir}/render-extracted-api.yaml"
 helm template eshu helm/eshu --namespace eshu \
   --set webhookSatellite.enabled=true \
   --set webhookSatellite.intake.url=http://eshu-webhook-intake:8080 \
