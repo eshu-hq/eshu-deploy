@@ -369,7 +369,7 @@ refused in this mode, so one collector never inherits another's secret.
 Render before you deploy:
 
 ```bash
-helm template eshu deploy/helm/eshu -f values.yaml \
+helm template eshu helm/eshu -f values.yaml \
   | rg -n 'name: (seed|reconcile)-|kind: Deployment|eshu-cx-'
 ```
 
@@ -387,5 +387,5 @@ exits non-zero and says which pair it expected.
 
 See [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
 for the rest of the collector values and
-[Component Package Manager](../../reference/component-package-manager.md) for the
+[Component Package Manager](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/component-package-manager.md) for the
 CLI the init container uses.

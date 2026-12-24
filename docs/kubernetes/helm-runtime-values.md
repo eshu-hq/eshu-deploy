@@ -84,7 +84,7 @@ that production render because generation retention must run beside reducer
 work. The binary-level disable path is reserved for explicit local or test runs.
 
 Connection tuning renders environment variables only when values are non-empty.
-The chart owns those mappings in `deploy/helm/eshu/templates/_helpers.tpl`; keep
+The chart owns those mappings in `helm/eshu/templates/_helpers.tpl`; keep
 operator docs at the values-block level unless a page needs one exact variable.
 
 The default global `env` also renders the hosted reducer partition defaults:

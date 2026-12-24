@@ -1,6 +1,6 @@
 # Minimal manifests
 
-Use `deploy/manifests/minimal` when you need a small raw Kubernetes example.
+Use `gitops/manifests/minimal` when you need a small raw Kubernetes example.
 Use Helm for the supported split-service deployment.
 
 The minimal kustomize example creates:
@@ -14,7 +14,7 @@ The minimal kustomize example creates:
 Apply it with:
 
 ```bash
-kubectl apply -k deploy/manifests/minimal
+kubectl apply -k gitops/manifests/minimal
 ```
 
 This is not the production shape. It does not include the MCP runtime,

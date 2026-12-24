@@ -5,6 +5,49 @@ ingestion, reduction, Postgres, and a graph backend. Use
 [Local binaries](local-binaries.md) when you are editing source code and want
 fast rebuilds without containers.
 
+## What You Need
+
+- Docker with the Compose plugin.
+- A checkout of [eshu](https://github.com/eshu-hq/eshu). There is no
+  pre-built-image path for Compose: the Eshu services in every stack build
+  from the `Dockerfile` in that checkout. Only the backing services
+  (NornicDB, Neo4j, Postgres) and a few satellites pull published images.
+- Postgres and the graph backend run as containers inside the stack, so you
+  do not provision them yourself.
+
+## Where To Run These Commands
+
+The Compose files live in `compose/` in this repository. Many commands on
+this page were written for the older layout and name a file without the
+`compose/` prefix. From the root of this repository, add the prefix and point
+the build at your `eshu` checkout:
+
+```bash
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose -f compose/docker-compose.yaml up --build
+```
+
+`docker-compose.yaml`, `docker-compose.e2e.yaml`, and
+`docker-compose.remote-e2e.runtime.yaml` build from `ESHU_REPO_ROOT`. Other
+files, such as `docker-compose.neo4j.yml`, use a build context of `.`, which
+Compose resolves against the project directory. Set the project directory to
+your `eshu` checkout for those:
+
+```bash
+docker compose --project-directory "$ESHU_REPO_ROOT" \
+  -f compose/docker-compose.neo4j.yml up --build
+```
+
+Compose reads `.env` from the project directory: `compose/` by default, or
+your `eshu` checkout when you pass `--project-directory`. It does not read a
+`.env` at the root of this repository. Keep your copy of `.env.example`
+wherever you like and pass it explicitly with `--env-file`, for example
+`docker compose --env-file .env -f compose/docker-compose.yaml up --build`.
+
+The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
+`eshu demo up` from
+[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+
 ## Choose A Compose File
 
 | Compose file or profile | What it starts | Use it when |
@@ -50,7 +93,7 @@ MCP all-repository substring searches return `503` while the durable lifecycle
 is `not_built`, `building`, or `failed`; repository-scoped content reads remain
 available. Existing indexes are never dropped, so preserved-volume restarts
 and upgrades keep their steady-state read path. A failed or interrupted final
-build is retried idempotently by the next `bootstrap-index` run. The default `postgres:18-alpine` tag floats and is below PostgreSQL 18.7 at the time of writing (check `SHOW server_version`); while it is, a code-topic or change-surface request whose topic expands to 16 search terms answers a permanent `503` (`snapshot_export_unqualified`, #7957) until you declare the exact build; see [Shared-snapshot export qualification](../deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
+build is retried idempotently by the next `bootstrap-index` run. The default `postgres:18-alpine` tag floats and is below PostgreSQL 18.7 at the time of writing (check `SHOW server_version`); while it is, a code-topic or change-surface request whose topic expands to 16 search terms answers a permanent `503` (`snapshot_export_unqualified`, #7957) until you declare the exact build; see [Shared-snapshot export qualification](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
 
 ## Bootstrap Admin Credential
 
@@ -58,7 +101,7 @@ build is retried idempotently by the next `bootstrap-index` run. The default `po
 no local identities yet, the `eshu` service seals a freshly generated
 one-time admin username/password/recovery-code bundle with
 `ESHU_AUTH_SECRET_ENC_KEY`, a base64-encoded 32-byte data-encryption key (see
-[Environment Variable Reference](../reference/env-registry/api-and-auth.md#auth)). Without a
+[Environment Variable Reference](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/env-registry/api-and-auth.md#auth)). Without a
 configured DEK, `generated` mode fails closed and the API never starts.
 
 The default and Neo4j Compose files ship a fixed, publicly-known, all-zero
@@ -210,7 +253,7 @@ selected platform child, and honest binary self-report form the provenance contr
 Changing the default image does not make an existing graph volume safe to
 reuse automatically. For an upgrade, stop every Eshu graph writer, preserve a
 snapshot or copy of the old `nornicdb_data` volume; v1.3.2 created `nornicdb_v132_data`, which v1.3.3
-reuses with the legacy volume untouched (on-disk format unchanged: storage v2, no migration). Follow [Rebuild the graph from facts](../operate/graph-rebuild-from-facts.md)
+reuses with the legacy volume untouched (on-disk format unchanged: storage v2, no migration). Follow [Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md)
 using the preserved Postgres fact store. Verify terminal queues and the
 required API/MCP graph truth before cutting traffic over.
 
@@ -236,7 +279,7 @@ database. Lazy warming remains the supported fallback if an operator enables a
 specific search index for a deliberate proof run.
 Optional semantic extraction is configured separately through provider profiles
 and source policy; see
-[Semantic Enrichment Posture](../reference/semantic-enrichment-posture.md).
+[Semantic Enrichment Posture](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/semantic-enrichment-posture.md).
 
 ## Ask Eshu
 
@@ -421,7 +464,7 @@ The Tier-2 and v2.5 Terraform state drift overlays
 collector removal: they drove the deleted in-tree binary against MinIO, which
 the extracted satellite does not serve. Tier 1 (handcrafted facts through the
 same reducer drift handler) remains; see
-[Verification Gates](../reference/local-testing/verification-gates.md#targeted-graph-and-terraform-gates).
+[Verification Gates](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing/verification-gates.md#targeted-graph-and-terraform-gates).
 Do not treat collector end-to-end drift as proven until the satellite-based
 revival follow-up (linked from the removal evidence doc) lands.
 
@@ -446,7 +489,7 @@ it. Those two one-shots exit 0 and stay stopped. Pulling the seed image needs
 Run `scripts/verify-compose-helm-runtime-parity.sh` before treating Compose and
 Helm deployment evidence as aligned. The verifier checks this stack against the
 static service-contract shape in
-[Runtime Parity Matrix](../deploy/kubernetes/runtime-parity-matrix.md).
+[Runtime Parity Matrix](../kubernetes/runtime-parity-matrix.md).
 Its package-registry and vulnerability-intelligence derived target planners run
 with `planning_mode=single_pass` so representative proofs stay bounded by the
 configured derived target budget instead of rotating through a new owned-package
@@ -492,8 +535,8 @@ throughput, retries, and dead letters.
 
 For the service list, proof commands, AWS credential requirements, pprof ports,
 and acceptance evidence, see
-[Remote Collector E2E](../reference/local-testing/remote-collector-e2e.md)
-and [Profiling And Concurrency](../reference/local-testing/profiling-and-concurrency.md#remote-e2e-worker-profiles).
+[Remote Collector E2E](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing/remote-collector-e2e.md)
+and [Profiling And Concurrency](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing/profiling-and-concurrency.md#remote-e2e-worker-profiles).
 The optional `docker-compose.remote-e2e.pprof.yaml` overlay binds host pprof
 ports to `127.0.0.1`; pair it with
 `docker-compose.remote-e2e.observability.pprof.yaml` when the observability
@@ -600,7 +643,7 @@ send `Authorization: Bearer <key>`.
 
 For the proof gate and its no-regression / no-observability-change evidence,
 see
-[Demo Compose Stack Proof](../reference/local-testing.md#demo-compose-stack-proof).
+[Demo Compose Stack Proof](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing.md#demo-compose-stack-proof).
 
 ## SSO Auth E2E Stack
 
@@ -774,6 +817,6 @@ available at `http://localhost:8081` by default.
 
 For repository indexing from the host CLI, including the environment variables
 needed to point `eshu scan` or `eshu index` at Compose stores, see
-[Index repositories](../use/index-repositories.md#host-cli-into-compose-stores).
+[Index repositories](https://github.com/eshu-hq/eshu/blob/main/docs/public/use/index-repositories.md#host-cli-into-compose-stores).
 
 See [Connect MCP locally](mcp-local.md) for MCP client setup.

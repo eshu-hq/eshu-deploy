@@ -12,7 +12,7 @@ post-`v0.1.0` build — or clear `digest: ""` — because the chart's default
 path). It complements
 [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md),
 which documents the chart's `webhookSatellite.gcpFreshness` block, and
-[Environment Variables — Collectors](../../reference/environment-collectors.md),
+[Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md),
 which documents the `ESHU_GCP_FRESHNESS_*` variables.
 
 All identifiers below (`PLACEHOLDER-PROJECT`, `PLACEHOLDER-ORG-ID`, feed and
@@ -28,7 +28,7 @@ notification as a bounded, coalesced **freshness trigger** — a wake-up signal
 that tells the workflow coordinator to fan out a targeted rescan to every
 configured GCP collector scope matching the notification's
 `(parent_scope_kind, parent_scope_id, asset_type, location)` tuple. See
-[Incremental Freshness Model](../../reference/incremental-freshness-model.md#how-webhook-triggers-differ-from-source-truth)
+[Incremental Freshness Model](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/incremental-freshness-model.md#how-webhook-triggers-differ-from-source-truth)
 for how this fits the general webhook/polling relationship in Eshu: the feed
 makes refresh timely, but the claim-driven GCP collector poll remains the
 authoritative backfill if a notification is missed, delayed, or filtered.
@@ -288,7 +288,7 @@ matching a configured, enabled GCP collector instance scope.
 GCP collector work is normally driven by the workflow coordinator's periodic
 reconcile loop
 (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`, default `30s`; see
-[Environment Variables — Collectors](../../reference/environment-collectors.md)).
+[Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md)).
 Once the CAI feed is delivering freshness triggers reliably, near-real-time
 change detection no longer depends solely on that poll cadence — the feed
 triggers a targeted rescan of the affected scope as soon as a notification
@@ -348,8 +348,8 @@ From the core intake host (`webhook-intake`), `action` is one of `intake_stored`
 `intake_coalesced`, or `intake_failed`, and `auth_path` is `n/a` because
 provider authentication happens at the webhook satellite rather than the
 internal intake host. The
-[Telemetry Coverage Contract](../../observability/telemetry-coverage.md) and
-[Metrics — Ingestion and Collectors](../../reference/telemetry/metrics-ingestion-collectors.md)
+[Telemetry Coverage Contract](https://github.com/eshu-hq/eshu/blob/main/docs/internal/observability/telemetry-coverage.md) and
+[Metrics — Ingestion and Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/telemetry/metrics-ingestion-collectors.md)
 hold the full metric contract. A rising `intake_stored`/`intake_coalesced`
 count after a tracked change confirms deliveries are reaching the endpoint.
 
@@ -409,7 +409,7 @@ collector scopes one trigger resolved to. A nonzero count after a tracked
 change confirms the coordinator matched the trigger to at least one collector
 scope and created (or reused) workflow work for it. Cross-check against the
 GCP collector's own status/telemetry surfaces
-(see [GCP Cloud Collector Contract](../../reference/gcp-cloud-collector-contract.md))
+(see [GCP Cloud Collector Contract](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/gcp-cloud-collector-contract.md))
 to confirm the resulting scan actually ran and refreshed the target's graph
 state.
 
@@ -486,7 +486,7 @@ even after the feed is verified working.
 ## Related docs
 
 - [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md)
-- [Environment Variables — Collectors](../../reference/environment-collectors.md)
-- [Incremental Freshness Model](../../reference/incremental-freshness-model.md)
-- [Telemetry Coverage Contract](../../observability/telemetry-coverage.md)
-- [GCP Cloud Collector Contract](../../reference/gcp-cloud-collector-contract.md)
+- [Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md)
+- [Incremental Freshness Model](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/incremental-freshness-model.md)
+- [Telemetry Coverage Contract](https://github.com/eshu-hq/eshu/blob/main/docs/internal/observability/telemetry-coverage.md)
+- [GCP Cloud Collector Contract](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/gcp-cloud-collector-contract.md)
