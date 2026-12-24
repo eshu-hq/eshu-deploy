@@ -174,7 +174,7 @@ func TestHelmExtractedApiDrainRejects(t *testing.T) {
 func TestHelmExtractedApiDrainEnvConflictInertWhenDisabled(t *testing.T) {
 	t.Parallel()
 
-	manifests := renderHelmChart(t, "--set-string", "env.ESHU_API_DRAIN_BUDGET=1s")
+	manifests := renderHelmChart(t, "--set", "extractedApi.enabled=false", "--set-string", "env.ESHU_API_DRAIN_BUDGET=1s")
 	if helmManifestExists(manifests, "PodDisruptionBudget", "eshu-extracted-api") {
 		t.Fatal("disabled render includes extracted-api PodDisruptionBudget, want none")
 	}

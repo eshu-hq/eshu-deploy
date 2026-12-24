@@ -124,11 +124,13 @@ when "collector-provider"
   collector = policies.find { |policy| component(policy) == "confluence-collector" }
   abort "collector-provider case did not render confluence-collector" unless collector
   abort "collector-provider egress missing from confluence-collector" unless marker?(collector, "collector-provider")
-  api = policies.find { |policy| component(policy) == "api" }
-  abort "collector-provider egress leaked onto api" if api && marker?(api, "collector-provider")
+  ["api", "extracted-api"].each do |name|
+    target = policies.find { |policy| component(policy) == name }
+    abort "collector-provider egress leaked onto #{name}" if target && marker?(target, "collector-provider")
+  end
   puts "verified restricted collector-provider egress"
 when "semantic-provider"
-  ["api", "mcp-server", "resolution-engine"].each do |name|
+  ["extracted-api", "mcp-server", "resolution-engine"].each do |name|
     policy = policies.find { |candidate| component(candidate) == name }
     abort "semantic-provider case did not render #{name}" unless policy
     abort "semantic-provider egress missing from #{name}" unless marker?(policy, "semantic-provider")

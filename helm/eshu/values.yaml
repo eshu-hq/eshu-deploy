@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/eshu-hq/eshu
-  tag: "v0.0.3-pre-release-18"
+  tag: "0.0.3-pre-release-18"
   pullPolicy: IfNotPresent
 
 serviceAccount:
@@ -194,9 +194,28 @@ apiAuth:
   key: api-key
 
 api:
+  # Headless core-api mode (Refs eshu-hq/eshu#13260, eshu-hq/eshu-deploy#88).
+  # Default true runs /usr/local/bin/eshu-core-api with Postgres and telemetry
+  # only (zero Neo4j credentials, no :8080 API Service, liveness on /health).
+  # Set false only when pinning a legacy pre-#13260 monolith image.
+  headless: true
   replicas: 1
   revisionHistoryLimit: 3
   bindAddress: 0.0.0.0
+  port: 8080
+  # Optional :8089 CommitClaimFacts listener on headless eshu-core-api. Dark by
+  # default; enabling emits ESHU_COMMIT_* env vars, exposes port 8089, opens
+  # NetworkPolicy ingress on 8089, and renders Service/<release>-api-commit.
+  commitListener:
+    enabled: false
+    listenAddr: "0.0.0.0:8089"
+    port: 8089
+    manifestPath: ""
+    grantsPath: ""
+    claimPlaneURL: ""
+    sourceSystem: ""
+    scopeKind: ""
+    instanceID: ""
   env: {}
   # API-only Kubernetes EnvVar entries; use valueFrom.secretKeyRef for ESHU_POSTGRES_READ_DSN.
   extraEnv: []
@@ -310,40 +329,116 @@ mcpServer:
       memory: 8Gi
 
 extractedApi:
-  # Extracted eshu-api edge (Refs eshu-hq/eshu#9633, part of #6707).
-  # Disabled by default: no Deployment or Service renders until the
-  # cutover window flips this on. A later enable needs no second chart
-  # change to render; the extracted-api NetworkPolicy entry and metrics
-  # wiring still land in eshu-hq/eshu#9520 before a restricted-mode
-  # cutover. The QA sync of the wiring alone moves no workload.
-  enabled: false
+  # Standalone eshu-api HTTP server (Refs eshu-hq/eshu-deploy#88,
+  # eshu-hq/eshu#13254). Enabled by default alongside headless core-api so
+  # default installs serve /api/* out of the box.
+  enabled: true
   replicas: 1
   revisionHistoryLimit: 3
   port: 8080
+  service:
+    # Empty falls back to service.type / service.annotations when
+    # api.headless=true (or ClusterIP otherwise).
+    type: ""
+    annotations: {}
   image:
     repository: ghcr.io/eshu-hq/eshu-api
     tag: 0.2.0
     # Digest pin (sha256:<64 hex>). Appended as @digest when set; the
     # staged QA pin lives in extractedApi.image.digest.
     digest: ""
-  # Core read-API origin the edge dispatches to (eshu-api
-  # --core-base-url). Empty fails closed at startup: the binary refuses
-  # to serve without it. Cutover sets this to the in-cluster core
-  # Service; see eshu-hq/eshu#9520.
-  coreBaseURL: ""
-  # Graceful drain on SIGTERM (Refs eshu-hq/eshu-deploy#58). Integer seconds,
-  # rendered as ESHU_API_DRAIN_READINESS_DELAY / ESHU_API_DRAIN_BUDGET ("<n>s").
-  # Bounds mirror the eshu-api binary: delay 0..60, budget 57..600. Setting
-  # either env name in env, extractedApi.env or extractedApi.extraEnv fails the
-  # render.
+  # Enable unified auth (ESHU_API_UNIFIED_AUTH=true). Requires the authWrite
+  # Postgres pool (ESHU_API_AUTH_WRITE_DSN; audit appends ride authWrite or the
+  # optional auditWrite pool) plus an enforcement source (ESHU_API_KEY,
+  # ESHU_SCOPED_TOKENS_FILE, or ESHU_AUTH_RESOURCE_URI).
+  unifiedAuth: false
+  # Three cohesive least-privilege Postgres pools plus optional audit-isolation
+  # pool (Refs eshu-hq/eshu-api#889, eshu-hq/eshu-deploy#88). Leave secretName
+  # and per-pool secretName empty to boot with zero Postgres pools (zero
+  # *_MAX_CONNS emitted). When configured, each pool mounts *_DSN via
+  # secretKeyRef and emits *_MAX_CONNS only when its DSN is wired.
+  postgres:
+    # Shared K8s Secret holding DSN keys for enabled pools; per-pool
+    # secretName overrides this for split Secrets.
+    secretName: ""
+    read:
+      secretName: ""
+      key: read-dsn
+      maxConns: 12
+    authWrite:
+      secretName: ""
+      key: auth-write-dsn
+      maxConns: 6
+    adminWrite:
+      secretName: ""
+      key: admin-write-dsn
+      maxConns: 4
+    auditWrite:
+      enabled: false
+      secretName: ""
+      key: audit-write-dsn
+      maxConns: 2
+  # Optional Neo4j read-only graph pool (ESHU_API_GRAPH_READ_*).
+  # Requires ESHU_GRAPH_BACKEND=neo4j (refused under NornicDB).
+  graphRead:
+    enabled: false
+    uri: ""
+    database: neo4j
+    maxConns: 4
+    auth:
+      secretName: ""
+      usernameKey: username
+      passwordKey: password
+  # Optional post-migration Job applying verbatim least-privilege Postgres
+  # role grants from helm/eshu/files/api-role-grants/*.sql (pinned to
+  # eshu-hq/eshu-api@a996919e). Runs after schemaBootstrap (hook weight -5 /
+  # ArgoCD sync-wave -5 vs schemaBootstrap -10).
+  roleGrants:
+    enabled: false
+    useHelmHooks: true
+    argocdPreSync:
+      enabled: false
+      syncWave: "-5"
+      hookDeletePolicy: BeforeHookCreation
+    # When true, emits idempotent CREATE ROLE ... LOGIN guards before GRANTs
+    # (requires CREATEROLE on the bootstrap Postgres role). Passwords/auth
+    # are still provisioned out-of-band.
+    createRoles: false
+    backoffLimit: 1
+    activeDeadlineSeconds: 300
+    ttlSecondsAfterFinished: 86400
+    serviceAccountName: ""
+    annotations: {}
+    podAnnotations: {}
+    image:
+      repository: docker.io/library/postgres
+      tag: "18-alpine"
+    roles:
+      read: eshu_api_read
+      authWrite: eshu_api_auth_write
+      adminWrite: eshu_api_admin_write
+      auditWrite: eshu_api_audit_write
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+  # Graceful drain on SIGTERM (Refs eshu-hq/eshu-deploy#58, #88). Integer
+  # seconds, rendered as ESHU_API_DRAIN_READINESS_DELAY /
+  # ESHU_API_DRAIN_BUDGET ("<n>s"). Bounds mirror the eshu-api binary: delay
+  # 0..60, budget 57..600 (floor rises to 387 when ESHU_API_ADMIN_WRITE_DSN
+  # is configured — set budgetSeconds >= 390). Setting either env name in env,
+  # extractedApi.env or extractedApi.extraEnv fails the render.
   drain:
     # Time /readyz reports 503 "draining" before in-flight requests drain, so
     # endpoint removal propagates. Replaces a native preStop sleep.
     readinessDelaySeconds: 5
     budgetSeconds: 60
   # null derives readinessDelaySeconds + budgetSeconds + 25 (5 s forced settle
-  # + 5 s pool close + 15 s margin) = 90 at the defaults. A set value below
-  # that minimum fails the render.
+  # + 5 s pool close + 15 s margin) = 90 at the defaults (420 at budgetSeconds=390).
+  # A set value below that minimum fails the render.
   terminationGracePeriodSeconds: null
   # maxUnavailable, not minAvailable: minAvailable: 1 at one replica blocks
   # every node drain. At one replica the budget is a no-op; it bounds
@@ -355,19 +450,6 @@ extractedApi:
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []
-  connectionTuning:
-    postgres:
-      maxOpenConns: ""
-      maxIdleConns: ""
-      connMaxLifetime: ""
-      connMaxIdleTime: ""
-      pingTimeout: ""
-    neo4j:
-      maxConnectionPoolSize: ""
-      maxConnectionLifetime: ""
-      connectionAcquisitionTimeout: ""
-      socketConnectTimeout: ""
-      verifyTimeout: ""
   resources:
     requests:
       cpu: 500m

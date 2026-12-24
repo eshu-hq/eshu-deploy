@@ -14,8 +14,8 @@ func TestHelmDefaultsRenderWithSafeGraphBackend(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderDefaultHelmChart(t)
-	deployment := requireHelmManifest(t, manifests, "Deployment", "eshu-api")
-	container := requireHelmContainer(t, deployment, "eshu")
+	deployment := requireHelmManifest(t, manifests, "Deployment", "eshu-extracted-api")
+	container := requireHelmContainer(t, deployment, "extracted-api")
 	env := helmEnvByName(container)
 	for key, want := range map[string]string{
 		"ESHU_GRAPH_BACKEND": "neo4j",
@@ -332,6 +332,7 @@ func TestHelmEnabledWorkloadBackendOverridesUseRenderedPrecedence(t *testing.T) 
 		t,
 		"--set", "env.ESHU_GRAPH_BACKEND=nornicdb",
 		"--set", "api.env.ESHU_GRAPH_BACKEND=neo4j",
+		"--set", "extractedApi.env.ESHU_GRAPH_BACKEND=neo4j",
 		"--set", "mcpServer.env.ESHU_GRAPH_BACKEND=neo4j",
 		"--set", "repoSync.enabled=false",
 		"--set", "resolutionEngine.enabled=false",

@@ -30,7 +30,7 @@ pre-releases, so always pass `--version`; the `version:` in
 [`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.0.3-pre-release-57"
+export ESHU_CHART_VERSION="0.0.3-pre-release-58"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \

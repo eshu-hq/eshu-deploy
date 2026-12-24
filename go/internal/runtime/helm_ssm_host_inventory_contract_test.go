@@ -100,25 +100,24 @@ func TestHelmSSMHostInventoryDefaultRender(t *testing.T) {
 		t,
 		manifests,
 		[]ssmHostWorkload{
-			{deployment: "eshu-api", container: "eshu"},
+			{deployment: "eshu-extracted-api", container: "extracted-api"},
 			{deployment: "eshu-mcp-server", container: "mcp-server"},
 			{deployment: "eshu-resolution-engine", container: "resolution-engine"},
 		},
 		"24h", "1h", "72h",
 	)
 
-	// extracted-api is an edge proxy and must not receive core SSM host bounds.
-	extractedManifests := renderHelmChart(t, "--set", "extractedApi.enabled=true")
-	extractedDeployment := requireHelmManifest(t, extractedManifests, "Deployment", "eshu-extracted-api")
-	extractedContainer := requireHelmContainer(t, extractedDeployment, "extracted-api")
-	extractedEnv := helmEnvByName(extractedContainer)
+	// Headless core-api serves no query routes and must not receive SSM host bounds.
+	coreAPIDeployment := requireHelmManifest(t, manifests, "Deployment", "eshu-api")
+	coreAPIContainer := requireHelmContainer(t, coreAPIDeployment, "eshu")
+	coreAPIEnv := helmEnvByName(coreAPIContainer)
 	for _, key := range []string{
 		ssmHostMaxCaptureAgeEnv,
 		ssmHostMaxCrossTypeSkewEnv,
 		ssmHostMaxPlatformObservationAgeEnv,
 	} {
-		if _, ok := extractedEnv[key]; ok {
-			t.Fatalf("extracted-api container unexpectedly rendered %s", key)
+		if _, ok := coreAPIEnv[key]; ok {
+			t.Fatalf("headless core-api container unexpectedly rendered %s", key)
 		}
 	}
 }
@@ -134,7 +133,7 @@ func TestHelmSSMHostInventoryFourPlusOneLanesRender(t *testing.T) {
 		t,
 		manifests,
 		[]ssmHostWorkload{
-			{deployment: "eshu-api", container: "eshu"},
+			{deployment: "eshu-extracted-api", container: "extracted-api"},
 			{deployment: "eshu-mcp-server", container: "mcp-server"},
 			{deployment: "eshu-resolution-engine-reducer-vuln-impact", container: "resolution-engine"},
 			{deployment: "eshu-resolution-engine-reducer-code-search", container: "resolution-engine"},
@@ -167,7 +166,7 @@ func TestHelmSSMHostInventoryCustomOverridesPropagate(t *testing.T) {
 			t,
 			manifests,
 			[]ssmHostWorkload{
-				{deployment: "eshu-api", container: "eshu"},
+				{deployment: "eshu-extracted-api", container: "extracted-api"},
 				{deployment: "eshu-mcp-server", container: "mcp-server"},
 				{deployment: "eshu-resolution-engine", container: "resolution-engine"},
 			},
@@ -189,7 +188,7 @@ func TestHelmSSMHostInventoryCustomOverridesPropagate(t *testing.T) {
 			t,
 			manifests,
 			[]ssmHostWorkload{
-				{deployment: "eshu-api", container: "eshu"},
+				{deployment: "eshu-extracted-api", container: "extracted-api"},
 				{deployment: "eshu-mcp-server", container: "mcp-server"},
 				{deployment: "eshu-resolution-engine", container: "resolution-engine"},
 			},
@@ -212,7 +211,7 @@ func TestHelmSSMHostInventoryCustomOverridesPropagate(t *testing.T) {
 			t,
 			manifests,
 			[]ssmHostWorkload{
-				{deployment: "eshu-api", container: "eshu"},
+				{deployment: "eshu-extracted-api", container: "extracted-api"},
 				{deployment: "eshu-mcp-server", container: "mcp-server"},
 				{deployment: "eshu-resolution-engine-reducer-vuln-impact", container: "resolution-engine"},
 				{deployment: "eshu-resolution-engine-reducer-code-search", container: "resolution-engine"},
@@ -384,6 +383,19 @@ func TestHelmSSMHostInventoryRejectsDuplicateRawEnvOverrides(t *testing.T) {
 			args: []string{
 				"--set", "api.extraEnv[0].name=" + ssmHostMaxCrossTypeSkewEnv,
 				"--set-string", "api.extraEnv[0].value=30m",
+			},
+			want: ssmHostMaxCrossTypeSkewEnv,
+		},
+		{
+			name: "extractedApi.env override",
+			args: []string{"--set-string", "extractedApi.env.ESHU_SSM_HOST_MAX_CAPTURE_AGE=12h"},
+			want: ssmHostMaxCaptureAgeEnv,
+		},
+		{
+			name: "extractedApi.extraEnv override",
+			args: []string{
+				"--set", "extractedApi.extraEnv[0].name=" + ssmHostMaxCrossTypeSkewEnv,
+				"--set-string", "extractedApi.extraEnv[0].value=30m",
 			},
 			want: ssmHostMaxCrossTypeSkewEnv,
 		},

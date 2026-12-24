@@ -131,6 +131,7 @@ func TestHelmDefaultPDBsAllowSingleReplicaDrain(t *testing.T) {
 	slices.Sort(names)
 	want := []string{
 		"eshu-api",
+		"eshu-extracted-api",
 		"eshu-ingester",
 		"eshu-mcp-server",
 		"eshu-resolution-engine",
@@ -276,6 +277,11 @@ func TestHelmPDBMaxUnavailableOverrideAndValidation(t *testing.T) {
 			assertHelmPDBDrainSpec(t, pdb, 2)
 		}
 		for _, each := range collectHelmPDBs(manifests) {
+			name := helmString(helmMap(each["metadata"])["name"])
+			if name == "eshu-extracted-api" {
+				assertHelmPDBDrainSpec(t, each, 1)
+				continue
+			}
 			assertHelmPDBDrainSpec(t, each, 2)
 		}
 	})

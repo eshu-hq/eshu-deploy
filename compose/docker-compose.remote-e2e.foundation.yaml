@@ -82,6 +82,12 @@ services:
       service: db-migrate
     restart: on-failure
 
+  db-api-roles:
+    extends:
+      file: docker-compose.yaml
+      service: db-api-roles
+    restart: on-failure
+
   workspace-setup:
     extends:
       file: docker-compose.yaml

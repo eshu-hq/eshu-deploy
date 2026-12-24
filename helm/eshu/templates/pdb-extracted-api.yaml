@@ -3,9 +3,8 @@
 # eshu-hq/eshu-deploy#58). maxUnavailable, not minAvailable: at the default
 # single replica minAvailable: 1 allows zero evictions and a node drain never
 # completes, which invites a force-delete that skips the graceful drain.
-# AlwaysAllow lets a drain evict pods that are running but not Ready; this
-# workload CrashLoops by design without coreBaseURL and fails /readyz while
-# core is down.
+# AlwaysAllow lets a drain evict pods that are running but not Ready (for
+# example while Postgres pools or readiness checks are recovering).
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

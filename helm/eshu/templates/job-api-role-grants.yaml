@@ -1,0 +1,106 @@
+{{- $rg := default dict .Values.extractedApi.roleGrants }}
+{{- if default false $rg.enabled }}
+{{- $argo := default dict $rg.argocdPreSync }}
+{{- $useHelmHooks := true }}
+{{- if hasKey $rg "useHelmHooks" }}
+{{- $useHelmHooks = $rg.useHelmHooks }}
+{{- end }}
+{{- $img := default dict $rg.image }}
+{{- $imgRepo := default "docker.io/library/postgres" $img.repository }}
+{{- $imgTag := default "18-alpine" $img.tag }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "eshu.extractedApiRoleGrantsFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-role-grants
+  {{- if or $useHelmHooks (default false $argo.enabled) $rg.annotations }}
+  annotations:
+    {{- if $useHelmHooks }}
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    {{- end }}
+    {{- if default false $argo.enabled }}
+    "argocd.argoproj.io/hook": PreSync
+    "argocd.argoproj.io/sync-wave": {{ default "-5" $argo.syncWave | quote }}
+    "argocd.argoproj.io/hook-delete-policy": {{ default "BeforeHookCreation" $argo.hookDeletePolicy | quote }}
+    {{- end }}
+    {{- with $rg.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  backoffLimit: {{ default 1 $rg.backoffLimit }}
+  activeDeadlineSeconds: {{ default 300 $rg.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ default 86400 $rg.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "eshu.extractedApiRoleGrantsSelectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- $podAnnotations := mergeOverwrite (dict) .Values.podAnnotations (default dict $rg.podAnnotations) }}
+      {{- with $podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if $rg.serviceAccountName }}
+      serviceAccountName: {{ $rg.serviceAccountName | quote }}
+      {{- end }}
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: api-role-grants
+          image: "{{ $imgRepo }}:{{ $imgTag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              : "${ESHU_POSTGRES_DSN:?api-role-grants: ESHU_POSTGRES_DSN is not set}"
+              psql "$ESHU_POSTGRES_DSN" -v ON_ERROR_STOP=1 -f /sql/grants.sql
+          terminationMessagePolicy: FallbackToLogsOnError
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: PGCONNECT_TIMEOUT
+              value: "10"
+            - name: PGOPTIONS
+              value: "-c statement_timeout=60000"
+            {{- include "eshu.renderContentStoreEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml (default dict $rg.resources) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: grants-sql
+              mountPath: /sql
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: grants-sql
+          configMap:
+            name: {{ include "eshu.extractedApiRoleGrantsFullname" . }}
+{{- end }}

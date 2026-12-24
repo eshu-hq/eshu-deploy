@@ -106,6 +106,9 @@ blocks), including under --skip-schema-validation and --reuse-values upgrades.
 {{- $api := default (dict) .Values.api -}}
 {{- $apiEnv := default (dict) $api.env -}}
 {{- $apiExtraEnv := default (list) $api.extraEnv -}}
+{{- $ea := default (dict) .Values.extractedApi -}}
+{{- $eaEnv := default (dict) $ea.env -}}
+{{- $eaExtraEnv := default (list) $ea.extraEnv -}}
 {{- $mcp := default (dict) .Values.mcpServer -}}
 {{- $mcpEnv := default (dict) $mcp.env -}}
 {{- $mcpExtraEnv := default (list) $mcp.extraEnv -}}
@@ -124,6 +127,14 @@ blocks), including under --skip-schema-validation and --reuse-values upgrades.
 {{- range $entry := $apiExtraEnv -}}
 {{- if and (kindIs "map" $entry) (eq (toString (get $entry "name")) $key) -}}
 {{- fail (printf "%s is owned by ssmHostInventory; remove it from api.extraEnv" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $eaEnv $key -}}
+{{- fail (printf "%s is owned by ssmHostInventory; remove it from extractedApi.env" $key) -}}
+{{- end -}}
+{{- range $entry := $eaExtraEnv -}}
+{{- if and (kindIs "map" $entry) (eq (toString (get $entry "name")) $key) -}}
+{{- fail (printf "%s is owned by ssmHostInventory; remove it from extractedApi.extraEnv" $key) -}}
 {{- end -}}
 {{- end -}}
 {{- if hasKey $mcpEnv $key -}}

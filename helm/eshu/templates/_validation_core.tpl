@@ -4,7 +4,10 @@
 {{- end -}}
 {{- $nornicdbBackendSelected := false -}}
 {{- $globalEnv := default (dict) .Values.env -}}
-{{- if eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.api.env))) "true" -}}
+{{- if and (not .Values.api.headless) (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.api.env))) "true") -}}
+{{- $nornicdbBackendSelected = true -}}
+{{- end -}}
+{{- if and .Values.extractedApi.enabled (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.extractedApi.env))) "true") -}}
 {{- $nornicdbBackendSelected = true -}}
 {{- end -}}
 {{- if and .Values.mcpServer.enabled (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.mcpServer.env))) "true") -}}
@@ -102,6 +105,12 @@
 {{- end -}}
 {{- if and (eq .Values.exposure.gateway.backend "mcp") (not .Values.mcpServer.enabled) -}}
 {{- fail "exposure.gateway.backend=mcp requires mcpServer.enabled=true" -}}
+{{- end -}}
+{{- if and .Values.exposure.ingress.enabled (eq .Values.exposure.ingress.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
+{{- fail "exposure.ingress.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
+{{- end -}}
+{{- if and .Values.exposure.gateway.enabled (eq .Values.exposure.gateway.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
+{{- fail "exposure.gateway.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
 {{- end -}}
 {{- if and .Values.ociRegistryCollector.enabled (not .Values.ociRegistryCollector.targets) -}}
 {{- fail "ociRegistryCollector.targets must contain at least one target when ociRegistryCollector.enabled=true" -}}

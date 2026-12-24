@@ -95,7 +95,7 @@ func TestHelmSSMHostInventoryDurationOverflowAndBoundary(t *testing.T) {
 			t,
 			manifests,
 			[]ssmHostWorkload{
-				{deployment: "eshu-api", container: "eshu"},
+				{deployment: "eshu-extracted-api", container: "extracted-api"},
 				{deployment: "eshu-mcp-server", container: "mcp-server"},
 				{deployment: "eshu-resolution-engine", container: "resolution-engine"},
 			},
@@ -158,7 +158,7 @@ func TestHelmSSMHostInventoryDurationExactFractionalPrecision(t *testing.T) {
 				t,
 				manifests,
 				[]ssmHostWorkload{
-					{deployment: "eshu-api", container: "eshu"},
+					{deployment: "eshu-extracted-api", container: "extracted-api"},
 					{deployment: "eshu-mcp-server", container: "mcp-server"},
 					{deployment: "eshu-resolution-engine", container: "resolution-engine"},
 				},

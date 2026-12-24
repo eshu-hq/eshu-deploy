@@ -132,6 +132,37 @@ services:
       postgres:
         condition: service_healthy
 
+  db-api-roles:
+    image: postgres:18-alpine
+    healthcheck:
+      disable: true
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: eshu
+      PGUSER: eshu
+      PGPASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
+      ESHU_API_ROLE_PASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - ../helm/eshu/files/api-role-grants:/sql:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        for role in eshu_api_read eshu_api_auth_write eshu_api_admin_write; do
+          printf "SELECT format('CREATE ROLE %%I LOGIN PASSWORD %%L', :'role', :'pwd') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') \\gexec\nSELECT format('ALTER ROLE %%I WITH LOGIN PASSWORD %%L', :'role', :'pwd') \\gexec\n" \
+            | psql -v ON_ERROR_STOP=1 -v role="$$role" -v pwd="$$ESHU_API_ROLE_PASSWORD"
+        done
+        cat /sql/eshu_api_read.sql \
+            /sql/eshu_api_auth_write.sql \
+            /sql/eshu_api_admin_write.sql \
+            /sql/eshu_api_audit_folded.sql \
+          | psql -v ON_ERROR_STOP=1 -f -
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+
   workspace-setup:
     build:
       context: ${ESHU_REPO_ROOT:-.}
@@ -236,6 +267,10 @@ services:
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_READ_DSN: postgresql://eshu_api_read:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_AUTH_WRITE_DSN: postgresql://eshu_api_auth_write:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_ADMIN_WRITE_DSN: postgresql://eshu_api_admin_write:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_DRAIN_BUDGET: 390s
       ESHU_HOME: /data/.eshu
       ESHU_REPOS_DIR: /data/repos
       ESHU_REPO_SOURCE_MODE: ${ESHU_REPO_SOURCE_MODE:-filesystem}
@@ -280,7 +315,34 @@ services:
     depends_on:
       db-migrate:
         condition: service_completed_successfully
+      db-api-roles:
+        condition: service_completed_successfully
       workspace-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  core-api:
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
+    command: ["/usr/local/bin/eshu-core-api", "--addr", ":8080"]
+    ports:
+      - "${ESHU_CORE_API_PORT:-18088}:8080"
+    environment:
+      ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_HOME: /tmp/.eshu
+      HOME: /tmp
+      ESHU_AUTH_SECRET_ENC_KEY: ${ESHU_AUTH_SECRET_ENC_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      ESHU_DEPLOYMENT_ENVIRONMENT: local-compose
+      ESHU_PROMETHEUS_METRICS_ENABLED: "true"
+      ESHU_PROMETHEUS_METRICS_PORT: "9464"
+    depends_on:
+      db-migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]

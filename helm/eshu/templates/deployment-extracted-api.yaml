@@ -1,7 +1,6 @@
 {{- if .Values.extractedApi.enabled }}
-# Extracted eshu-api edge (Refs eshu-hq/eshu#9633, part of #6707). Renders
-# only when extractedApi.enabled is true; the default false keeps the
-# monolith API as the sole serving workload.
+# Standalone eshu-api HTTP server (Refs eshu-hq/eshu-deploy#88,
+# eshu-hq/eshu#13254, eshu-hq/eshu-api#888, eshu-hq/eshu-api#889).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -49,18 +48,12 @@ spec:
         - name: extracted-api
           image: "{{ include "eshu.extractedApiImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # The extracted binary is /eshu-api, not the monolith CLI: it
-          # takes --addr/--core-base-url flags. An empty coreBaseURL omits
-          # the flag and the binary fails closed at startup; cutover sets
-          # it to the in-cluster core Service (eshu-hq/eshu#9520).
+          # Standalone eshu-api accepts ONLY --addr; --core-base-url was
+          # removed in ADR-0002 P8.
           command: ["/eshu-api"]
           args:
             - --addr
             - {{ printf ":%d" (.Values.extractedApi.port | int) | quote }}
-            {{- if .Values.extractedApi.coreBaseURL }}
-            - --core-base-url
-            - {{ .Values.extractedApi.coreBaseURL | quote }}
-            {{- end }}
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           env:
@@ -68,8 +61,7 @@ spec:
               value: /tmp/.eshu
             - name: HOME
               value: /tmp
-            # The edge answers health itself and auth-gates /api/* on this
-            # shared key; unset fails closed with 401s, never open.
+            # Shared-key bearer auth gate for /api/*; unset fails closed with 401.
             - name: ESHU_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -82,9 +74,15 @@ spec:
               value: {{ printf "%ds" (int .Values.extractedApi.drain.readinessDelaySeconds) | quote }}
             - name: ESHU_API_DRAIN_BUDGET
               value: {{ printf "%ds" (int .Values.extractedApi.drain.budgetSeconds) | quote }}
-            # The edge holds no store handles: only operator env rides
-            # along, not the monolith datastore/otel/prometheus hooks.
-            {{- include "eshu.renderConnectionTuningEnv" .Values.extractedApi.connectionTuning | nindent 12 }}
+            {{- if .Values.extractedApi.unifiedAuth }}
+            - name: ESHU_API_UNIFIED_AUTH
+              value: "true"
+            {{- end }}
+            {{- include "eshu.renderExtractedApiPostgresEnv" . | nindent 12 }}
+            {{- include "eshu.renderExtractedApiGraphReadEnv" . | nindent 12 }}
+            {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "extracted-api") | nindent 12 }}
+            {{- include "eshu.renderPrometheusMimirTimeSeriesEnv" . | nindent 12 }}
+            {{- include "eshu.renderSSMHostInventoryEnv" . | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list .Values.env .Values.extractedApi.env) | nindent 12 }}
             {{- with .Values.extractedApi.extraEnv }}
             {{- include "eshu.renderReadExtraEnv" (dict "service" "extractedApi" "env" $.Values.env "serviceEnv" $.Values.extractedApi.env "extraEnv" .) | nindent 12 }}
@@ -94,7 +92,7 @@ spec:
               containerPort: {{ .Values.extractedApi.port }}
               protocol: TCP
           # Liveness hits the cheap self-answered /health (not /healthz:
-          # the extracted binary serves GET /health plus GET /readyz).
+          # eshu-api serves GET /health, GET /readyz, and GET /metrics).
           livenessProbe:
             httpGet:
               path: /health
@@ -103,8 +101,6 @@ spec:
             periodSeconds: 30
             timeoutSeconds: 3
             failureThreshold: 3
-          # Readiness verifies the edge can reach core before the Service
-          # admits endpoints.
           readinessProbe:
             httpGet:
               path: /readyz
