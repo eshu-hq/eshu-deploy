@@ -25,7 +25,7 @@ spec:
               service:
                 name: {{ include "eshu.exposureBackendServiceName" (dict "root" $ "backend" $.Values.exposure.ingress.backend) }}
                 port:
-                  number: {{ $.Values.service.port }}
+                  number: {{ include "eshu.exposureBackendServicePort" (dict "root" $ "backend" $.Values.exposure.ingress.backend) | int }}
           {{- end }}
     {{- end }}
   {{- with .Values.exposure.ingress.tls }}

@@ -96,7 +96,9 @@
 {{- $egress := default dict $root.Values.networkPolicy.egress -}}
 {{- include "eshu.networkPolicy.dnsRule" (dict "root" $root) }}
 {{ include "eshu.networkPolicy.configuredRule" (dict "cfg" $egress.datastores "defaultPorts" (list (dict "protocol" "TCP" "port" 5432))) }}
+{{- if not (default false .skipGraph) }}
 {{ include "eshu.networkPolicy.graphRule" (dict "root" $root) }}
+{{- end }}
 {{ include "eshu.networkPolicy.internalRule" (dict "root" $root) }}
 {{- $classes := default dict $egress.classes -}}
 {{- range .classes }}
@@ -170,6 +172,6 @@ spec:
   ingress:
     {{- include "eshu.networkPolicy.ingress" (dict "root" .root "port" .port "metrics" .metrics) | nindent 4 }}
   egress:
-    {{- include "eshu.networkPolicy.egress" (dict "root" .root "classes" .classes) | nindent 4 }}
+    {{- include "eshu.networkPolicy.egress" (dict "root" .root "classes" .classes "skipGraph" .skipGraph) | nindent 4 }}
 {{- end }}
 {{- end -}}

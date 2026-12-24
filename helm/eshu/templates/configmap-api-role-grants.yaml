@@ -1,0 +1,34 @@
+{{- $rg := default dict .Values.extractedApi.roleGrants }}
+{{- if default false $rg.enabled }}
+{{- $argo := default dict $rg.argocdPreSync }}
+{{- $useHelmHooks := true }}
+{{- if hasKey $rg "useHelmHooks" }}
+{{- $useHelmHooks = $rg.useHelmHooks }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "eshu.extractedApiRoleGrantsFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-role-grants
+  {{- if or $useHelmHooks (default false $argo.enabled) $rg.annotations }}
+  annotations:
+    {{- if $useHelmHooks }}
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-6"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    {{- end }}
+    {{- if default false $argo.enabled }}
+    "argocd.argoproj.io/hook": PreSync
+    "argocd.argoproj.io/sync-wave": {{ default "-5" $argo.syncWave | quote }}
+    "argocd.argoproj.io/hook-delete-policy": {{ default "BeforeHookCreation" $argo.hookDeletePolicy | quote }}
+    {{- end }}
+    {{- with $rg.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+data:
+  grants.sql: |-
+{{- include "eshu.renderExtractedApiRoleGrantsSQL" . | nindent 4 }}
+{{- end }}

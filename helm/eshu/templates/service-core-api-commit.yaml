@@ -1,0 +1,20 @@
+{{- if and .Values.api.headless (default false (get (default dict .Values.api.commitListener) "enabled")) }}
+# Optional :8089 CommitClaimFacts Service for headless eshu-core-api
+# (Refs eshu-hq/eshu#13260, eshu-hq/eshu-deploy#88).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "eshu.coreApiCommitServiceName" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "eshu.apiSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: commit
+      port: {{ default 8089 .Values.api.commitListener.port }}
+      targetPort: commit
+      protocol: TCP
+{{- end }}

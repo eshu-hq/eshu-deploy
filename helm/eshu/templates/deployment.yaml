@@ -42,7 +42,18 @@ spec:
         - name: eshu
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.api.headless }}
+          # Headless core-api (Refs eshu-hq/eshu#13260, eshu-hq/eshu-deploy#88):
+          # runs Postgres lifecycle/bootstrap/OIDC refresh and optional :8089
+          # CommitClaimFacts intake with zero Neo4j credentials and no /api/*
+          # HTTP routes. Probes serve GET /health, GET /readyz, and /metrics.
+          command: ["/usr/local/bin/eshu-core-api"]
+          args:
+            - --addr
+            - {{ include "eshu.coreApiListenAddr" . | quote }}
+          {{- else }}
           command: ["eshu", "api", "start", "--host", {{ .Values.api.bindAddress | default "0.0.0.0" | quote }}, "--port", {{ .Values.service.port | quote }}]
+          {{- end }}
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           env:
@@ -50,6 +61,13 @@ spec:
               value: /tmp/.eshu
             - name: HOME
               value: /tmp
+            {{- if .Values.api.headless }}
+            {{- include "eshu.renderContentStoreEnv" . | nindent 12 }}
+            {{- include "eshu.renderCoreApiPostgresTuningEnv" .Values.api.connectionTuning | nindent 12 }}
+            {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "api") | nindent 12 }}
+            {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
+            {{- include "eshu.renderCoreApiCommitEnv" . | nindent 12 }}
+            {{- else }}
             - name: PYTHONUNBUFFERED
               value: "1"
             - name: NEO4J_URI
@@ -66,29 +84,28 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.apiAuth.secretName }}
                   key: {{ .Values.apiAuth.key }}
+            {{- end }}
             {{- include "eshu.renderEnvMaps" (list .Values.env .Values.api.env) | nindent 12 }}
             {{- with .Values.api.extraEnv }}
             {{- include "eshu.renderReadExtraEnv" (dict "service" "api" "env" $.Values.env "serviceEnv" $.Values.api.env "extraEnv" .) | nindent 12 }}
             {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: {{ ternary (default 8080 .Values.api.port) .Values.service.port .Values.api.headless }}
               protocol: TCP
-          # Liveness uses the cheap, dependency-free /healthz probe so a
-          # transient Postgres or graph outage never restarts an otherwise
-          # healthy process.
+            {{- if and .Values.api.headless (default false (get (default dict .Values.api.commitListener) "enabled")) }}
+            - name: commit
+              containerPort: {{ default 8089 .Values.api.commitListener.port }}
+              protocol: TCP
+            {{- end }}
           livenessProbe:
             httpGet:
-              path: /healthz
+              path: {{ ternary "/health" "/healthz" .Values.api.headless }}
               port: http
             initialDelaySeconds: 30
             periodSeconds: 30
             timeoutSeconds: 3
             failureThreshold: 3
-          # Readiness uses /readyz, which verifies Postgres and graph backend
-          # connectivity. failureThreshold debounces transient blips: the pod is
-          # only pulled from Service endpoints after 3 consecutive failures
-          # (~45s), preventing flapping on a brief dependency hiccup.
           readinessProbe:
             httpGet:
               path: /readyz

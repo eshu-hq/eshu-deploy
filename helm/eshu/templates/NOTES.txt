@@ -8,13 +8,15 @@ neo4j.auth.secretName. The values schema rejects common weak passwords
 (change-me, password, admin, root, neo4j, eshu).
 {{- end }}
 
-API bind: {{ .Values.api.bindAddress | default "0.0.0.0" }}
+Core API mode: {{ ternary "headless (/usr/local/bin/eshu-core-api, no :8080 API Service)" "legacy monolith" .Values.api.headless }}
+Core API bind: {{ .Values.api.bindAddress | default "0.0.0.0" }}
 {{- if eq (.Values.api.bindAddress | default "0.0.0.0") "127.0.0.1" }}
   governance risk: API binds to 127.0.0.1 (loopback only). In Kubernetes this
   blocks kubelet probes and ClusterIP Services — the pod will not become Ready
   and Service endpoints will be empty. Loopback binds are only appropriate for
   bare-host or docker-compose deployments.
 {{- end }}
+Standalone eshu-api (extractedApi): {{ ternary "enabled" "disabled" .Values.extractedApi.enabled }}
 
 NetworkPolicy:
 {{- if .Values.networkPolicy.enabled }}

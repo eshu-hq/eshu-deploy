@@ -189,6 +189,24 @@
     }
   },
   "properties": {
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "pattern": "^v0\\.0\\.3-pre-release-"
+          },
+          "description": "Core image tag (must not carry a leading v on 0.0.3-pre-release-* OCI tags)."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      }
+    },
     "service": {
       "type": "object",
       "properties": {
@@ -1541,12 +1559,32 @@
     "api": {
       "type": "object",
       "properties": {
+        "headless": {
+          "type": "boolean",
+          "description": "When true (default), runs headless /usr/local/bin/eshu-core-api with Postgres and telemetry only (no Neo4j credentials, no :8080 API Service, liveness on /health)."
+        },
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
         "bindAddress": {
           "type": "string",
           "minLength": 1,
-          "description": "IP address the API server binds to. Default 0.0.0.0 (all pod-network interfaces). Set to 127.0.0.1 only for bare-host/docker-compose deployments, not Kubernetes."
+          "description": "IP address the core-api server binds to. Default 0.0.0.0 (all pod-network interfaces). Set to 127.0.0.1 only for bare-host/docker-compose deployments, not Kubernetes."
+        },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "commitListener": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "listenAddr": { "type": "string", "minLength": 1 },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "manifestPath": { "type": "string" },
+            "grantsPath": { "type": "string" },
+            "claimPlaneURL": { "type": "string" },
+            "sourceSystem": { "type": "string" },
+            "scopeKind": { "type": "string" },
+            "instanceID": { "type": "string" }
+          }
         },
         "env": {
           "type": "object",
@@ -1592,6 +1630,20 @@
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["", "ClusterIP", "LoadBalancer", "NodePort"]
+            },
+            "annotations": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        },
         "image": {
           "type": "object",
           "properties": {
@@ -1604,9 +1656,112 @@
             }
           }
         },
-        "coreBaseURL": {
-          "type": "string",
-          "description": "Core read-API origin for eshu-api --core-base-url. Empty fails closed at startup."
+        "unifiedAuth": { "type": "boolean" },
+        "postgres": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secretName": { "type": "string" },
+            "read": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "secretName": { "type": "string" },
+                "key": { "type": "string" },
+                "maxConns": { "type": "integer", "minimum": 4, "maximum": 124 }
+              }
+            },
+            "authWrite": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "secretName": { "type": "string" },
+                "key": { "type": "string" },
+                "maxConns": { "type": "integer", "minimum": 2, "maximum": 124 }
+              }
+            },
+            "adminWrite": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "secretName": { "type": "string" },
+                "key": { "type": "string" },
+                "maxConns": { "type": "integer", "minimum": 2, "maximum": 124 }
+              }
+            },
+            "auditWrite": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "secretName": { "type": "string" },
+                "key": { "type": "string" },
+                "maxConns": { "type": "integer", "minimum": 2, "maximum": 124 }
+              }
+            }
+          }
+        },
+        "graphRead": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "uri": { "type": "string" },
+            "database": { "type": "string" },
+            "maxConns": { "type": "integer", "minimum": 1, "maximum": 4 },
+            "auth": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "secretName": { "type": "string" },
+                "usernameKey": { "type": "string" },
+                "passwordKey": { "type": "string" }
+              }
+            }
+          }
+        },
+        "roleGrants": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "useHelmHooks": { "type": "boolean" },
+            "argocdPreSync": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "syncWave": { "type": "string", "pattern": "^-?[0-9]+$" },
+                "hookDeletePolicy": { "type": "string", "enum": ["BeforeHookCreation", "HookSucceeded", "HookFailed"] }
+              }
+            },
+            "createRoles": { "type": "boolean" },
+            "backoffLimit": { "type": "integer", "minimum": 0 },
+            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
+            "ttlSecondsAfterFinished": { "type": "integer", "minimum": 0 },
+            "serviceAccountName": { "type": "string" },
+            "annotations": { "type": "object" },
+            "podAnnotations": { "type": "object" },
+            "image": {
+              "type": "object",
+              "required": ["repository", "tag"],
+              "properties": {
+                "repository": { "type": "string", "minLength": 1 },
+                "tag": { "type": "string", "minLength": 1 }
+              }
+            },
+            "roles": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "read": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$" },
+                "authWrite": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$" },
+                "adminWrite": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$" },
+                "auditWrite": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$" }
+              }
+            },
+            "resources": { "type": "object" }
+          }
         },
         "drain": {
           "type": "object",
@@ -1638,7 +1793,6 @@
         "extraEnv": { "$ref": "#/definitions/secretEnv" },
         "extraVolumes": { "type": "array", "items": { "type": "object" } },
         "extraVolumeMounts": { "type": "array", "items": { "type": "object" } },
-        "connectionTuning": { "$ref": "#/definitions/connectionTuning" },
         "resources": { "type": "object" }
       }
     },

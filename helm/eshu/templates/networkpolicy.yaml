@@ -1,5 +1,18 @@
 {{- if .Values.networkPolicy.enabled }}
-{{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" true "name" (include "eshu.apiFullname" .) "component" "api" "selector" (include "eshu.apiSelectorLabels" .) "port" .Values.service.port "metrics" true "classes" (list "api" "semanticProviders" "extensions")) }}
+{{- $apiHeadless := .Values.api.headless }}
+{{- $apiCommit := default dict .Values.api.commitListener }}
+{{- $apiPort := .Values.service.port }}
+{{- $apiClasses := list "api" "semanticProviders" "extensions" }}
+{{- $apiSkipGraph := false }}
+{{- if $apiHeadless }}
+{{- $apiPort = ternary (default 8089 $apiCommit.port) nil (default false $apiCommit.enabled) }}
+{{- $apiClasses = list }}
+{{- $apiSkipGraph = true }}
+{{- end }}
+{{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" true "name" (include "eshu.apiFullname" .) "component" "api" "selector" (include "eshu.apiSelectorLabels" .) "port" $apiPort "metrics" true "classes" $apiClasses "skipGraph" $apiSkipGraph) }}
+{{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" .Values.extractedApi.enabled "name" (include "eshu.extractedApiFullname" .) "component" "extracted-api" "selector" (include "eshu.extractedApiSelectorLabels" .) "port" .Values.extractedApi.port "metrics" false "classes" (list "api" "semanticProviders" "extensions")) }}
+{{- $roleGrants := default dict .Values.extractedApi.roleGrants }}
+{{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" (default false $roleGrants.enabled) "name" (include "eshu.extractedApiRoleGrantsFullname" .) "component" "api-role-grants" "selector" (include "eshu.extractedApiRoleGrantsSelectorLabels" .) "metrics" false "classes" (list) "skipGraph" true) }}
 {{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" .Values.mcpServer.enabled "name" (include "eshu.mcpServerFullname" .) "component" "mcp-server" "selector" (include "eshu.mcpServerSelectorLabels" .) "port" 8080 "metrics" true "classes" (list "mcp" "semanticProviders" "extensions")) }}
 {{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" .Values.repoSync.enabled "name" (include "eshu.ingesterFullname" .) "component" "ingester" "selector" (include "eshu.ingesterSelectorLabels" .) "metrics" true "classes" (list "repoSync" "collectorProviders")) }}
 {{- include "eshu.networkPolicy.workload" (dict "root" . "enabled" .Values.resolutionEngine.enabled "name" (include "eshu.resolutionEngineFullname" .) "component" "resolution-engine" "selector" (include "eshu.resolutionEngineSelectorLabels" .) "metrics" true "classes" (list "semanticProviders")) }}

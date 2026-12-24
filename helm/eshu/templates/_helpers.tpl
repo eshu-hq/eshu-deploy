@@ -459,7 +459,19 @@ app.kubernetes.io/component: vault-live-collector
 {{- define "eshu.exposureBackendServiceName" -}}
 {{- if eq .backend "mcp" -}}
 {{- include "eshu.mcpServerFullname" .root -}}
+{{- else if .root.Values.api.headless -}}
+{{- include "eshu.extractedApiFullname" .root -}}
 {{- else -}}
 {{- include "eshu.fullname" .root -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.exposureBackendServicePort" -}}
+{{- if eq .backend "mcp" -}}
+8080
+{{- else if .root.Values.api.headless -}}
+{{- .root.Values.extractedApi.port -}}
+{{- else -}}
+{{- .root.Values.service.port -}}
 {{- end -}}
 {{- end -}}
