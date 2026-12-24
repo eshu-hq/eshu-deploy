@@ -104,7 +104,7 @@ legacy PVC while mounting fresh v1.3.3 storage. Use
 v1.3.3-compatible PVC; the chart rejects the legacy claim name.
 
 After the fresh volume is mounted, follow
-[Rebuild the graph from facts](../../operate/graph-rebuild-from-facts.md) from
+[Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md) from
 the preserved Postgres store. Cut over only after queues are terminal and
 required API/MCP graph truth passes. Roll back with the preserved old PVC or a
 fresh rebuild; never attach an older binary to a PVC modified by v1.3.3 without

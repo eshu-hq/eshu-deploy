@@ -44,4 +44,3 @@ link into them.
 - [Deploy To EKS](eks/index.md) — the EKS variant of the Helm path.
 - [Compatibility Matrix](compatibility-matrix.md) — tested version pairs.
 - [Rollout and Recovery](rollout-recovery.md) — releases and recovery.
-- [Seed Provenance](seed-provenance.md) — where these files came from.

@@ -60,7 +60,7 @@ loopback default. The default stdio path
 (`eshu mcp start --workspace-root <repo>`) is unaffected either way — it
 keeps its process/filesystem trust boundary and is never gated by credential
 configuration. See
-[Service Runtimes](../deployment/service-runtimes.md#mcp-http-transport-auth-breaking-change)
+[Service Runtimes](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/service-runtimes.md#mcp-http-transport-auth-breaking-change)
 for the full deployment-facing contract.
 
 ## Use the Compose MCP service
@@ -84,7 +84,7 @@ eshu mcp setup
 
 The command prints configuration text. Add it to your MCP client config, then
 restart the client. For Compose HTTP or deployed HTTP endpoints, use the URL and
-token guidance in [Connect MCP](../mcp/index.md).
+token guidance in [Connect MCP](https://github.com/eshu-hq/eshu/blob/main/docs/public/mcp/index.md).
 
 ## What to ask first
 
@@ -95,4 +95,4 @@ Start with concrete questions:
 - "Trace this service to its deployment manifests."
 - "What infrastructure does this workload use?"
 
-For more examples, see [Starter Prompts](../guides/starter-prompts.md).
+For more examples, see [Starter Prompts](https://github.com/eshu-hq/eshu/blob/main/docs/public/guides/starter-prompts.md).

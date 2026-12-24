@@ -3,10 +3,61 @@
 The shortest path to a running Eshu. Pick the row that matches where Eshu
 will live, and follow the linked guide. The detail lives there, not here.
 
+## What you need
+
+| Path | Tools | Backing services | Source checkouts |
+| --- | --- | --- | --- |
+| Helm, published chart | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | None. The chart and the `ghcr.io/eshu-hq/eshu` image are pre-built. |
+| Helm, from this repo | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | A clone of this repo. No `eshu` checkout. |
+| Docker Compose | Docker with Compose | Started for you as containers | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). |
+| Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. |
+
+Satellite repositories, such as extracted collectors, are never required for
+a first install. They ship as release images that you enable later through
+chart values; see
+[Run an extracted collector](../kubernetes/run-an-extracted-collector.md).
+
+## As a shared team service
+
+Read [Prerequisites](../kubernetes/prerequisites.md) and
+[Storage](../kubernetes/storage.md) first. You'll need a Postgres database
+and a Neo4j graph backend ready, because the chart installs neither for you.
+Then follow the [Helm Quickstart](../kubernetes/helm-quickstart.md), which
+covers the secrets and the `values.eshu.yaml` you'll write.
+
+With the published chart, no checkout is needed. Published versions are
+pre-releases, so always pass `--version`; the `version:` in
+[`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml) names the newest one:
+
+```bash
+export ESHU_CHART_VERSION="0.0.3-pre-release-57"
+helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
+  --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
+helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \
+  --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
+```
+
+From a clone of this repo, use `./helm/eshu` as the chart:
+
+```bash
+helm template eshu ./helm/eshu --namespace eshu -f values.eshu.yaml
+helm upgrade --install eshu ./helm/eshu --namespace eshu -f values.eshu.yaml
+```
+
+You're up when the render is clean, the schema Job completes, and the API
+rollout succeeds. On EKS, use the same install with the steps in
+[Deploy To EKS](../eks/index.md). With Argo CD, start from
+`gitops/argocd/base/` and read
+[Argo CD and GitOps](../kubernetes/argocd.md).
+
 ## On your laptop
 
-You need Docker and a checkout of `eshu`, because Compose builds from its
-`Dockerfile`:
+For a zero-credential look, run `eshu demo up` from
+[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+
+For the full stack, you need Docker, a clone of this repo, and a checkout of
+`eshu`, because Compose builds the Eshu services from its `Dockerfile`. There
+is no pre-built-image Compose path. Run this from the root of this repo:
 
 ```bash
 export ESHU_REPO_ROOT="/path/to/eshu"
@@ -20,29 +71,12 @@ lists the other Compose files and explains how to tell whether indexing
 finished. The [Run locally](../run-locally/index.md) page compares the local
 paths, including local binaries and local MCP.
 
-## As a shared team service
-
-Read [Prerequisites](../kubernetes/prerequisites.md) and
-[Storage](../kubernetes/storage.md) first. You'll need a Postgres database
-and a graph backend ready, because the chart installs neither for you. Then
-follow the [Helm Quickstart](../kubernetes/helm-quickstart.md). Render before
-you install:
-
-```bash
-helm template eshu ./helm/eshu -f values.eshu.yaml
-helm upgrade --install eshu ./helm/eshu --namespace eshu -f values.eshu.yaml
-```
-
-You're up when the render is clean, the schema Job completes, and the API
-rollout succeeds. On EKS, use the same install with the steps in
-[Deploy To EKS](../eks/index.md). With Argo CD, start from
-`gitops/argocd/base/` and read
-[Argo CD and GitOps](../kubernetes/argocd.md).
-
 ## Before you start
 
-- Copy what you need from [`.env.example`](../../.env.example), and change
-  every `change-me` password before you expose the stack.
+- Copy what you need from [`.env.example`](../../.env.example) into a `.env`
+  file, and change every `change-me` password before you expose the stack.
+  Compose does not read a `.env` at the root of this repo on its own; pass it
+  with `docker compose --env-file .env ...`.
 - New to Eshu itself? Learn what it does in
   [eshu](https://github.com/eshu-hq/eshu) first. This repo only runs it.
 - Want the shapes first? [Diagrams](../diagrams/README.md) draws both paths.

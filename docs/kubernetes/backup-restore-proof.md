@@ -127,7 +127,7 @@ unsafe to publish. It rejects:
    `POST /api/v0/admin/recover-generations` with `{"all_scopes": true}`, plus a
    `reason` and `idempotency_key`. Step by step, including when a graph wipe is
    required first, in
-   [Rebuild the graph from facts](../../operate/graph-rebuild-from-facts.md).
+   [Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md).
 4. Verify queue terminal state is zero.
 5. Compare restored readback against the expected source-of-truth summary.
 6. Capture one bounded API read, one bounded MCP read, and first-query status.

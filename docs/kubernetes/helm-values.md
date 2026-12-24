@@ -1,7 +1,7 @@
 # Helm Values
 
 Use this page to choose the right values page before editing
-`deploy/helm/eshu`. The chart source of truth is `values.yaml`,
+`helm/eshu`. The chart source of truth is `values.yaml`,
 `values.schema.json`, and `templates/`.
 
 ## Page Map
@@ -36,11 +36,11 @@ coordinator.
 ## Render Before Applying
 
 ```bash
-helm template eshu ./deploy/helm/eshu
-helm template eshu ./deploy/helm/eshu -f values.eshu.yaml
+helm template eshu ./helm/eshu
+helm template eshu ./helm/eshu -f values.eshu.yaml
 scripts/verify-hosted-security-posture.sh -f values.eshu.yaml
-helm lint ./deploy/helm/eshu
-helm lint ./deploy/helm/eshu -f values.eshu.yaml
+helm lint ./helm/eshu
+helm lint ./helm/eshu -f values.eshu.yaml
 ```
 
 ## Guardrails

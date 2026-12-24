@@ -22,9 +22,8 @@ You need:
 Eshu expects external storage:
 
 - Postgres for facts, queues, status, content, and recovery data
-- Neo4j for the chart's render-safe external graph default
-- NornicDB for the canonical production graph after you select
-  `env.ESHU_GRAPH_BACKEND=nornicdb` and acknowledge a verified immutable build
+- Neo4j for the graph. It is the chart default and the supported deployed
+  graph backend.
 
 The chart only creates the ingester workspace PVC by default. It can also
 create a single NornicDB Deployment and PVC when `nornicdb.enabled=true`, but

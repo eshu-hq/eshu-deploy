@@ -12,7 +12,7 @@ Bitbucket, or AWS freshness EventBridge deliveries. The bootstrap Job runs
 `eshu-bootstrap-data-plane` once per install or upgrade so individual runtime
 pods do not all re-run graph schema verification during rolling updates.
 Before enabling several collector families together, read
-[Collector And Reducer Readiness](../../reference/collector-reducer-readiness.md)
+[Collector And Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md)
 to check which collectors are implemented, which reducers can consume their
 facts, and which workflow-coordinator proof gates still apply.
 
@@ -49,7 +49,7 @@ Neo4j driver shape.
 
 Chart default selection is not the same as backend promotion. NornicDB has
 latest-main full-corpus evidence, and
-[Backend Conformance](../../reference/backend-conformance.md) records the
+[Backend Conformance](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/backend-conformance.md) records the
 schema-first proof path for the official alternative. The remaining promotional
 work is install-trust policy and broader host coverage.
 
@@ -64,7 +64,7 @@ Unsupported graph backends are not official.
    API/MCP readback, queue-state, and first-query evidence.
 5. [Runtime Parity Matrix](runtime-parity-matrix.md) for Compose, remote E2E
    Compose, and Helm service-contract checks.
-6. [Hosted Operations Runbook](../../operate/hosted-operations-runbook.md) for
+6. [Hosted Operations Runbook](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/hosted-operations-runbook.md) for
    Compose, API/MCP, Kubernetes, GitOps, and steady-state proof order.
 7. [Production Checklist](production-checklist.md) before exposing the service.
 8. [Collector Cutover Hygiene](collector-cutover-hygiene.md) when migrating

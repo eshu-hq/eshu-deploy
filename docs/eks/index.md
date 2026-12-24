@@ -68,7 +68,7 @@ kubectl -n eshu create secret generic github-app-credentials \
 ```
 
 For AWS Secrets Manager, start from
-`deploy/argocd/overlays/aws/externalsecret-examples.yaml` and replace the
+`gitops/argocd/overlays/aws/externalsecret-examples.yaml` and replace the
 SecretStore name, remote keys, and properties with your platform values.
 
 ## 3. Write Minimal EKS Values
@@ -142,7 +142,7 @@ NornicDB exists.
 ## 4. Render Before Installing
 
 ```bash
-helm template eshu ./deploy/helm/eshu \
+helm template eshu ./helm/eshu \
   --namespace eshu \
   -f values.eks.yaml
 ```
@@ -154,7 +154,7 @@ time.
 ## 5. Install
 
 ```bash
-helm upgrade --install eshu ./deploy/helm/eshu \
+helm upgrade --install eshu ./helm/eshu \
   --namespace eshu \
   -f values.eks.yaml
 ```
@@ -192,7 +192,7 @@ export ESHU_MCP_URL="https://mcp.eshu.internal.example.com"
 export ESHU_MCP_TOKEN="$ESHU_API_KEY"
 ```
 
-Then configure clients with [Connect MCP](../../mcp/index.md).
+Then configure clients with [Connect MCP](https://github.com/eshu-hq/eshu/blob/main/docs/public/mcp/index.md).
 
 ## 8. Add Optional Collectors
 
@@ -204,13 +204,13 @@ Start with:
 
 - [Collector and Webhook Values](../kubernetes/helm-collector-and-webhook-values.md)
 - [AWS Cloud Collector IAM Policy And IRSA Setup](../kubernetes/aws-collector-iam-policy.md)
-- [AWS Cloud Collector](../../services/collector-aws-cloud.md)
-- [AWS Collector Security And Config](../../services/collector-aws-cloud-security.md)
+- [AWS Cloud Collector](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud.md)
+- [AWS Collector Security And Config](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud-security.md)
 
 ## Production Gate
 
 Before a team depends on the deployment, finish the
 [Production Checklist](../kubernetes/production-checklist.md), then wire
-[Health Checks](../../operate/health-checks.md),
-[Telemetry](../../operate/telemetry.md), and the
-[Tuning Playbook](../../operate/tuning-playbook.md) into your runbook.
+[Health Checks](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/health-checks.md),
+[Telemetry](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/telemetry.md), and the
+[Tuning Playbook](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/tuning-playbook.md) into your runbook.

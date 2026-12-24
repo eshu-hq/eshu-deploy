@@ -1,9 +1,9 @@
 # Argo CD and GitOps
 
-Eshu ships Argo CD examples under `deploy/argocd`.
+Eshu ships Argo CD examples under `gitops/argocd`.
 
 ```text
-deploy/argocd/
+gitops/argocd/
 ├── base/
 │   ├── application.yaml
 │   ├── kustomization.yaml
@@ -21,7 +21,7 @@ deploy/argocd/
 ```
 
 The base points Argo CD at the Helm chart in
-`deploy/helm/eshu`. The AWS overlay adds EKS-oriented
+`helm/eshu`. The AWS overlay adds EKS-oriented
 settings such as IRSA annotations, ALB ingress values, and External Secrets
 examples.
 
@@ -63,16 +63,16 @@ build behind a long transaction outlasts it. Environment overlays use at
 least 3600 s. A deadline kill still leaves the schema safe for the next run
 to resume through migration receipts, the advisory-lock wait, and the
 invalid-index cleanup. If the xmin-precheck refuses to start, clear the
-holder per the [park-holder runbook](../../operate/park-holder-runbook.md)
+holder per the [park-holder runbook](https://github.com/eshu-hq/eshu/blob/main/docs/internal/runbooks/park-holder-runbook.md)
 and re-sync.
 
 Break-glass without ArgoCD: render the Job by hand and apply it as an
 unmanaged one-shot, then wait on the component label:
 
 ```bash
-helm template eshu ./deploy/helm/eshu \
-  -f deploy/argocd/base/values.yaml \
-  -f deploy/argocd/overlays/qa/values.yaml \
+helm template eshu ./helm/eshu \
+  -f gitops/argocd/base/values.yaml \
+  -f gitops/argocd/overlays/qa/values.yaml \
   --show-only templates/job-schema-bootstrap.yaml | kubectl apply -f -
 kubectl wait --for=condition=complete job \
   -l app.kubernetes.io/component=schema-bootstrap --timeout=3600s \
@@ -85,11 +85,11 @@ Run the GitOps preflight before a controller applies an overlay:
 
 ```bash
 scripts/verify-gitops-rendered-diff-preflight.sh \
-  --overlay deploy/argocd/overlays/aws \
+  --overlay gitops/argocd/overlays/aws \
   --values values.private.yaml
 ```
 
-The script renders `deploy/helm/eshu` with the Argo CD value files and any
+The script renders `helm/eshu` with the Argo CD value files and any
 private override file you pass. It fails before sync when the rendered shape
 contains placeholder values, an unpinned production image tag, an impossible
 Ingress/Gateway combination, chart-managed NornicDB with Helm-hook schema

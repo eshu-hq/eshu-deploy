@@ -27,8 +27,6 @@ the index above, and link it from the pull request that acts on it.
 
 ## Nearby records that are not ADRs
 
-- [Seed Provenance](../seed-provenance.md) records where these files came
-  from. It's a provenance note, not a decision record.
 - [Compatibility Matrix](../compatibility-matrix.md) records tested version
   pairs. It's a contract, updated as pairs are proven.
 - Eshu's own design decisions live with the core in

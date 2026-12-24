@@ -18,7 +18,7 @@ The verifier renders:
 - remote E2E profile collectors for Confluence, Jira, and PagerDuty;
 - remote E2E observability collectors for Grafana, Prometheus/Mimir, Loki, and
   Tempo;
-- `deploy/helm/eshu` with Prometheus `ServiceMonitor` resources enabled.
+- `helm/eshu` with Prometheus `ServiceMonitor` resources enabled.
 
 It fails when required services are missing, critical Postgres or graph
 environment wiring disappears, health or metrics probes disappear, Helm core
@@ -84,7 +84,7 @@ runtime-state proof, API/MCP readback, queue/completeness evidence, or
 operator-local collector runs.
 
 No-Regression Evidence: `scripts/test-verify-compose-helm-runtime-parity.sh`,
-`scripts/verify-compose-helm-runtime-parity.sh`, `helm lint deploy/helm/eshu`,
+`scripts/verify-compose-helm-runtime-parity.sh`, `helm lint helm/eshu`,
 the strict MkDocs build, and `git diff --check` validate the static parity
 matrix, verifier behavior, chart renderability, docs, and repository hygiene.
 
