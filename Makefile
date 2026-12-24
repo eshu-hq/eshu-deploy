@@ -9,7 +9,7 @@
 # helm, docker, kubectl is bootstrapped. Pinned downloads (actionlint,
 # kubeconform, kubectl) land in .tools/ (gitignored) on first run.
 
-.PHONY: ci ci-lint ci-charts ci-compose ci-manifests ci-go help
+.PHONY: ci ci-lint ci-charts ci-compose ci-manifests ci-go ci-role-grants-live help
 
 ci: ci-lint ci-charts ci-compose ci-manifests ci-go ## Run all PR lanes locally.
 
@@ -28,5 +28,10 @@ ci-manifests: ## kustomize builds + helm renders + pinned-schema kubeconform.
 ci-go: ## gofumpt, golangci-lint, 500-line cap, vet, tidy, govulncheck, Go suite with -race (pinned toolchain).
 	bash scripts/ci/go.sh
 
+# Requires ESHU_ROLE_GRANTS_LIVE_DSN pointing at a live PostgreSQL 18 superuser
+# instance (e.g. a throwaway `postgres:18-alpine` Docker container).
+ci-role-grants-live: ## live PostgreSQL 18 apply + idempotency + pg_catalog proof for role-grant SQL.
+	bash scripts/ci/role-grants-live.sh
+
 help: ## List targets.
-	@grep -E '^[a-z-]+: ## ' $(MAKEFILE_LIST) | sort | awk -F ': ## ' '{printf "%-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+: ## ' $(MAKEFILE_LIST) | sort | awk -F ': ## ' '{printf "%-20s %s\n", $$1, $$2}'

@@ -10,7 +10,7 @@ were legitimately skipped, so docs-only PRs merge without lane runs).
 | PR touches | Lanes |
 |---|---|
 | Docs only (`**/*.md` except `docs/run-locally/docker-compose.md`, `LICENSE`) | none; `ci-complete` succeeds |
-| `charts/**`, `helm/**` | `lint`, `charts` |
+| `charts/**`, `helm/**`, `scripts/render-api-role-grants.sh`, `scripts/ci/role-grants-live.sh` | `lint`, `charts`, `role-grants-live` |
 | `compose/**`, `docker-compose*.y*ml` | `lint`, `compose` |
 | `manifests/**`, `gitops/**`, `examples/**` | `lint`, `manifests` |
 | `**/*.sh` | `lint` (shellcheck) |
@@ -32,6 +32,9 @@ reason plus a linked open issue (see `.yamllint.yml` and `manifests.sh`).
 
 Run `make ci` before pushing. It needs: `python3` with
 `pip install "yamllint==1.37.1"`, `shellcheck`, `helm`, and `docker`.
+To run the live PostgreSQL 18 role-grant lane locally (`role-grants-live`),
+start a throwaway `postgres:18-alpine` container and run
+`ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:eshu@127.0.0.1:55432/postgres?sslmode=disable" make ci-role-grants-live`.
 Pinned downloads (actionlint, kubeconform, kubectl, the Go toolchain) and
 `go install`ed tools (golangci-lint, govulncheck) bootstrap into `.tools/` on
 first run. The go lane also needs a C compiler (`gcc`) for `go test -race`,
