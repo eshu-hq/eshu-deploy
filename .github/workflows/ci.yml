@@ -6,12 +6,14 @@
 # fails when a needed lane failed and passes when lanes were legitimately
 # skipped, so docs-only PRs merge with no lane runs). Pushes to main and the
 # weekly schedule run every lane. Lane bodies live in scripts/ci/*.sh, which
-# `make ci` also calls, so local runs judge with the same validators.
+# `make ci` (static PR lanes) and `make ci-role-grants-live` (DSN-gated live
+# PostgreSQL 18 lane) also call, so local runs judge with the same validators.
 #
 # Pinned actions (re-verify with git ls-remote when auditing; Dependabot
 # github-actions proposes bumps, weekly grouped):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+#   actions/setup-go v7.1.0              d8cbb8045d7f43706b9177cceb36c1f91a6644d5
 #   actions/setup-python v6.3.0          ece7cb06caefa5fff74198d8649806c4678c61a1
 #   azure/setup-helm v5.0.0              dda3372f752e03dde6b3237bc9431cdc2f7a02a2
 # Pinned tools (versions, tarball hashes, schema commit) live in
@@ -221,13 +223,14 @@ jobs:
         run: bash scripts/ci/go.sh
 
   role-grants-live:
-    # Live PostgreSQL 18 apply + idempotent re-run + script parity + pg_catalog
-    # privilege assertions for the rendered eshu-api role-grant ConfigMap in
-    # 3-role, 4-role audit-isolation, and custom-role modes.
+    # Live PostgreSQL 18 apply against Eshu's real migration schema
+    # (corebootstrap -disposable) + exact GRANT count pins (360/361) +
+    # diff -u Helm-vs-script parity + idempotent re-run + pg_catalog
+    # privilege assertions in 3-role, 4-role audit-isolation, and custom modes.
     if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
     needs: [changes]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     services:
@@ -246,9 +249,27 @@ jobs:
           --health-retries=12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: checkout eshu schema source (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: eshu-hq/eshu
+          ref: 495ec0002259b803b345587b56195fd5782e33f3
+          path: .eshu-schema
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: .eshu-schema/go/coreserve/go.mod
+          cache-dependency-path: .eshu-schema/go/coreserve/go.sum
       - uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2  # v5.0.0
         with:
           version: v4.2.3
+      - name: build eshu corebootstrap binary
+        run: |
+          (
+            cd .eshu-schema/go/coreserve
+            CGO_ENABLED=1 GOWORK=off GOFLAGS=-mod=readonly go build -o "${RUNNER_TEMP}/eshu-corebootstrap" ./internal/corebootstrap
+          )
       - name: ensure psql client
         run: |
           if ! command -v psql >/dev/null 2>&1; then
@@ -258,6 +279,7 @@ jobs:
       - name: role-grants-live
         env:
           ESHU_ROLE_GRANTS_LIVE_DSN: postgres://eshu:eshu-ci-role-grants@127.0.0.1:5432/postgres?sslmode=disable
+          ESHU_SCHEMA_BOOTSTRAP_CMD: 'ESHU_POSTGRES_DSN="$1" "${RUNNER_TEMP}/eshu-corebootstrap" -disposable'
         run: bash scripts/ci/role-grants-live.sh
 
   ci-complete:

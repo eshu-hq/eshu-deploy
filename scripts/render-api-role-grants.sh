@@ -83,7 +83,17 @@ else
   files+=("${sql_dir}/eshu_api_audit_folded.sql")
 fi
 
-cat "${files[@]}" | sed \
+{
+  first=true
+  for f in "${files[@]}"; do
+    if [[ "${first}" == true ]]; then
+      first=false
+    else
+      printf '\n'
+    fi
+    cat "${f}"
+  done
+} | sed \
   -e 's/-- Role: eshu_api_read/-- Role: __ESHU_ROLE_READ__/g' \
   -e 's/-- Role: eshu_api_auth_write/-- Role: __ESHU_ROLE_AUTH_WRITE__/g' \
   -e 's/-- Role: eshu_api_admin_write/-- Role: __ESHU_ROLE_ADMIN_WRITE__/g' \

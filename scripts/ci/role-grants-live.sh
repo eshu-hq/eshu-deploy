@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # role-grants-live lane: apply rendered eshu-api role-grant SQL to a live
-# PostgreSQL 18 server in 3-role, 4-role audit-isolation, and custom-role modes,
-# verify idempotent re-application, prove standalone script parity, and assert
-# live pg_catalog privileges.
+# PostgreSQL 18 server bootstrapped with Eshu's real production schema in
+# 3-role, 4-role audit-isolation, and custom-role modes, verify exact GRANT
+# counts (360 / 361), byte-for-byte Helm-vs-script parity (diff -u), idempotent
+# re-application, and live pg_catalog privileges.
 #
 # Usage:
 #   ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:pw@127.0.0.1:5432/postgres?sslmode=disable" \
+#   ESHU_SCHEMA_BOOTSTRAP_CMD='ESHU_POSTGRES_DSN="$1" /path/to/eshu-corebootstrap -disposable' \
 #     bash scripts/ci/role-grants-live.sh
 #
-# Optional environment variables:
+# Required environment variables:
+#   ESHU_ROLE_GRANTS_LIVE_DSN
+#     PostgreSQL 18 superuser DSN used to create/drop scratch databases and roles.
 #   ESHU_SCHEMA_BOOTSTRAP_CMD
-#     Shell command executed (via `bash -c`) with ESHU_TARGET_DB_DSN set to each
-#     scratch database DSN to populate target schemas/tables/sequences/functions.
-#     When unset (standalone eshu-deploy CI mode), target objects are synthesized
-#     deterministically from helm/eshu/files/api-role-grants/*.sql so the rendered
-#     SQL is proved live on PostgreSQL 18 for syntax, idempotency, and privilege
-#     boundaries. Object existence and column/index shape against Eshu's
-#     production DDL are additionally verified by upstream eshu-api#895
-#     (pgpools.Probe*) and local real-eshu schema proof runs.
+#     Shell command executed (via `bash -c <cmd> _ <target_dsn>`) for each
+#     scratch database with the target database DSN passed as $1,
+#     ESHU_TARGET_DB_DSN, and ESHU_POSTGRES_DSN. Must bootstrap Eshu's real
+#     schema (e.g., eshu's go/coreserve/internal/corebootstrap -disposable).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -26,14 +26,31 @@ cd "${repo_root}"
 command -v helm >/dev/null 2>&1 || { printf 'role-grants-live: helm is required (see CONTRIBUTING.md)\n' >&2; exit 1; }
 command -v psql >/dev/null 2>&1 || { printf 'role-grants-live: psql is required\n' >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { printf 'role-grants-live: python3 is required (see CONTRIBUTING.md)\n' >&2; exit 1; }
+command -v diff >/dev/null 2>&1 || { printf 'role-grants-live: diff is required\n' >&2; exit 1; }
 
 if [[ -z "${ESHU_ROLE_GRANTS_LIVE_DSN:-}" ]]; then
   cat >&2 <<'EOF'
 role-grants-live: ESHU_ROLE_GRANTS_LIVE_DSN is required (PostgreSQL 18 superuser DSN).
-Example with a throwaway container:
+Example with a throwaway container and eshu's corebootstrap:
+  (cd /path/to/eshu/go/coreserve && CGO_ENABLED=1 GOWORK=off GOFLAGS=-mod=readonly go build -o /tmp/eshu-corebootstrap ./internal/corebootstrap)
   docker run -d --name eshu-pg18-grants -e POSTGRES_USER=eshu -e POSTGRES_PASSWORD=eshu -p 127.0.0.1:55432:5432 postgres:18-alpine
-  ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:eshu@127.0.0.1:55432/postgres?sslmode=disable" bash scripts/ci/role-grants-live.sh
+  ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:eshu@127.0.0.1:55432/postgres?sslmode=disable" \
+    ESHU_SCHEMA_BOOTSTRAP_CMD='ESHU_POSTGRES_DSN="$1" /tmp/eshu-corebootstrap -disposable' \
+    bash scripts/ci/role-grants-live.sh
   docker rm -f eshu-pg18-grants
+EOF
+  exit 1
+fi
+
+if [[ -z "${ESHU_SCHEMA_BOOTSTRAP_CMD:-}" ]]; then
+  cat >&2 <<'EOF'
+role-grants-live: ESHU_SCHEMA_BOOTSTRAP_CMD is required (no synthetic DDL fallback).
+Build eshu's corebootstrap binary from eshu-hq/eshu (go/coreserve) and pass it
+with -disposable so grants are verified against Eshu's real migration schema:
+  (cd /path/to/eshu/go/coreserve && CGO_ENABLED=1 GOWORK=off GOFLAGS=-mod=readonly go build -o /tmp/eshu-corebootstrap ./internal/corebootstrap)
+  ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:eshu@127.0.0.1:55432/postgres?sslmode=disable" \
+    ESHU_SCHEMA_BOOTSTRAP_CMD='ESHU_POSTGRES_DSN="$1" /tmp/eshu-corebootstrap -disposable' \
+    bash scripts/ci/role-grants-live.sh
 EOF
   exit 1
 fi
@@ -145,105 +162,45 @@ with open(out_path, "w", encoding="utf-8") as out:
 PY
 }
 
-generate_synthetic_schema_sql() {
-  local out_file="$1"
-  python3 - "${repo_root}/helm/eshu/files/api-role-grants" "${out_file}" <<'PY'
-import glob
-import os
-import re
-import sys
-
-sql_dir, out_path = sys.argv[1], sys.argv[2]
-
-rx_schema = re.compile(r'^GRANT USAGE ON SCHEMA "([^"]+)" TO "([^"]+)";$')
-rx_func = re.compile(r'^GRANT EXECUTE ON FUNCTION "([^"]+)"\."([^"]+)"\(\) TO "([^"]+)";$')
-rx_seq = re.compile(r'^GRANT USAGE ON SEQUENCE "([^"]+)"\."([^"]+)" TO "([^"]+)";$')
-rx_table_cols = re.compile(r'^GRANT (?:SELECT|INSERT|UPDATE|DELETE) \(([^)]+)\) ON TABLE "([^"]+)"\."([^"]+)" TO "([^"]+)";$')
-rx_table_all = re.compile(r'^GRANT (?:SELECT|INSERT|UPDATE|DELETE) ON TABLE "([^"]+)"\."([^"]+)" TO "([^"]+)";$')
-
-schemas = set()
-tables = {}
-seqs = set()
-funcs = set()
-
-for path in sorted(glob.glob(os.path.join(sql_dir, "*.sql"))):
-    with open(path, encoding="utf-8") as fh:
-        for lineno, raw_line in enumerate(fh, 1):
-            line = raw_line.strip()
-            if not line or line.startswith("--"):
-                continue
-            if m := rx_schema.match(line):
-                schemas.add(m.group(1))
-            elif m := rx_func.match(line):
-                schemas.add(m.group(1))
-                funcs.add((m.group(1), m.group(2)))
-            elif m := rx_seq.match(line):
-                schemas.add(m.group(1))
-                seqs.add((m.group(1), m.group(2)))
-            elif m := rx_table_cols.match(line):
-                schemas.add(m.group(2))
-                cols = [c.strip().strip('"') for c in m.group(1).split(",")]
-                tables.setdefault((m.group(2), m.group(3)), set()).update(cols)
-            elif m := rx_table_all.match(line):
-                schemas.add(m.group(1))
-                tables.setdefault((m.group(1), m.group(2)), set())
-            else:
-                raise SystemExit(f"unparsed SQL statement in {path}:{lineno}: {line}")
-
-# PostgreSQL automatically defines system columns on every table; omitting them
-# from synthesized CREATE TABLE statements avoids "conflicts with a system column
-# name" while allowing GRANT SELECT ("xmax", ...) to bind to the real column.
-PG_SYSTEM_COLUMNS = {"tableoid", "cmax", "xmax", "cmin", "xmin", "ctid"}
-
-stmts = []
-for schema in sorted(schemas):
-    if schema != "public":
-        stmts.append(f'CREATE SCHEMA IF NOT EXISTS "{schema}";')
-
-for (schema, table) in sorted(tables):
-    cols = sorted(c for c in tables[(schema, table)] if c not in PG_SYSTEM_COLUMNS)
-    if not cols:
-        cols = ["id"]
-    col_defs = ", ".join(f'"{col}" text' for col in cols)
-    stmts.append(f'CREATE TABLE "{schema}"."{table}" ({col_defs});')
-
-for (schema, seq) in sorted(seqs):
-    stmts.append(f'CREATE SEQUENCE "{schema}"."{seq}";')
-
-for (schema, func) in sorted(funcs):
-    stmts.append(
-        f'CREATE FUNCTION "{schema}"."{func}"() RETURNS boolean '
-        f'LANGUAGE sql AS $$ SELECT true $$;'
-    )
-
-with open(out_path, "w", encoding="utf-8") as out:
-    out.write("\n".join(stmts) + "\n")
-
-print(
-    f"role-grants-live: synthesized schema DDL "
-    f"({len(schemas)} schemas, {len(tables)} tables, {len(seqs)} sequences, {len(funcs)} functions)"
-)
-PY
+assert_grant_count() {
+  local sql_file="$1" expected="$2" label="$3"
+  local actual
+  actual="$(awk '/^GRANT / {c++} END {print c+0}' "${sql_file}")"
+  if [[ "${actual}" -ne "${expected}" ]]; then
+    printf 'role-grants-live: FAIL (%s): expected %s GRANT statements, got %s\n' \
+      "${label}" "${expected}" "${actual}" >&2
+    exit 1
+  fi
 }
 
-synthetic_ddl="${tmp_dir}/synthetic-schema.sql"
-if [[ -z "${ESHU_SCHEMA_BOOTSTRAP_CMD:-}" ]]; then
-  generate_synthetic_schema_sql "${synthetic_ddl}"
-fi
+assert_sql_parity() {
+  local helm_sql="$1" script_sql="$2" label="$3"
+  if ! diff -u "${helm_sql}" "${script_sql}"; then
+    printf 'role-grants-live: FAIL (%s): Helm ConfigMap grants.sql diverged from scripts/render-api-role-grants.sh\n' \
+      "${label}" >&2
+    exit 1
+  fi
+}
 
 prepare_scratch_db() {
   local db_name="$1"
-  local target_dsn
+  local target_dsn mig_count
   PGOPTIONS="-c client_min_messages=warning" psql "${admin_dsn}" -v ON_ERROR_STOP=1 -q \
     -c "DROP DATABASE IF EXISTS \"${db_name}\" WITH (FORCE);"
   psql "${admin_dsn}" -v ON_ERROR_STOP=1 -q \
     -c "CREATE DATABASE \"${db_name}\";"
   target_dsn="$(db_dsn_for "${admin_dsn}" "${db_name}")"
-  if [[ -n "${ESHU_SCHEMA_BOOTSTRAP_CMD:-}" ]]; then
-    ESHU_TARGET_DB_DSN="${target_dsn}" bash -c "${ESHU_SCHEMA_BOOTSTRAP_CMD}"
-  else
-    psql "${target_dsn}" -v ON_ERROR_STOP=1 -q -f "${synthetic_ddl}"
+  ESHU_TARGET_DB_DSN="${target_dsn}" \
+    ESHU_POSTGRES_DSN="${target_dsn}" \
+    bash -c "${ESHU_SCHEMA_BOOTSTRAP_CMD}" _ "${target_dsn}"
+  mig_count="$(psql "${target_dsn}" -v ON_ERROR_STOP=1 -tAc \
+    "SELECT count(*) FROM public.eshu_schema_migrations;")"
+  if [[ -z "${mig_count}" || "${mig_count}" -le 0 ]]; then
+    printf 'role-grants-live: FAIL (%s): public.eshu_schema_migrations has %s rows after bootstrap\n' \
+      "${db_name}" "${mig_count:-0}" >&2
+    exit 1
   fi
+  printf 'role-grants-live: bootstrapped %s (%s migrations)\n' "${db_name}" "${mig_count}"
 }
 
 printf 'role-grants-live: %s\n' "$(helm version --short)"
@@ -258,20 +215,25 @@ for role in "${scratch_roles[@]}"; do
 done
 
 # ---------------------------------------------------------------------------
-# 1. 3-role default mode (folded governance_audit_events grants)
+# 1. 3-role default mode (folded governance_audit_events grants; 360 GRANTs)
 # ---------------------------------------------------------------------------
 printf 'role-grants-live: [1/3] 3-role mode (role_grants_3role)\n'
 prepare_scratch_db "role_grants_3role"
 dsn_3role="$(db_dsn_for "${admin_dsn}" "role_grants_3role")"
 sql_3role="${tmp_dir}/grants-3role.sql"
+script_3role="${tmp_dir}/script-3role.sql"
 render_configmap_sql "${sql_3role}" \
   --set extractedApi.roleGrants.enabled=true \
   --set extractedApi.roleGrants.createRoles=true
+bash scripts/render-api-role-grants.sh --create-roles > "${script_3role}"
+
+assert_grant_count "${sql_3role}" 360 "3-role helm"
+assert_grant_count "${script_3role}" 360 "3-role script"
+assert_sql_parity "${sql_3role}" "${script_3role}" "3-role"
 
 psql "${dsn_3role}" -v ON_ERROR_STOP=1 -q -f "${sql_3role}"
 psql "${dsn_3role}" -v ON_ERROR_STOP=1 -q -f "${sql_3role}"
-bash scripts/render-api-role-grants.sh --create-roles \
-  | psql "${dsn_3role}" -v ON_ERROR_STOP=1 -q
+psql "${dsn_3role}" -v ON_ERROR_STOP=1 -q -f "${script_3role}"
 
 psql "${dsn_3role}" -v ON_ERROR_STOP=1 -q <<'SQL'
 DO $$
@@ -345,26 +307,31 @@ BEGIN
   END IF;
 END $$;
 SQL
-printf 'role-grants-live: [1/3] 3-role mode passed (applied x2 + script parity + pg_catalog assertions)\n'
+printf 'role-grants-live: [1/3] 3-role mode passed (360 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
 
 # ---------------------------------------------------------------------------
-# 2. 4-role audit-isolated mode
+# 2. 4-role audit-isolated mode (361 GRANTs)
 # ---------------------------------------------------------------------------
 printf 'role-grants-live: [2/3] 4-role audit-isolated mode (role_grants_4role)\n'
 prepare_scratch_db "role_grants_4role"
 dsn_4role="$(db_dsn_for "${admin_dsn}" "role_grants_4role")"
 sql_4role="${tmp_dir}/grants-4role.sql"
+script_4role="${tmp_dir}/script-4role.sql"
 render_configmap_sql "${sql_4role}" \
   --set extractedApi.roleGrants.enabled=true \
   --set extractedApi.roleGrants.createRoles=true \
   --set extractedApi.postgres.secretName=eshu-api-postgres \
   --set extractedApi.drain.budgetSeconds=390 \
   --set extractedApi.postgres.auditWrite.enabled=true
+bash scripts/render-api-role-grants.sh --create-roles --audit-isolation > "${script_4role}"
+
+assert_grant_count "${sql_4role}" 361 "4-role helm"
+assert_grant_count "${script_4role}" 361 "4-role script"
+assert_sql_parity "${sql_4role}" "${script_4role}" "4-role"
 
 psql "${dsn_4role}" -v ON_ERROR_STOP=1 -q -f "${sql_4role}"
 psql "${dsn_4role}" -v ON_ERROR_STOP=1 -q -f "${sql_4role}"
-bash scripts/render-api-role-grants.sh --create-roles --audit-isolation \
-  | psql "${dsn_4role}" -v ON_ERROR_STOP=1 -q
+psql "${dsn_4role}" -v ON_ERROR_STOP=1 -q -f "${script_4role}"
 
 psql "${dsn_4role}" -v ON_ERROR_STOP=1 -q <<'SQL'
 DO $$
@@ -411,15 +378,16 @@ BEGIN
   END IF;
 END $$;
 SQL
-printf 'role-grants-live: [2/3] 4-role mode passed (applied x2 + script parity + pg_catalog assertions)\n'
+printf 'role-grants-live: [2/3] 4-role mode passed (361 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
 
 # ---------------------------------------------------------------------------
-# 3. Custom role names + 4-role audit-isolation mode
+# 3. Custom role names + 4-role audit-isolation mode (361 GRANTs)
 # ---------------------------------------------------------------------------
 printf 'role-grants-live: [3/3] custom-role mode (role_grants_custom)\n'
 prepare_scratch_db "role_grants_custom"
 dsn_custom="$(db_dsn_for "${admin_dsn}" "role_grants_custom")"
 sql_custom="${tmp_dir}/grants-custom.sql"
+script_custom="${tmp_dir}/script-custom.sql"
 render_configmap_sql "${sql_custom}" \
   --set extractedApi.roleGrants.enabled=true \
   --set extractedApi.roleGrants.createRoles=true \
@@ -430,17 +398,21 @@ render_configmap_sql "${sql_custom}" \
   --set extractedApi.roleGrants.roles.authWrite=cust_auth \
   --set extractedApi.roleGrants.roles.adminWrite=cust_admin \
   --set extractedApi.roleGrants.roles.auditWrite=cust_audit
-
-psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q -f "${sql_custom}"
-psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q -f "${sql_custom}"
 bash scripts/render-api-role-grants.sh \
   --create-roles \
   --audit-isolation \
   --read-role cust_read \
   --auth-write-role cust_auth \
   --admin-write-role cust_admin \
-  --audit-write-role cust_audit \
-  | psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q
+  --audit-write-role cust_audit > "${script_custom}"
+
+assert_grant_count "${sql_custom}" 361 "custom 4-role helm"
+assert_grant_count "${script_custom}" 361 "custom 4-role script"
+assert_sql_parity "${sql_custom}" "${script_custom}" "custom 4-role"
+
+psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q -f "${sql_custom}"
+psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q -f "${sql_custom}"
+psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q -f "${script_custom}"
 
 psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q <<'SQL'
 DO $$
@@ -507,6 +479,6 @@ BEGIN
   END LOOP;
 END $$;
 SQL
-printf 'role-grants-live: [3/3] custom-role mode passed (applied x2 + script parity + pg_catalog assertions)\n'
+printf 'role-grants-live: [3/3] custom-role mode passed (361 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
 
 printf 'role-grants-live: pass\n'

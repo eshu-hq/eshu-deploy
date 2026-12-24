@@ -22,7 +22,10 @@ were legitimately skipped, so docs-only PRs merge without lane runs).
 | `.github/workflows/**` | all lanes (proves a lane still passes) |
 | Push to `main` / weekly schedule | all lanes |
 
-Lane bodies live in `scripts/ci/*.sh`, called by both CI and `make ci`.
+Lane bodies live in `scripts/ci/*.sh`, called by CI and locally via `make ci`
+(all static PR lanes: `ci-lint`, `ci-charts`, `ci-compose`, `ci-manifests`,
+`ci-go`) plus `make ci-role-grants-live` (the separate DSN-gated live
+PostgreSQL 18 lane).
 There are no static gates: no lane compares the tree against a committed
 count, list, or parity file. Validation runs on the whole tree
 (no new-code-only mode); findings are fixed, and any exclusion states its
@@ -30,11 +33,13 @@ reason plus a linked open issue (see `.yamllint.yml` and `manifests.sh`).
 
 ## Local checks
 
-Run `make ci` before pushing. It needs: `python3` with
+Run `make ci` before pushing to execute every static PR lane (`ci-lint`,
+`ci-charts`, `ci-compose`, `ci-manifests`, `ci-go`). It needs: `python3` with
 `pip install "yamllint==1.37.1"`, `shellcheck`, `helm`, and `docker`.
-To run the live PostgreSQL 18 role-grant lane locally (`role-grants-live`),
-start a throwaway `postgres:18-alpine` container and run
-`ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:eshu@127.0.0.1:55432/postgres?sslmode=disable" make ci-role-grants-live`.
+The DSN-gated live PostgreSQL 18 lane (`ci-role-grants-live`) is not part of
+`make ci` and runs separately: build Eshu's `corebootstrap` binary from
+`go/coreserve`, start a throwaway `postgres:18-alpine` container, and run
+`ESHU_ROLE_GRANTS_LIVE_DSN="postgres://eshu:eshu@127.0.0.1:55432/postgres?sslmode=disable" ESHU_SCHEMA_BOOTSTRAP_CMD='ESHU_POSTGRES_DSN="$1" /tmp/eshu-corebootstrap -disposable' make ci-role-grants-live`.
 Pinned downloads (actionlint, kubeconform, kubectl, the Go toolchain) and
 `go install`ed tools (golangci-lint, govulncheck) bootstrap into `.tools/` on
 first run. The go lane also needs a C compiler (`gcc`) for `go test -race`,
