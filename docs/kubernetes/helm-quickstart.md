@@ -26,14 +26,14 @@ repository. Both commands below take the same values file.
 | This repository | `./helm/eshu` | A clone of `eshu-deploy` |
 
 Always pass `--version` with the OCI chart. Published versions are
-pre-releases such as `0.0.3-pre-release-57`, and without `--version` Helm
+pre-releases such as `0.0.3-pre-release-58`, and without `--version` Helm
 picks the newest stable version instead, which is an older chart. The
 `version:` field in [`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml) on
 `main` names the newest published chart. Chart versions are immutable; see
 [Rollout and Recovery](../rollout-recovery.md).
 
 ```bash
-export ESHU_CHART_VERSION="0.0.3-pre-release-57"  # version: in helm/eshu/Chart.yaml
+export ESHU_CHART_VERSION="0.0.3-pre-release-58"  # version: in helm/eshu/Chart.yaml
 helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
 ```
 

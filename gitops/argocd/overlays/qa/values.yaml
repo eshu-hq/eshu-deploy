@@ -29,3 +29,14 @@ schemaBootstrap:
   # transactions; a deadline kill still leaves the schema safe for the next
   # run to resume (receipts, advisory-lock waiters, invalid-index cleanup).
   activeDeadlineSeconds: 3600
+
+# Optional post-migration role-grant PreSync hook (syncWave "-5" runs strictly
+# after schemaBootstrap at "-10"):
+# extractedApi:
+#   roleGrants:
+#     enabled: true
+#     useHelmHooks: false
+#     argocdPreSync:
+#       enabled: true
+#       syncWave: "-5"
+#       hookDeletePolicy: BeforeHookCreation

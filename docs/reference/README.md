@@ -36,7 +36,7 @@ Set only what your path needs. The full list lives in
 
 | Name | When you need it | What it does |
 | --- | --- | --- |
-| `image.repository` / `image.tag` | Helm | The core Eshu image most workloads run. Defaults to `ghcr.io/eshu-hq/eshu` at `v0.0.3-pre-release-18`. Pin your own build for production. |
+| `image.repository` / `image.tag` | Helm | The core Eshu image most workloads run. Defaults to `ghcr.io/eshu-hq/eshu` at `0.0.3-pre-release-18`. Pin your own build for production. |
 | `contentStore.secretName` / `contentStore.dsnKey` | Helm | Names the Secret and key that hold your Postgres connection string. |
 | `neo4j.uri` | Helm | The Bolt address of your graph backend. The name is historical. Both graph options use this shape. |
 | `ESHU_GRAPH_BACKEND` | Helm, in `env` | Picks your graph backend. Set it with the matching database names from the quickstart. |

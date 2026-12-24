@@ -92,6 +92,14 @@ services:
     environment:
       <<: *demo_runtime_env
 
+  db-api-roles:
+    extends:
+      file: docker-compose.yaml
+      service: db-api-roles
+    environment:
+      PGPASSWORD: ${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}
+      ESHU_API_ROLE_PASSWORD: ${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}
+
   # One-shot: COPIES (not symlinks) each manifest-declared repo fixture into
   # the shared source corpus dir /data/corpus (ESHU_FILESYSTEM_ROOT), which
   # bootstrap-index then syncs into ESHU_REPOS_DIR. The filesystem discovery

@@ -86,6 +86,26 @@ api:
       mountPath: /run/secrets/eshu-scoped-tokens
       readOnly: true
 
+extractedApi:
+  enabled: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  extraVolumes:
+    - name: scoped-tokens
+      secret:
+        secretName: eshu-scoped-tokens
+        optional: true
+  extraVolumeMounts:
+    - name: scoped-tokens
+      mountPath: /run/secrets/eshu-scoped-tokens
+      readOnly: true
+
 mcpServer:
   enabled: true
   replicas: 1

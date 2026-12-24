@@ -100,6 +100,16 @@ services:
       # This auth-only topology intentionally has no bootstrap-index finalizer.
       ESHU_DEFER_CONTENT_SEARCH_INDEXES: "false"
 
+  db-api-roles:
+    extends:
+      file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
+      service: db-api-roles
+    environment:
+      PGPASSWORD: ${ESHU_E2E_POSTGRES_PASSWORD:-change-me}
+      ESHU_API_ROLE_PASSWORD: ${ESHU_E2E_POSTGRES_PASSWORD:-change-me}
+    volumes: !override
+      - ${ESHU_DEPLOY_CHECKOUT}/helm/eshu/files/api-role-grants:/sql:ro
+
   workspace-setup:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
@@ -128,6 +138,15 @@ services:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
       <<: *e2e_runtime_env
+      ESHU_API_READ_DSN: postgresql://eshu_api_read:${ESHU_E2E_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_AUTH_WRITE_DSN: postgresql://eshu_api_auth_write:${ESHU_E2E_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_ADMIN_WRITE_DSN: postgresql://eshu_api_admin_write:${ESHU_E2E_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_DRAIN_BUDGET: 390s
+      ESHU_API_UNIFIED_AUTH: "true"
+      ESHU_API_GRAPH_READ_URI: bolt://neo4j:7687
+      ESHU_API_GRAPH_READ_USERNAME: neo4j
+      ESHU_API_GRAPH_READ_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
+      ESHU_API_GRAPH_READ_DATABASE: neo4j
       # eshu-hq/eshu#9760: core must carry the SAME resource URI as the
       # mcp-server below. The satellite verifies a caller's JWT at the edge and
       # then forwards the verbatim Authorization header to core on tools/call;

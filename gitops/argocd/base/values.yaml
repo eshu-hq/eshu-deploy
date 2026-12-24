@@ -27,6 +27,11 @@ service:
   type: ClusterIP
 
 api:
+  headless: true
+  replicas: 1
+
+extractedApi:
+  enabled: true
   replicas: 1
 
 resolutionEngine:

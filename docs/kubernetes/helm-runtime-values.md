@@ -147,7 +147,7 @@ When enabled:
   `reducer-correlation`) plus the isolated maintenance Deployment. Because
   `eshu`'s 4+1 contract test pins this file ahead of additive reducer domains
   landing in core, pair this profile with an `eshu` core build newer than the
-  chart's default `v0.0.3-pre-release-18` image that includes
+  chart's default `0.0.3-pre-release-18` image that includes
   `terraform_state_cloud_materialization`, `dns_record_materialization`,
   `terraform_catalog_projection`, `cloudflare_resource_materialization`,
   `cloud_security_finding_materialization`,
@@ -315,7 +315,7 @@ because the collector ends a claim as terminal `invalid_config` without it.
 `coreVersion` is required because the v0.1.4 manifest declares
 `compatibleCore: ">=0.0.5 <0.2.0"`, and with no value the reconcile init container
 checks the version built into the image. The default `image.tag`,
-`v0.0.3-pre-release-18`, sorts below that range, and a commit-SHA tag is not a
+`0.0.3-pre-release-18`, sorts below that range, and a commit-SHA tag is not a
 semantic version, so install refuses both and the pod stays in `Init:Error`.
 Setting `coreVersion` to the default tag fails the same way. These values pass:
 
@@ -399,19 +399,58 @@ next-cycle source commits until maintenance commits or rolls back. Let a
 barrier epoch complete before changing `ingester.replicas`; shard-count changes
 while an epoch is open fail closed to protect graph truth.
 
-## Extracted API Graceful Drain
+## Standalone `eshu-api` (`extractedApi`) Pools, Role Grants, and Drain
 
-The extracted `eshu-api` edge (`extractedApi.enabled=true`; default `false`)
-drains on SIGTERM so in-flight requests, and the ledger keys they hold, finish
-before the pod exits. The chart supplies the three pieces Kubernetes owns
-(Refs eshu-hq/eshu-deploy#58; binary side eshu-hq/eshu-api#507).
+Standalone `eshu-api` (`extractedApi.enabled=true`, default `true`) serves
+`/api/*`, `/health`, `/readyz`, and `/metrics` beside headless `core-api`
+(`api.headless=true`, default `true`, which runs `/usr/local/bin/eshu-core-api`
+with Postgres and telemetry only, liveness on `/health`, zero Neo4j
+credentials, no `:8080` API Service, and an optional `:8089` CommitClaimFacts
+listener via `api.commitListener`).
+
+### Cohesive 3+1 Postgres Pools & Role Grants
+
+| Key | Default | Renders / Effect |
+| --- | --- | --- |
+| `extractedApi.postgres.secretName` | `""` | Shared Secret for `read`, `authWrite`, `adminWrite` (and `auditWrite` when enabled) |
+| `extractedApi.postgres.read.{secretName,key,maxConns}` | `""` / `read-dsn` / `12` (4..124) | `ESHU_API_READ_DSN` (`secretKeyRef`) + `ESHU_API_READ_MAX_CONNS` |
+| `extractedApi.postgres.authWrite.{secretName,key,maxConns}` | `""` / `auth-write-dsn` / `6` (2..124) | `ESHU_API_AUTH_WRITE_DSN` + `ESHU_API_AUTH_WRITE_MAX_CONNS` |
+| `extractedApi.postgres.adminWrite.{secretName,key,maxConns}` | `""` / `admin-write-dsn` / `4` (2..124) | `ESHU_API_ADMIN_WRITE_DSN` + `ESHU_API_ADMIN_WRITE_MAX_CONNS` |
+| `extractedApi.postgres.auditWrite.{enabled,secretName,key,maxConns}` | `false` / `""` / `audit-write-dsn` / `2` (2..124) | Optional 4th audit-isolation pool (`ESHU_API_AUDIT_WRITE_*`) |
+| `extractedApi.graphRead.{enabled,uri,database,maxConns,auth}` | `false` / `""` / `neo4j` / `4` (1..4) | `ESHU_API_GRAPH_READ_*` (requires effective `ESHU_GRAPH_BACKEND=neo4j`) |
+| `extractedApi.unifiedAuth` | `false` | `ESHU_API_UNIFIED_AUTH="true"` (requires `read` + `authWrite` pools) |
+| `extractedApi.roleGrants.enabled` | `false` | Renders `ConfigMap`/`Job` applying verbatim SQL (`helm/eshu/files/api-role-grants/*.sql`) at hook weight `-5` / ArgoCD syncWave `-5` |
+
+- `*_MAX_CONNS` is emitted strictly when the matching `*_DSN` is configured.
+  Summed `maxConns` across configured pools must not exceed `124`, and no two
+  pools may share a `(secretName, key)` login identity.
+- Setting retired `extractedApi.coreBaseURL`, any `^ESHU_API_[A-Z0-9_]+_COMPUTE$`
+  flag, or any retired per-lane `ESHU_API_*_{DSN,MAX_CONNS}` variable fails
+  render closed. `ESHU_API_UNIFIED_AUTH` is not a compute flag and remains
+  supported.
+- Out-of-band SQL provisioning: `scripts/render-api-role-grants.sh` emits the
+  exact 360-statement 3-role SQL (or 361-statement 4-role SQL with
+  `--audit-isolation`) for `psql -v ON_ERROR_STOP=1`.
+
+### Graceful Drain
+
+`eshu-api` drains on SIGTERM so in-flight requests and ledger keys finish
+before the pod exits (Refs eshu-hq/eshu-deploy#58, `#88`; binary side
+eshu-hq/eshu-api#507).
 
 | Key | Default | Renders |
 | --- | --- | --- |
 | `extractedApi.drain.readinessDelaySeconds` | `5` (0..60) | `ESHU_API_DRAIN_READINESS_DELAY="5s"` |
-| `extractedApi.drain.budgetSeconds` | `60` (57..600) | `ESHU_API_DRAIN_BUDGET="60s"` |
+| `extractedApi.drain.budgetSeconds` | `60` (57..600; **>= 387 with `adminWrite`**) | `ESHU_API_DRAIN_BUDGET="60s"` |
 | `extractedApi.terminationGracePeriodSeconds` | `null` (derived) | pod `terminationGracePeriodSeconds` |
 | `extractedApi.podDisruptionBudget.maxUnavailable` | `1` | `PodDisruptionBudget/eshu-extracted-api` |
+
+Whenever `ESHU_API_ADMIN_WRITE_DSN` is wired (via `extractedApi.postgres` or
+`extractedApi.extraEnv`), `eshu-api` raises its boot-enforced drain floor from
+`57s` to **`387s`** (`10s` read + `375s` long admin write + `2s` finalize).
+The chart fails render closed if `budgetSeconds < 387` with `adminWrite`
+configured — set `extractedApi.drain.budgetSeconds: 390` (deriving
+`terminationGracePeriodSeconds: 420`).
 
 Drain values are integer seconds, not Go duration strings, because Helm cannot
 do arithmetic on a duration. The bounds mirror the binary, so a bad value fails
@@ -440,8 +479,8 @@ period is computed from what the pod runs and not from a binary default. Setting
 `minAvailable: 1`. At the default single replica `minAvailable: 1` allows zero
 voluntary evictions, so a node drain never completes and invites a force-delete
 that skips the drain. `unhealthyPodEvictionPolicy: AlwaysAllow` lets a node
-drain evict pods that are running but not Ready, which this workload is whenever
-core is unreachable or `coreBaseURL` is unset. At one replica the budget is a
+drain evict pods that are running but not Ready (for example while Postgres
+pools or readiness checks are recovering). At one replica the budget is a
 no-op: the drain and the grace period protect the ledger keys, and the budget
 only bounds concurrent voluntary evictions at two or more replicas. Run
 `replicas >= 2` for real availability during a node drain.
@@ -542,13 +581,13 @@ and `labels` values.
 
 ## SSM Host Inventory Freshness (`ssmHostInventory`)
 
-`ssmHostInventory` configures the freshness bounds enforced by Eshu core when
+`ssmHostInventory` configures the freshness bounds enforced by Eshu when
 materializing and querying AWS SSM host inventory views (Refs
 `eshu-hq/eshu-deploy#80`, `eshu-hq/eshu#12453`). The chart renders all three
-variables onto core API (`eshu-api`), MCP server (`eshu-mcp-server`), and every
-resolution-engine Deployment (single Deployment, per-lane worker Deployments,
-and the singleton maintenance Deployment). `extractedApi` is an edge proxy only
-and does not receive these variables.
+variables onto standalone `eshu-api` (`eshu-extracted-api`), MCP server
+(`eshu-mcp-server`), and every resolution-engine Deployment (single Deployment,
+per-lane worker Deployments, and the singleton maintenance Deployment).
+Headless `core-api` serves no query routes and does not receive these variables.
 
 | Key | Default | Renders |
 | --- | --- | --- |

@@ -46,7 +46,7 @@ schema, graph schema, and worker behavior move together.
    need no migration.
 
 ```bash
-# Placeholders: use real release tags (they look like v0.0.3-pre-release-18).
+# Placeholders: use real release tags (OCI image tags omit leading v, e.g. 0.0.3-pre-release-18).
 FROM=<tag the cluster runs now>
 TO=<tag you are upgrading to>
 

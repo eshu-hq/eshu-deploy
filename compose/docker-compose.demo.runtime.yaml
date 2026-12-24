@@ -23,6 +23,10 @@ services:
       NEO4J_PASSWORD: ${ESHU_DEMO_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_READ_DSN: postgresql://eshu_api_read:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_AUTH_WRITE_DSN: postgresql://eshu_api_auth_write:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_ADMIN_WRITE_DSN: postgresql://eshu_api_admin_write:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
+      ESHU_API_DRAIN_BUDGET: 390s
       ESHU_HOME: /data/.eshu
       ESHU_REPOS_DIR: /data/repos
       ESHU_REPO_SOURCE_MODE: filesystem

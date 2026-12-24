@@ -52,8 +52,8 @@ The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 
 | Compose file or profile | What it starts | Use it when |
 | --- | --- | --- |
-| `docker-compose.yaml` | Default stack: NornicDB, Postgres, migration, workspace setup, bootstrap indexing, API, MCP, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
-| `docker-compose.neo4j.yml` | Neo4j compatibility stack. Includes the workflow-coordinator profile but not the default webhook profile. | You need Neo4j compatibility checks. |
+| `docker-compose.yaml` | Default stack: NornicDB, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, standalone `eshu` API (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`), headless `core-api`, MCP, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
+| `docker-compose.neo4j.yml` | Neo4j compatibility stack (also wires `ESHU_API_GRAPH_READ_*` on `eshu`, which is intentionally omitted on NornicDB stacks). Includes the workflow-coordinator profile but not the default webhook profile. | You need Neo4j compatibility checks. |
 | `docker-compose.telemetry.yml` | Jaeger, OpenTelemetry collector, and OTLP export settings. | You need local traces or metrics export. |
 | `--profile workflow-coordinator` | Adds the workflow coordinator to the default or Neo4j stack. | You are testing collector claims, scheduling, or control-plane behavior. |
 | `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default NornicDB stack. | You are testing webhook-driven freshness or external event ingestion locally. |

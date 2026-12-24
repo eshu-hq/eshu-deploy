@@ -50,7 +50,7 @@ guidance belong in the public Kubernetes docs.
   `kubernetes_topology_materialization`,
   `cloud_resource_ownership_correlation`,
   `gcp_iam_binding_read_model`, `work_item_read_model`); the chart's
-  default `v0.0.3-pre-release-18` image predates them.
+  default `0.0.3-pre-release-18` image predates them.
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
   Deployment (or solely onto `eshu-resolution-engine-maintenance` when
@@ -64,14 +64,14 @@ guidance belong in the public Kubernetes docs.
   the SSM host inventory freshness bounds (`maxCaptureAge: "24h"`,
   `maxCrossTypeSkew: "1h"`, `maxPlatformObservationAge: "72h"`) and renders
   `ESHU_SSM_HOST_MAX_CAPTURE_AGE`, `ESHU_SSM_HOST_MAX_CROSS_TYPE_SKEW`, and
-  `ESHU_SSM_HOST_MAX_PLATFORM_OBSERVATION_AGE` onto core API (`eshu-api`),
-  MCP server (`eshu-mcp-server`), and every resolution-engine Deployment
-  (single Deployment, per-lane worker Deployments, and singleton maintenance
-  Deployment; not `extractedApi`, which is an edge proxy). All three must be
+  `ESHU_SSM_HOST_MAX_PLATFORM_OBSERVATION_AGE` onto standalone `eshu-api`
+  (`eshu-extracted-api`), MCP server (`eshu-mcp-server`), and every
+  resolution-engine Deployment (single Deployment, per-lane worker Deployments,
+  and singleton maintenance Deployment; not headless `core-api`). All three must be
   positive Go durations and `maxCrossTypeSkew <= maxCaptureAge` (validated in
   both `values.schema.json` and `templates/validate.yaml`); raw overrides of
   `ESHU_SSM_HOST_MAX_*` in `env`, `api.{env,extraEnv}`,
-  `mcpServer.{env,extraEnv}`, or
+  `extractedApi.{env,extraEnv}`, `mcpServer.{env,extraEnv}`, or
   `resolutionEngine.{env,lanes[].env,maintenance.env}` fail closed. When
   upgrading from `<= 0.0.3-pre-release-52` with `helm upgrade --reuse-values`,
   use `--reset-then-reuse-values` (or pass all three `ssmHostInventory.*`
@@ -110,34 +110,48 @@ guidance belong in the public Kubernetes docs.
   `ESHU_SCOPED_TOKENS_FILE` at the mounted path. Only set
   `ESHU_SCOPED_TOKENS_FILE` once the Secret exists: a missing file makes the API
   fail closed at startup.
-- Extracted-image pins (Refs eshu-hq/eshu#9633, part of #6707; MCP cutover
-  eshu-hq/eshu#8873 and eshu-hq/eshu#9521 are both closed, so the staging
-  gate is gone):
-  A set `mcpServer.image` pin renders the extracted
-  `/eshu-mcp` entrypoint with `--core-base-url` args from
-  `mcpServer.coreBaseURL` (empty omits the flag and the binary fails
-  closed at startup). Empty (the default) falls back to
-  the shared monolith image and its `eshu mcp start --transport http`
-  command. `extractedApi`
-  (default `enabled: false`) renders the extracted-api Deployment and Service
-  only when enabled; its `image.repository`/`tag`/`digest` render
-  `repository:tag[@digest]`, and `coreBaseURL` feeds `eshu-api
-  --core-base-url` (empty fails closed at startup). The extracted binaries are
-  `/eshu-mcp` and `/eshu-api` with `--addr`/`--core-base-url` flags, not the
-  monolith `eshu mcp|api start` subcommands, and the extracted API probes are
-  `GET /health` (liveness) and `GET /readyz` (readiness). Enabling
-  `extractedApi` without `coreBaseURL` (cutover eshu-hq/eshu#9520) CrashLoops
-  by design rather than serving open.
-  When enabled, the extracted-api pod also drains on SIGTERM (Refs
-  eshu-hq/eshu-deploy#58): `extractedApi.drain.readinessDelaySeconds` (default
-  `5`) and `extractedApi.drain.budgetSeconds` (default `60`) render
-  `ESHU_API_DRAIN_READINESS_DELAY` and `ESHU_API_DRAIN_BUDGET`,
-  `terminationGracePeriodSeconds` is derived as delay + budget + 25 (`90` by
-  default; an explicit `extractedApi.terminationGracePeriodSeconds` below that
-  fails the render), and a `maxUnavailable: 1` PodDisruptionBudget bounds
-  concurrent evictions. There is no `preStop` sleep: the in-process readiness
-  delay covers endpoint propagation. See
-  `docs/kubernetes/helm-runtime-values.md`.
+- Headless `core-api` and standalone `extractedApi` (Refs
+  `eshu-hq/eshu-deploy#88`, `eshu-hq/eshu#13254`, `eshu-hq/eshu#13260`):
+  - `api.headless` defaults to `true`: `Deployment/<release>-api` runs
+    `/usr/local/bin/eshu-core-api --addr :8080` with Postgres and telemetry
+    only (zero Neo4j credentials, liveness on `GET /health`, readiness on
+    `GET /readyz`, no `:8080` API `Service`). Optional `:8089`
+    `CommitClaimFacts` intake is configured via `api.commitListener` (dark by
+    default; renders `Service/<release>-api-commit` and opens port `8089`
+    ingress when enabled).
+  - `extractedApi.enabled` defaults to `true`: `Deployment/<release>-extracted-api`
+    runs standalone `/eshu-api --addr :8080` (`--core-base-url` was removed in
+    ADR-0002 P8 and setting `extractedApi.coreBaseURL` fails render).
+    `Ingress`/`HTTPRoute` with `backend: api` route to
+    `Service/<release>-extracted-api`.
+  - Cohesive 3+1 Postgres pools (`extractedApi.postgres`, Refs
+    `eshu-hq/eshu-api#889`): configure `extractedApi.postgres.secretName` (or
+    per-pool `secretName`) to mount `ESHU_API_READ_DSN` (`maxConns: 12`, min 4),
+    `ESHU_API_AUTH_WRITE_DSN` (`maxConns: 6`, min 2), `ESHU_API_ADMIN_WRITE_DSN`
+    (`maxConns: 4`, min 2), and optional `ESHU_API_AUDIT_WRITE_DSN`
+    (`auditWrite.enabled: true`, `maxConns: 2`, min 2). Summed `maxConns` must
+    not exceed `124`; `*_MAX_CONNS` is emitted only when its matching `*_DSN` is
+    configured. Legacy `ESHU_API_*_COMPUTE` flags and legacy per-lane
+    `ESHU_API_*_{DSN,MAX_CONNS}` variables fail render (`ESHU_API_UNIFIED_AUTH`
+    is supported via `extractedApi.unifiedAuth`).
+  - Optional Neo4j graph reader (`extractedApi.graphRead`): wires
+    `ESHU_API_GRAPH_READ_*` (credentials via `secretKeyRef`, `maxConns` 1..4)
+    and fails render unless effective `ESHU_GRAPH_BACKEND=neo4j`.
+  - Optional post-migration role-grant Job (`extractedApi.roleGrants.enabled`,
+    default `false`): applies verbatim SQL from
+    `helm/eshu/files/api-role-grants/*.sql` (360 GRANTs in 3-role mode or 361
+    GRANTs in 4-role audit-isolation mode) after `schemaBootstrap` (`hook-weight:
+    "-5"` / ArgoCD `syncWave: "-5"`). Operators running SQL outside Helm can use
+    `scripts/render-api-role-grants.sh`.
+  - Graceful drain (Refs `eshu-hq/eshu-deploy#58`, `#88`):
+    `extractedApi.drain.readinessDelaySeconds` (default `5`) and
+    `extractedApi.drain.budgetSeconds` (default `60`; **must be `>= 387` when
+    `ESHU_API_ADMIN_WRITE_DSN` is wired — recommended `390`**) derive
+    `terminationGracePeriodSeconds` as `delay + budget + 25` (`90` at zero-DSN
+    defaults, `420` at `budgetSeconds: 390`). See
+    `docs/kubernetes/helm-runtime-values.md`.
+  - `mcpServer.image` pin renders `/eshu-mcp` with `--core-base-url` from
+    `mcpServer.coreBaseURL`; empty falls back to the shared core image.
 - Chart workload PodDisruptionBudgets (`pdb.yaml`,
   `pdb-component-extension-collector.yaml`, and
   `pdb-component-activation.yaml`; Refs eshu-hq/eshu-deploy#59) use
