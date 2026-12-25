@@ -725,7 +725,7 @@ services:
   webhook-satellite:
     profiles:
       - webhook
-    image: ${ESHU_WEBHOOK_IMAGE:-ghcr.io/eshu-hq/eshu-webhook:v0.1.0@sha256:7d03c22715183021cf0d0a4b50a1021f006f960d6860d8dcdf9b28c1b04d8786}
+    image: ${ESHU_WEBHOOK_IMAGE:-ghcr.io/eshu-hq/eshu-webhook:v0.2.0@sha256:63d7ffdea4af7dece9a4a124d7904de764adda5e5dcc63e560e4f2015d0efb53}
     restart: on-failure
     # No healthcheck: the image is distroless (no shell or curl). Readiness
     # is observed from outside via /readyz, which additionally probes the

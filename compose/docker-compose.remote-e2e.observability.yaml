@@ -151,12 +151,12 @@ services:
   # fresh root-owned named volume; the reconcile step hands ownership to the
   # runtime uid when the registry is ready.
   collector-loki-seed:
-    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
     profiles:
       - loki
     restart: "no"
     user: "0:0"
-    command: ["/usr/local/bin/collector", "seed", "--dest", "/components/runtime/remote-e2e-loki", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-loki@sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d"]
+    command: ["seed", "--dest", "/components/runtime/remote-e2e-loki", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e"]
     volumes:
       - loki_component_home:/components
 
@@ -174,7 +174,7 @@ services:
     environment:
       ESHU_COMPONENT_HOME: /components
       COMPONENT_ID: dev.eshu.collector.loki
-      COMPONENT_VERSION: 0.1.2
+      COMPONENT_VERSION: 0.2.0
       INSTANCE_ID: remote-e2e-loki
       MODE: scheduled
       CONFIG_PATH: /components/activations/remote-e2e-loki.yaml
@@ -231,6 +231,7 @@ services:
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.source_instance' --schema-version '1.0.0' --scope 'loki' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.observed_log_signal' --schema-version '1.0.0' --scope 'loki' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.observed_rule' --schema-version '1.0.0' --scope 'loki' --expires-in '8760h'
+        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.active_alert' --schema-version '1.0.0' --scope 'loki' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.coverage_warning' --schema-version '1.0.0' --scope 'loki' --expires-in '8760h'
         eshu component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
         raw="$$(eshu component list --component-home "$${home}" --json)"
@@ -351,12 +352,12 @@ services:
   # fresh root-owned named volume; the reconcile step hands ownership to the
   # runtime uid when the registry is ready.
   collector-tempo-seed:
-    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac
+    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1
     profiles:
       - tempo
     restart: "no"
     user: "0:0"
-    command: ["/usr/local/bin/collector", "seed", "--dest", "/components/runtime/remote-e2e-tempo", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-tempo@sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac"]
+    command: ["seed", "--dest", "/components/runtime/remote-e2e-tempo", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1"]
     volumes:
       - tempo_component_home:/components
 
@@ -374,7 +375,7 @@ services:
     environment:
       ESHU_COMPONENT_HOME: /components
       COMPONENT_ID: dev.eshu.collector.tempo
-      COMPONENT_VERSION: 0.1.3
+      COMPONENT_VERSION: 0.2.0
       INSTANCE_ID: remote-e2e-tempo
       MODE: scheduled
       CONFIG_PATH: /components/activations/remote-e2e-tempo.yaml
@@ -440,6 +441,7 @@ services:
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.source_instance' --schema-version '1.0.0' --scope 'tempo' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.observed_trace_signal' --schema-version '1.0.0' --scope 'tempo' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.coverage_warning' --schema-version '1.0.0' --scope 'tempo' --expires-in '8760h'
+        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'observability.service_graph_edge' --schema-version '1.0.0' --scope 'tempo' --expires-in '8760h'
         eshu component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
         raw="$$(eshu component list --component-home "$${home}" --json)"
         listed="$$(printf '%s' "$${raw}" | tr -d ' \n')"

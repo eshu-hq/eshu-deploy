@@ -62,7 +62,7 @@ x-collector-instances: &tier2_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:20e09b670b70ddf9afca34e33dbf3d6657d9d53b03d02ca02497ed9d337359d7",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -89,7 +89,7 @@ x-collector-instances: &tier2_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:f7228fa29cb812e1c38d6200258955716f9d675e9167d64b545ce5556bd3e",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -116,7 +116,7 @@ x-collector-instances: &tier2_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:34ada9782da28539a0b7247ce956c73600bb95bef1f5ba21f943cb755ea7e7d",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -143,7 +143,7 @@ x-collector-instances: &tier2_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:6929558882c1fbb9eef2ab95311b96574f6f32cd07b1794f3aaa00e1a1ad43ee",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -299,16 +299,16 @@ services:
   # concurrent writers corrupt it, so serialization is structural here,
   # not a slowdown workaround.
   collector-terraform-state-seed-a:
-    # Digest-pinned satellite release (Lane A tag 0.1.0-9288-payload,
-    # single-label in-cluster http amendment). ESHU_TFSTATE_SATELLITE_IMAGE
+    # Digest-pinned satellite release (0.1.0).
+    # ESHU_TFSTATE_SATELLITE_IMAGE
     # overrides the pin.
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     # Override the image's `--sdk-stdio` entrypoint: the seed subcommand
     # takes the collector binary itself as argv[0].
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-a", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-a", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
@@ -407,16 +407,16 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-b:
-    # Digest-pinned satellite release (Lane A tag 0.1.0-9288-payload,
-    # single-label in-cluster http amendment). ESHU_TFSTATE_SATELLITE_IMAGE
+    # Digest-pinned satellite release (0.1.0).
+    # ESHU_TFSTATE_SATELLITE_IMAGE
     # overrides the pin.
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     # Override the image's `--sdk-stdio` entrypoint: the seed subcommand
     # takes the collector binary itself as argv[0].
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-b", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-b", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
@@ -517,16 +517,16 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-d:
-    # Digest-pinned satellite release (Lane A tag 0.1.0-9288-payload,
-    # single-label in-cluster http amendment). ESHU_TFSTATE_SATELLITE_IMAGE
+    # Digest-pinned satellite release (0.1.0).
+    # ESHU_TFSTATE_SATELLITE_IMAGE
     # overrides the pin.
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     # Override the image's `--sdk-stdio` entrypoint: the seed subcommand
     # takes the collector binary itself as argv[0].
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-d", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-d", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
@@ -627,16 +627,16 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-e:
-    # Digest-pinned satellite release (Lane A tag 0.1.0-9288-payload,
-    # single-label in-cluster http amendment). ESHU_TFSTATE_SATELLITE_IMAGE
+    # Digest-pinned satellite release (0.1.0).
+    # ESHU_TFSTATE_SATELLITE_IMAGE
     # overrides the pin.
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     # Override the image's `--sdk-stdio` entrypoint: the seed subcommand
     # takes the collector binary itself as argv[0].
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-e", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-terraform-state-e", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
