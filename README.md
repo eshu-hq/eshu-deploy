@@ -60,6 +60,8 @@ described in [Run an extracted collector](docs/kubernetes/run-an-extracted-colle
 
 Just evaluating Eshu on a laptop? The fastest zero-credential path is
 `eshu demo up` in [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+Currently available only in the pinned `v0.0.3-pre-release-21` core binary
+(not in core `v0.1.0`, tracked in `eshu-hq/eshu#13290`).
 
 ### Shared service with the published Helm chart
 
@@ -105,7 +107,7 @@ root of this repo:
 ```bash
 export ESHU_REPO_ROOT="/path/to/eshu"
 docker compose -f compose/docker-compose.yaml up --build
-curl -sS http://localhost:8080/healthz
+curl -sS http://localhost:8080/health
 ```
 
 You're up when the API on port 8080 and the MCP server on port 8081 answer.
