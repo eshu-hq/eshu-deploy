@@ -95,7 +95,7 @@ helm template eshu "${chart_path}" \
     --set observability.prometheus.enabled=true \
     --set observability.prometheus.serviceMonitor.enabled=true >"${helm_rendered}"
 
-for service in nornicdb postgres db-migrate workspace-setup bootstrap-index eshu mcp-server ingester resolution-engine; do
+for service in neo4j postgres db-migrate workspace-setup bootstrap-index eshu mcp-server ingester resolution-engine; do
     require_line "${default_services}" "${service}" "missing default Compose service"
 done
 

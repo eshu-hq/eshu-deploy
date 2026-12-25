@@ -24,8 +24,10 @@ x-runtime-env: &remote_e2e_runtime_env
 services:
   nornicdb:
     extends:
-      file: docker-compose.yaml
+      file: docker-compose.live-backend-nornicdb.yml
       service: nornicdb
+    volumes: !override
+      - nornicdb_v132_data:/data
 
   postgres:
     extends:
@@ -80,7 +82,19 @@ services:
     extends:
       file: docker-compose.yaml
       service: db-migrate
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
     restart: on-failure
+    environment:
+      <<: *remote_e2e_runtime_env
+    depends_on: !override
+      nornicdb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
 
   db-api-roles:
     extends:
@@ -92,6 +106,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: workspace-setup
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
 
   projector:
     build:
@@ -120,6 +139,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: resolution-engine
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
     restart: on-failure
     environment:
       <<: *remote_e2e_runtime_env

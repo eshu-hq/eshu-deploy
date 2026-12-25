@@ -30,7 +30,7 @@ workloads stop rendering, or enabled Helm collector families lose
 | Runtime | Local Compose | Remote E2E Compose | Helm | Static parity contract |
 | --- | --- | --- | --- | --- |
 | Postgres | `postgres` service | `postgres` service | platform-owned external dependency | Compose must render Postgres; Helm values must wire `contentStore.dsn` and Postgres env. |
-| NornicDB or graph backend | `nornicdb` service by default | `nornicdb` service by default | external Neo4j by default; external or bundled NornicDB when explicitly selected and acknowledged | Compose and Helm must wire `ESHU_GRAPH_BACKEND`, `NEO4J_URI`, and graph database env together. |
+| NornicDB or graph backend | `neo4j` service by default | `nornicdb` service by default | external Neo4j by default; external or bundled NornicDB when explicitly selected and acknowledged | Compose and Helm must wire `ESHU_GRAPH_BACKEND`, `NEO4J_URI`, and graph database env together. |
 | Schema bootstrap | `db-migrate` one-shot | `db-migrate` one-shot | `schema-bootstrap` Job, usually Helm hook | Bootstrap must run before long-lived API, MCP, ingester, reducer, and collectors. |
 | Bootstrap index | `bootstrap-index` one-shot | `bootstrap-index` one-shot | operator-run helper, not steady-state chart workload | Compose validates initial indexing before hosted collector proof; Helm promotion uses API/MCP and queue readback instead. |
 | API | `eshu` service | `eshu` service | `Deployment/eshu-api` | Must expose health, metrics, Postgres, graph, and bounded read-surface wiring. |
@@ -66,7 +66,7 @@ workloads stop rendering, or enabled Helm collector families lose
 ## Intentional Differences
 
 - Helm does not install Postgres by default; Compose does.
-- Helm expects an external graph backend by default; Compose starts NornicDB.
+- Helm uses external Neo4j by default; local Compose starts `neo4j` by default, while the demo and remote-E2E Compose stacks retain `nornicdb`.
 - Helm schema bootstrap normally runs as a hook Job; Compose uses the
   `db-migrate` one-shot service.
 - `bootstrap-index` is a Compose/operator-run helper, not a steady-state Helm

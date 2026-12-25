@@ -9,7 +9,7 @@ will live, and follow the linked guide. The detail lives there, not here.
 | --- | --- | --- | --- |
 | Helm, published chart | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | None. The chart and the `ghcr.io/eshu-hq/eshu` image are pre-built. |
 | Helm, from this repo | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | A clone of this repo. No `eshu` checkout. |
-| Docker Compose | Docker with Compose | Started for you as containers | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). |
+| Docker Compose | Docker with Compose | Started for you as containers | A clone of this repo only. The default stack pulls published pre-built images; no `eshu` checkout is needed. |
 | Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. |
 
 Satellite repositories, such as extracted collectors, are never required for
@@ -57,17 +57,20 @@ For a zero-credential look, run `eshu demo up` from
 Currently available only in the pinned `v0.0.3-pre-release-21` core binary
 (not in core `v0.1.0`, tracked in `eshu-hq/eshu#13290`).
 
-For the full stack, you need Docker, a clone of this repo, and a checkout of
-`eshu`, because Compose builds the Eshu services from its `Dockerfile`. There
-is no pre-built-image Compose path. Run this from the root of this repo:
+For the full stack, you need Docker and a clone of this repo. The default
+stack pulls the published pre-built images, so there is nothing to compile
+and no second repository to clone. Point `ESHU_FILESYSTEM_HOST_ROOT` at a
+directory of repositories to index, then run this from the root of this repo:
 
 ```bash
-export ESHU_REPO_ROOT="/path/to/eshu"
-docker compose -f compose/docker-compose.yaml up --build
+export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
+docker compose -f compose/docker-compose.yaml up -d
 curl -sS http://localhost:8080/health
 ```
 
 You're up when the API on port 8080 and the MCP server on port 8081 answer.
+The MCP server speaks Streamable HTTP at `http://localhost:8081/mcp` (the
+legacy SSE transport remains available at `http://localhost:8081/sse`).
 Then follow the [Docker Compose guide](../run-locally/docker-compose.md). It
 lists the other Compose files and explains how to tell whether indexing
 finished. The [Run locally](../run-locally/index.md) page compares the local
