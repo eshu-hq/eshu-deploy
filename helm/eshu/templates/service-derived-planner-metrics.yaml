@@ -1,0 +1,25 @@
+{{- $dp := default dict .Values.derivedPlanner }}
+{{- if $dp.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "eshu.derivedPlannerMetricsServiceName" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: derived-planner
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "eshu.derivedPlannerSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    {{- if .Values.observability.prometheus.enabled }}
+    - name: metrics
+      port: {{ .Values.observability.prometheus.port }}
+      targetPort: metrics
+      protocol: TCP
+    {{- end }}
+{{- end }}

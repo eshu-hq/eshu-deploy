@@ -255,6 +255,7 @@ extension_values="${tmp_dir}/extension.yaml"
 cat >"${extension_values}" <<'YAML'
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
 networkPolicy:
   egress:
     mode: restricted
@@ -273,6 +274,7 @@ missing_values="${tmp_dir}/missing-policy.yaml"
 cat >"${missing_values}" <<'YAML'
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
 confluenceCollector:
   enabled: true
   baseUrl: https://confluence.example.com
@@ -316,6 +318,7 @@ revoked_values="${tmp_dir}/revoked-extension.yaml"
 cat >"${revoked_values}" <<'YAML'
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
 networkPolicy:
   egress:
     mode: restricted

@@ -1,4 +1,5 @@
 {{- define "eshu.renderTerraformStateCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "terraformStateCollector.collectorInstances must contain at least one instance when terraformStateCollector.enabled=true" .Values.terraformStateCollector.collectorInstances | toJson | quote }}
 - name: ESHU_TFSTATE_COLLECTOR_INSTANCE_ID
@@ -38,6 +39,7 @@
 {{- end -}}
 
 {{- define "eshu.renderAWSCloudCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "awsCloudCollector.collectorInstances must contain at least one instance when awsCloudCollector.enabled=true" .Values.awsCloudCollector.collectorInstances | toJson | quote }}
 - name: ESHU_AWS_COLLECTOR_INSTANCE_ID
@@ -69,6 +71,7 @@
 {{- end -}}
 
 {{- define "eshu.renderGCPCloudCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "gcpCloudCollector.collectorInstances must contain at least one instance when gcpCloudCollector.enabled=true" .Values.gcpCloudCollector.collectorInstances | toJson | quote }}
 - name: ESHU_GCP_COLLECTOR_INSTANCE_ID
@@ -93,6 +96,7 @@
 {{- end -}}
 
 {{- define "eshu.renderPackageRegistryCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "packageRegistryCollector.collectorInstances must contain at least one instance when packageRegistryCollector.enabled=true" .Values.packageRegistryCollector.collectorInstances | toJson | quote }}
 - name: ESHU_PACKAGE_REGISTRY_COLLECTOR_INSTANCE_ID
@@ -117,6 +121,7 @@
 {{- end -}}
 
 {{- define "eshu.renderSBOMAttestationCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "sbomAttestationCollector.collectorInstances must contain at least one instance when sbomAttestationCollector.enabled=true" .Values.sbomAttestationCollector.collectorInstances | toJson | quote }}
 - name: ESHU_SBOM_ATTESTATION_COLLECTOR_INSTANCE_ID
@@ -141,6 +146,7 @@
 {{- end -}}
 
 {{- define "eshu.renderSecurityAlertCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "securityAlertCollector.collectorInstances must contain at least one instance when securityAlertCollector.enabled=true" .Values.securityAlertCollector.collectorInstances | toJson | quote }}
 - name: ESHU_SECURITY_ALERT_COLLECTOR_INSTANCE_ID
@@ -165,6 +171,7 @@
 {{- end -}}
 
 {{- define "eshu.renderCICDRunCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "cicdRunCollector.collectorInstances must contain at least one instance when cicdRunCollector.enabled=true" .Values.cicdRunCollector.collectorInstances | toJson | quote }}
 - name: ESHU_CICD_RUN_COLLECTOR_INSTANCE_ID
@@ -189,6 +196,7 @@
 {{- end -}}
 
 {{- define "eshu.renderPagerDutyCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "pagerDutyCollector.collectorInstances must contain at least one instance when pagerDutyCollector.enabled=true" .Values.pagerDutyCollector.collectorInstances | toJson | quote }}
 - name: ESHU_PAGERDUTY_COLLECTOR_INSTANCE_ID
@@ -213,6 +221,7 @@
 {{- end -}}
 
 {{- define "eshu.renderGrafanaCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "grafanaCollector.collectorInstances must contain at least one instance when grafanaCollector.enabled=true" .Values.grafanaCollector.collectorInstances | toJson | quote }}
 - name: ESHU_GRAFANA_COLLECTOR_INSTANCE_ID
@@ -237,6 +246,7 @@
 {{- end -}}
 
 {{- define "eshu.renderPrometheusMimirCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "prometheusMimirCollector.collectorInstances must contain at least one instance when prometheusMimirCollector.enabled=true" .Values.prometheusMimirCollector.collectorInstances | toJson | quote }}
 - name: ESHU_PROMETHEUS_MIMIR_COLLECTOR_INSTANCE_ID
@@ -321,6 +331,7 @@
 {{- end -}}
 
 {{- define "eshu.renderJiraCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "jiraCollector.collectorInstances must contain at least one instance when jiraCollector.enabled=true" .Values.jiraCollector.collectorInstances | toJson | quote }}
 - name: ESHU_JIRA_COLLECTOR_INSTANCE_ID
@@ -383,6 +394,7 @@
 {{- end -}}
 
 {{- define "eshu.renderVaultLiveCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "vaultLiveCollector.collectorInstances must contain at least one instance when vaultLiveCollector.enabled=true" .Values.vaultLiveCollector.collectorInstances | toJson | quote }}
 - name: ESHU_VAULT_LIVE_COLLECTOR_INSTANCE_ID
@@ -414,6 +426,7 @@
 {{- end -}}
 
 {{- define "eshu.renderScannerWorkerEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_COLLECTOR_INSTANCES_JSON
   value: {{ required "scannerWorker.collectorInstances must contain at least one instance when scannerWorker.enabled=true" .Values.scannerWorker.collectorInstances | toJson | quote }}
 - name: ESHU_SCANNER_WORKER_INSTANCE_ID

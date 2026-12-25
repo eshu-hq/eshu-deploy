@@ -1,4 +1,9 @@
 {{- if .Values.workflowCoordinator.enabled }}
+{{- $wc := .Values.workflowCoordinator }}
+{{- $adminPort := int (default 8082 $wc.adminPort) }}
+{{- $activationsMode := include "eshu.componentActivationsMode" . }}
+{{- $legacyExtensionMode := and (not $activationsMode) .Values.componentExtensionCollector.enabled }}
+{{- $staticConfigMapMode := and (not $activationsMode) (not $legacyExtensionMode) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,8 +12,8 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: workflow-coordinator
 spec:
-  replicas: {{ .Values.workflowCoordinator.replicas }}
-  revisionHistoryLimit: {{ .Values.workflowCoordinator.revisionHistoryLimit }}
+  replicas: {{ $wc.replicas }}
+  revisionHistoryLimit: {{ $wc.revisionHistoryLimit }}
   selector:
     matchLabels:
       {{- include "eshu.workflowCoordinatorSelectorLabels" . | nindent 6 }}
@@ -19,11 +24,13 @@ spec:
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- if or .Values.podAnnotations (include "eshu.componentActivationsMode" .) }}
+      {{- if or .Values.podAnnotations $activationsMode $staticConfigMapMode }}
       annotations:
-        {{- if include "eshu.componentActivationsMode" . }}
+        {{- if $activationsMode }}
         checksum/component-activations: {{ include "eshu.componentActivationsChecksum" . | quote }}
         checksum/workflow-coordinator-reconcile: {{ include "eshu.workflowCoordinatorReconcileChecksum" . | quote }}
+        {{- else if $staticConfigMapMode }}
+        checksum/workflow-coordinator-instances: {{ include "eshu.workflowCoordinatorInstancesChecksum" . | quote }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -45,47 +52,82 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if include "eshu.componentActivationsMode" . }}
+      {{- if $activationsMode }}
       initContainers:
         {{- include "eshu.workflowCoordinatorActivationInitContainers" . | nindent 8 }}
-      {{- end }}
-      containers:
-        - name: workflow-coordinator
+      {{- else if $legacyExtensionMode }}
+      initContainers:
+        - name: export-instances
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/usr/local/bin/eshu-workflow-coordinator"]
-          securityContext:
-            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              exec eshu component export-instances \
+                --component-home "${ESHU_COMPONENT_HOME}" \
+                --static-instances-env ESHU_COLLECTOR_INSTANCES_JSON \
+                --out /config/instances.json \
+                --trust-mode "${ESHU_COMPONENT_TRUST_MODE:-allowlist}" \
+                ${ESHU_COMPONENT_ALLOW_IDS:+--allow-id "${ESHU_COMPONENT_ALLOW_IDS}"} \
+                ${ESHU_COMPONENT_ALLOW_PUBLISHERS:+--allow-publisher "${ESHU_COMPONENT_ALLOW_PUBLISHERS}"} \
+                ${ESHU_COMPONENT_REVOKE_IDS:+--revoke-id "${ESHU_COMPONENT_REVOKE_IDS}"} \
+                ${ESHU_COMPONENT_REVOKE_PUBLISHERS:+--revoke-publisher "${ESHU_COMPONENT_REVOKE_PUBLISHERS}"}
           env:
             - name: ESHU_HOME
               value: /tmp/.eshu
             - name: HOME
               value: /tmp
-            - name: PYTHONUNBUFFERED
-              value: "1"
-            {{- include "eshu.renderContentStoreEnv" . | nindent 12 }}
-            {{- include "eshu.renderConnectionTuningEnv" .Values.workflowCoordinator.connectionTuning | nindent 12 }}
-            {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "workflow-coordinator") | nindent 12 }}
-            {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             - name: ESHU_COLLECTOR_INSTANCES_JSON
-              value: {{ toJson .Values.workflowCoordinator.collectorInstances | quote }}
-            - name: ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE
-              value: {{ .Values.workflowCoordinator.deploymentMode | quote }}
-            - name: ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED
-              value: {{ ternary "true" "false" .Values.workflowCoordinator.claimsEnabled | quote }}
-            {{- if .Values.componentExtensionCollector.enabled }}
+              value: {{ toJson $wc.collectorInstances | quote }}
             {{- include "eshu.renderComponentExtensionPolicyEnv" . | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.initContainerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: workflow-coordinator-config
+              mountPath: /config
+            {{- with $wc.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
-            {{- include "eshu.renderEnvMaps" (list .Values.env .Values.workflowCoordinator.env) | nindent 12 }}
+      {{- end }}
+      containers:
+        - name: workflow-coordinator
+          image: "{{ include "eshu.workflowCoordinatorImage" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/workflow-coordinator"]
+          args:
+            - {{ printf "--admin-listen=:%d" $adminPort | quote }}
+            - {{ printf "--deployment-mode=%s" $wc.deploymentMode | quote }}
+            - {{ printf "--claims-enabled=%s" (ternary "true" "false" $wc.claimsEnabled) | quote }}
+            - "--instances-file=/config/instances.json"
+            {{- with $wc.reconcileInterval }}
+            - {{ printf "--reconcile-interval=%s" . | quote }}
+            {{- end }}
+            {{- with $wc.runReconcileInterval }}
+            - {{ printf "--run-reconcile-interval=%s" . | quote }}
+            {{- end }}
+            {{- with $wc.reapInterval }}
+            - {{ printf "--reap-interval=%s" . | quote }}
+            {{- end }}
+            {{- with $wc.scanInterval }}
+            - {{ printf "--scan-interval=%s" . | quote }}
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          env:
+            - name: WORKFLOW_COORDINATOR_CLAIM_PLANE_URL
+              value: {{ include "eshu.workflowClaimPlaneURL" . | quote }}
+            {{- include "eshu.renderEnvMap" (default dict $wc.env) | nindent 12 }}
+            {{- with $wc.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           ports:
             - name: http
-              containerPort: 8080
+              containerPort: {{ $adminPort }}
               protocol: TCP
-            {{- if .Values.observability.prometheus.enabled }}
-            - name: metrics
-              containerPort: {{ .Values.observability.prometheus.port }}
-              protocol: TCP
-            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
@@ -99,26 +141,34 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 15
           resources:
-            {{- toYaml .Values.workflowCoordinator.resources | nindent 12 }}
+            {{- toYaml $wc.resources | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-            {{- if include "eshu.componentActivationsMode" . }}
-            {{- include "eshu.componentActivationVolumeMounts" (dict "root" . "readOnlyHome" true) | nindent 12 }}
-            {{- end }}
-            {{- with .Values.workflowCoordinator.extraVolumeMounts }}
+            - name: workflow-coordinator-config
+              mountPath: /config
+              readOnly: true
+            {{- with $wc.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
-        {{- if include "eshu.componentActivationsMode" . }}
+        {{- if $staticConfigMapMode }}
+        - name: workflow-coordinator-config
+          configMap:
+            name: {{ include "eshu.workflowCoordinatorInstancesConfigMapName" . }}
+        {{- else }}
+        - name: workflow-coordinator-config
+          emptyDir: {}
+        {{- end }}
+        {{- if $activationsMode }}
         {{- include "eshu.componentActivationVolumes" . | nindent 8 }}
         - name: workflow-coordinator-reconcile
           configMap:
             name: {{ include "eshu.workflowCoordinatorReconcileConfigMapName" . }}
         {{- end }}
-        {{- with .Values.workflowCoordinator.extraVolumes }}
+        {{- with $wc.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
 {{- end }}

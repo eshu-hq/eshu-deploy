@@ -65,6 +65,40 @@ spec:
       {{- include "eshu.workflowCoordinatorSelectorLabels" . | nindent 6 }}
 ---
 {{- end }}
+{{- $workflowClaimPlane := default dict .Values.workflowClaimPlane }}
+{{- if $workflowClaimPlane.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "eshu.workflowClaimPlaneFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workflow-claim-plane
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "eshu.workflowClaimPlaneSelectorLabels" . | nindent 6 }}
+---
+{{- end }}
+{{- $derivedPlanner := default dict .Values.derivedPlanner }}
+{{- if $derivedPlanner.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "eshu.derivedPlannerFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: derived-planner
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "eshu.derivedPlannerSelectorLabels" . | nindent 6 }}
+---
+{{- end }}
 {{- $webhookSatellite := default dict .Values.webhookSatellite }}
 {{- if $webhookSatellite.enabled }}
 apiVersion: policy/v1

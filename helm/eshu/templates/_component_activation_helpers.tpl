@@ -94,6 +94,7 @@ secret.
 {{- $activation := .activation -}}
 {{- $values := $root.Values.componentExtensionCollector -}}
 {{- include "eshu.renderComponentExtensionPolicyEnv" $root }}
+{{- include "eshu.renderComponentExtensionCutoverEnv" (dict "root" $root "componentId" $activation.componentId "componentVersion" $activation.componentVersion) }}
 - name: ESHU_COMPONENT_COLLECTOR_INSTANCE_ID
   value: {{ $activation.instanceId | quote }}
 - name: ESHU_COMPONENT_COLLECTOR_OWNER_ID

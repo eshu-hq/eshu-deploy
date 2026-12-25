@@ -456,3 +456,4 @@
 {{- fail "confluenceCollector credentials require bearerTokenKey or both emailKey and apiTokenKey" -}}
 {{- end -}}
 {{- end -}}
+{{- include "eshu.validate.workflowSatellite" . -}}

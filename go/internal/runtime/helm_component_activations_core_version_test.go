@@ -66,12 +66,12 @@ func TestHelmComponentActivationReconcilePassesCoreVersion(t *testing.T) {
 				t.Fatalf("ESHU_COMPONENT_CORE_VERSION = %v, want 0.1.0", got)
 			}
 		}
-		// The runtimes that load the installed component check the same range,
-		// so the worker and the coordinator must carry the same version.
+		// The worker runtime and coordinator reconcile init container install
+		// and verify components, so both must carry the same core version.
 		worker := requireHelmManifest(t, manifests, "Deployment", "eshu-cx-pagerduty-a")
 		assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, worker, "component-extension-collector")), "ESHU_COMPONENT_CORE_VERSION", "0.1.0")
 		coordinator := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
-		assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, coordinator, "workflow-coordinator")), "ESHU_COMPONENT_CORE_VERSION", "0.1.0")
+		assertHelmLiteralEnv(t, helmEnvByName(requireHelmInitContainer(t, coordinator, "reconcile-activations")), "ESHU_COMPONENT_CORE_VERSION", "0.1.0")
 	})
 
 	t.Run("unset", func(t *testing.T) {

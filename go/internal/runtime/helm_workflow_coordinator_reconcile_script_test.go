@@ -56,6 +56,9 @@ case "$2" in
     printf 'enabled %s\n' "${inst}"
     exit 0
     ;;
+  export-instances)
+    exit "${STUB_EXPORT_EXIT:-0}"
+    ;;
 esac
 `
 
@@ -199,6 +202,10 @@ func wantCoordinatorReconcileCalls(homeDir, revokeFlags string) []string {
 		installCall("jira-b"),
 		listCall,
 		enableCall(scriptJiraID, "jira-b"),
+		"component export-instances --component-home " + homeDir +
+			" --static-instances-env ESHU_COLLECTOR_INSTANCES_JSON --out /config/instances.json" +
+			" --trust-mode allowlist --allow-id " + scriptPagerDutyID + "," + scriptJiraID +
+			" --allow-publisher example" + revokeFlags,
 	}
 }
 

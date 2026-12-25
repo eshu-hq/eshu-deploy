@@ -44,6 +44,7 @@ neo4j:
     secretName: ""
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   extraVolumes:
@@ -62,6 +63,10 @@ componentExtensionCollector:
   allowIds: dev.eshu.examples.pagerduty
   allowPublishers: eshu-hq
   extensionEgressPolicyJSON: '{"mode":"restricted","extensions":[{"component_id":"dev.eshu.examples.pagerduty","decision":"allow"}]}'
+  cutover:
+    enabled: true
+    producerId: dev.eshu.examples.pagerduty
+    producerVersion: 0.1.0
   extraVolumes:
     - name: component-registry
       persistentVolumeClaim:
@@ -154,6 +159,7 @@ func TestHelmComponentAndOptionalPDBsAllowSingleReplicaDrain(t *testing.T) {
 		manifests := renderHelmChart(
 			t,
 			"--set", "workflowCoordinator.enabled=true",
+			"--set", "workflowCoordinator.claimPlaneURL=http://eshu-workflow-claim-plane:8080",
 			"--set", "webhookSatellite.enabled=true",
 			"--set", "webhookSatellite.intake.url=http://eshu-webhook-intake:8080",
 			"--set", "webhookSatellite.intake.secretName=eshu-webhook-intake",

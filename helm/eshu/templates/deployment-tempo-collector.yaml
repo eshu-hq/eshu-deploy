@@ -53,6 +53,7 @@ spec:
             {{- include "eshu.renderConnectionTuningEnv" .Values.tempoCollector.connectionTuning | nindent 12 }}
             {{- include "eshu.renderTempoCollectorEnv" . | nindent 12 }}
             {{- include "eshu.renderComponentExtensionPolicyEnv" . | nindent 12 }}
+            {{- include "eshu.renderComponentExtensionCutoverEnv" (dict "root" . "componentId" .Values.tempoCollector.componentId "componentVersion" .Values.tempoCollector.componentVersion) | nindent 12 }}
             - name: ESHU_COMPONENT_COLLECTOR_INSTANCE_ID
               value: {{ .Values.tempoCollector.instanceId | quote }}
             - name: ESHU_COMPONENT_COLLECTOR_OWNER_ID

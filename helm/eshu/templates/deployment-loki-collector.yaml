@@ -53,6 +53,7 @@ spec:
             {{- include "eshu.renderConnectionTuningEnv" .Values.lokiCollector.connectionTuning | nindent 12 }}
             {{- include "eshu.renderLokiCollectorEnv" . | nindent 12 }}
             {{- include "eshu.renderComponentExtensionPolicyEnv" . | nindent 12 }}
+            {{- include "eshu.renderComponentExtensionCutoverEnv" (dict "root" . "componentId" .Values.lokiCollector.componentId "componentVersion" .Values.lokiCollector.componentVersion) | nindent 12 }}
             - name: ESHU_COMPONENT_COLLECTOR_INSTANCE_ID
               value: {{ .Values.lokiCollector.instanceId | quote }}
             - name: ESHU_COMPONENT_COLLECTOR_OWNER_ID

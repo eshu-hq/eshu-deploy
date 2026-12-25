@@ -27,6 +27,7 @@ neo4j:
     secretName: ""
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:
@@ -247,6 +248,7 @@ func TestHelmWorkflowCoordinatorActiveModeForClaimDrivenCollectors(t *testing.T)
 	values := []byte(`
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:
@@ -291,13 +293,22 @@ packageRegistryCollector:
 
 	manifests := renderHelmChart(t, "-f", valuesPath)
 	coordinator := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
-	env := helmEnvByName(requireHelmContainer(t, coordinator, "workflow-coordinator"))
-	assertHelmLiteralEnv(t, env, "ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE", "active")
-	assertHelmLiteralEnv(t, env, "ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED", "true")
-	if !strings.Contains(helmString(env["ESHU_COLLECTOR_INSTANCES_JSON"]["value"]), `"collector_kind":"package_registry"`) {
-		t.Fatalf("ESHU_COLLECTOR_INSTANCES_JSON = %#v, want package_registry instance", env["ESHU_COLLECTOR_INSTANCES_JSON"])
+	coordContainer := requireHelmContainer(t, coordinator, "workflow-coordinator")
+	args := helmStringSlice(coordContainer["args"])
+	for _, wantArg := range []string{"--deployment-mode=active", "--claims-enabled=true", "--instances-file=/config/instances.json"} {
+		if !stringSliceContains(args, wantArg) {
+			t.Fatalf("workflow-coordinator args = %#v, want %q", args, wantArg)
+		}
 	}
-	requireHelmManifest(t, manifests, "Deployment", "eshu-package-registry-collector")
+	env := helmEnvByName(coordContainer)
+	assertHelmLiteralEnv(t, env, "WORKFLOW_COORDINATOR_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
+	instancesCM := requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-instances")
+	instancesJSON := helmString(helmMap(instancesCM["data"])["instances.json"])
+	if !strings.Contains(instancesJSON, `"collector_kind":"package_registry"`) {
+		t.Fatalf("instances.json = %q, want package_registry instance", instancesJSON)
+	}
+	pkgCollector := requireHelmManifest(t, manifests, "Deployment", "eshu-package-registry-collector")
+	assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, pkgCollector, "package-registry-collector")), "ESHU_WORKFLOW_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
 }
 
 func TestHelmPodSecurityContextUsesOnRootMismatch(t *testing.T) {
