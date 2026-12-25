@@ -195,7 +195,8 @@ guidance belong in the public Kubernetes docs.
     cleared under `generated` mode without an explicit `extraEnv`
     `secretKeyRef` or `ESHU_AUTH_SECRET_ENC_KEY_FILE` override. Clusters using
     `ESHU_AUTH_BOOTSTRAP_MODE=sso-only` or `disabled` (without scoped-token
-    cursor paging) may clear `auth.secretEncKey.secretName: ""`, and an
+    cursor paging) must clear `auth.secretEncKey.secretName: ""` unless the
+    `eshu-auth-secret-enc-key` Secret exists, and an
     `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD(_FILE)`-seeded deployment does
     not need it for bootstrap unless a later reset needs it (when upgrading
     from chart `< 0.2.0` without an `eshu-auth-secret-enc-key` Secret, or when
