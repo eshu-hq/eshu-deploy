@@ -2,8 +2,8 @@ services:
   neo4j:
     image: ${NEO4J_IMAGE:-neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f}
     ports:
-      - "${NEO4J_HTTP_PORT:-7474}:7474"
-      - "${NEO4J_BOLT_PORT:-7687}:7687"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${NEO4J_BOLT_PORT:-7687}:7687"
     environment:
       NEO4J_AUTH: neo4j/${ESHU_NEO4J_PASSWORD:-change-me}
       NEO4J_PLUGINS: '[]'
@@ -21,7 +21,7 @@ services:
   postgres:
     image: postgres:18-alpine
     ports:
-      - "${ESHU_POSTGRES_PORT:-15432}:5432"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_POSTGRES_PORT:-15432}:5432"
     environment:
       POSTGRES_DB: eshu
       POSTGRES_USER: eshu
@@ -171,7 +171,7 @@ services:
     healthcheck:
       disable: true
     ports:
-      - "${ESHU_BOOTSTRAP_METRICS_PORT:-19467}:9464"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_BOOTSTRAP_METRICS_PORT:-19467}:9464"
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       DEFAULT_DATABASE: neo4j
@@ -226,9 +226,9 @@ services:
     image: ${ESHU_API_IMAGE:-ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1}
     command: ["-addr=:8080"]
     ports:
-      - "${ESHU_HTTP_PORT:-8080}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_HTTP_PORT:-8080}:8080"
       # API mounts /metrics on the main HTTP listener.
-      - "${ESHU_API_METRICS_PORT:-19464}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_API_METRICS_PORT:-19464}:8080"
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       DEFAULT_DATABASE: neo4j
@@ -299,7 +299,7 @@ services:
     image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-core-api", "--addr", ":8080"]
     ports:
-      - "${ESHU_CORE_API_PORT:-18088}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_CORE_API_PORT:-18088}:8080"
     environment:
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -325,9 +325,9 @@ services:
     # address travels on -addr. No healthcheck: the image has no curl.
     command: ["-addr=:8080", "-core-base-url=http://eshu:8080"]
     ports:
-      - "${ESHU_MCP_PORT:-8081}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_MCP_PORT:-8081}:8080"
       # MCP mounts /metrics on the main HTTP listener.
-      - "${ESHU_MCP_METRICS_PORT:-19468}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_MCP_METRICS_PORT:-19468}:8080"
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       DEFAULT_DATABASE: neo4j
@@ -393,7 +393,7 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "${ESHU_INGESTER_METRICS_PORT:-19465}:9464"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_INGESTER_METRICS_PORT:-19465}:9464"
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       DEFAULT_DATABASE: neo4j
@@ -488,8 +488,8 @@ services:
     image: ${ESHU_WORKFLOW_IMAGE:-ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8}
     restart: on-failure
     ports:
-      - "${ESHU_CLAIM_PLANE_HTTP_PORT:-18085}:8080"
-      - "${ESHU_CLAIM_PLANE_ADMIN_PORT:-18086}:8081"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_CLAIM_PLANE_HTTP_PORT:-18085}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_CLAIM_PLANE_ADMIN_PORT:-18086}:8081"
     environment:
       CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}?sslmode=disable}
       CLAIMPLANE_CORE_COMMIT_URL: ${CLAIMPLANE_CORE_COMMIT_URL:-}
@@ -551,7 +551,7 @@ services:
       - "--instances-file"
       - "/config/instances.json"
     ports:
-      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8082"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8082"
     environment:
       WORKFLOW_COORDINATOR_CLAIM_PLANE_URL: ${WORKFLOW_COORDINATOR_CLAIM_PLANE_URL:-http://claim-plane:8080}
     volumes:
@@ -573,8 +573,8 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "${ESHU_COMPONENT_EXTENSION_COLLECTOR_HTTP_PORT:-18084}:8080"
-      - "${ESHU_COMPONENT_EXTENSION_COLLECTOR_METRICS_PORT:-19470}:9464"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_COMPONENT_EXTENSION_COLLECTOR_HTTP_PORT:-18084}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_COMPONENT_EXTENSION_COLLECTOR_METRICS_PORT:-19470}:9464"
     environment:
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -624,7 +624,7 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "${ESHU_RESOLUTION_ENGINE_METRICS_PORT:-19466}:9464"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_RESOLUTION_ENGINE_METRICS_PORT:-19466}:9464"
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       DEFAULT_DATABASE: neo4j
@@ -701,7 +701,7 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "${ESHU_PROJECTOR_METRICS_PORT:-19471}:9464"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_PROJECTOR_METRICS_PORT:-19471}:9464"
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       DEFAULT_DATABASE: neo4j
@@ -760,7 +760,7 @@ services:
     # is observed from outside via /readyz, which additionally probes the
     # intake uplink. Startup only orders after the intake host below.
     ports:
-      - "${ESHU_WEBHOOK_SATELLITE_HTTP_PORT:-18083}:8080"
+      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_WEBHOOK_SATELLITE_HTTP_PORT:-18083}:8080"
     environment:
       ESHU_DEPLOYMENT_ENVIRONMENT: local-compose
       ESHU_WEBHOOK_GITHUB_SECRET: ${ESHU_WEBHOOK_GITHUB_SECRET:-}
