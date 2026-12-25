@@ -50,6 +50,14 @@ install_fake_tools "${repo}"
 # The fake docker returns canned --services/config output that never reads the
 # copied compose files, so assert the retargeted services exist in the real
 # files: deleting one must fail this test even when the fake reports pass.
+# The default stack must declare neo4j (not nornicdb): the verifier now
+# requires the neo4j service, and the fake docker canned output mirrors it.
+rg --quiet '^[[:space:]]*neo4j:' "${repo}/compose/docker-compose.yaml" \
+    || { printf 'expected neo4j service in default compose\n' >&2; exit 1; }
+if rg --quiet '^[[:space:]]*nornicdb:' "${repo}/compose/docker-compose.yaml"; then
+    printf 'default compose must not declare a nornicdb service\n' >&2; exit 1;
+fi
+
 for compose_file in "${repo}/compose/docker-compose.yaml" \
     "${repo}/compose/docker-compose.remote-e2e.foundation.yaml"; do
     rg --quiet '^[[:space:]]*webhook-satellite:' "${compose_file}" \
