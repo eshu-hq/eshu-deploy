@@ -73,9 +73,9 @@ func TestComposeStacksWireThreeCohesivePoolsAndRespectGraphReadGuard(t *testing.
 		wantUnifiedAuth bool
 	}{
 		{
-			name:          "default NornicDB compose",
+			name:          "default Neo4j compose",
 			args:          []string{"-f", filepath.Join("compose", "docker-compose.yaml")},
-			wantGraphRead: false,
+			wantGraphRead: true,
 			wantCoreAPI:   true,
 		},
 		{

@@ -57,7 +57,7 @@ if [[ "${args}" == *"docker-compose.remote-e2e.yaml config"* ]]; then
 fi
 if [[ "${args}" == *"docker-compose.yaml config --services"* ]]; then
     cat <<'EOF'
-nornicdb
+neo4j
 postgres
 db-migrate
 workspace-setup
@@ -75,17 +75,17 @@ if [[ "${args}" == *"docker-compose.yaml config"* ]]; then
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
+      ESHU_GRAPH_BACKEND: neo4j
       ESHU_POSTGRES_DSN: postgresql://eshu:change-me@postgres:5432/eshu
-      NEO4J_URI: bolt://nornicdb:7687
+      NEO4J_URI: bolt://neo4j:7687
       ESHU_PROMETHEUS_METRICS_PORT: "9464"
   mcp-server:
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
+      ESHU_GRAPH_BACKEND: neo4j
       ESHU_POSTGRES_DSN: postgresql://eshu:change-me@postgres:5432/eshu
-      NEO4J_URI: bolt://nornicdb:7687
+      NEO4J_URI: bolt://neo4j:7687
       ESHU_PROMETHEUS_METRICS_PORT: "9464"'
     exit 0
 fi

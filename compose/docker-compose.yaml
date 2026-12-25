@@ -1,41 +1,22 @@
 services:
-  nornicdb:
-    # The default is the immutable multi-architecture NornicDB v1.3.3 image
-    # proven by Eshu's restart fault and graph-truth gate. The digest
-    # makes the cached artifact stable; `missing` avoids a registry dependency
-    # after the first pull. Controlled comparisons may override both variables.
-    # v1.3.3 reuses the v1.3.2-format graph volume below: the on-disk format is
-    # unchanged (storage v2, no migration), proven by opening v1.3.2-written
-    # storage with the v1.3.3 binary and reading it back.
-    image: ${NORNICDB_IMAGE:-ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5}
-    pull_policy: ${NORNICDB_PULL_POLICY:-missing}
-    platform: ${NORNICDB_PLATFORM:-linux/amd64}
+  neo4j:
+    image: ${NEO4J_IMAGE:-neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f}
     ports:
       - "${NEO4J_HTTP_PORT:-7474}:7474"
       - "${NEO4J_BOLT_PORT:-7687}:7687"
     environment:
-      NORNICDB_NO_AUTH: "true"
-      NORNICDB_DATA_DIR: /data
-      NORNICDB_HTTP_PORT: "7474"
-      NORNICDB_BOLT_PORT: "7687"
-      NORNICDB_ASYNC_WRITES_ENABLED: "false"
-      NORNICDB_HEIMDALL_ENABLED: "false"
-      NORNICDB_QDRANT_GRPC_ENABLED: "false"
-      NORNICDB_EMBEDDING_ENABLED: "false"
-      NORNICDB_EMBEDDING_PROVIDER: local
-      NORNICDB_SEARCH_BM25_ENABLED: "false"
-      NORNICDB_SEARCH_VECTOR_ENABLED: "false"
-      NORNICDB_SEARCH_BM25_WARMING: lazy
-      NORNICDB_SEARCH_VECTOR_WARMING: lazy
-      NORNICDB_PERSIST_SEARCH_INDEXES: "false"
+      NEO4J_AUTH: neo4j/${ESHU_NEO4J_PASSWORD:-change-me}
+      NEO4J_PLUGINS: '[]'
+      NEO4J_server_memory_heap_initial__size: ${ESHU_NEO4J_HEAP_INITIAL_SIZE:-512m}
+      NEO4J_server_memory_heap_max__size: ${ESHU_NEO4J_HEAP_MAX_SIZE:-512m}
+      NEO4J_server_memory_pagecache_size: ${ESHU_NEO4J_PAGECACHE_SIZE:-512m}
     volumes:
-      - nornicdb_v132_data:/data
+      - neo4j_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:7474/health || exit 1"]
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "${ESHU_NEO4J_PASSWORD:-change-me}", "RETURN 1"]
       interval: 5s
       timeout: 5s
-      retries: 20
-      start_period: 10s
+      retries: 10
 
   postgres:
     image: postgres:18-alpine
@@ -101,18 +82,16 @@ services:
       retries: 10
 
   db-migrate:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-bootstrap-data-plane"]
     healthcheck:
       disable: true
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -127,7 +106,7 @@ services:
       # constraint. See docs/public/operate/graph-rebuild-from-facts.md.
       ESHU_GRAPH_SCHEMA_FORCE_REAPPLY: ${ESHU_GRAPH_SCHEMA_FORCE_REAPPLY:-false}
     depends_on:
-      nornicdb:
+      neo4j:
         condition: service_healthy
       postgres:
         condition: service_healthy
@@ -164,9 +143,7 @@ services:
         condition: service_completed_successfully
 
   workspace-setup:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     user: "0:0"
     healthcheck:
       disable: true
@@ -190,19 +167,17 @@ services:
         chown -R 10001:10001 /data
 
   bootstrap-index:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     healthcheck:
       disable: true
     ports:
       - "${ESHU_BOOTSTRAP_METRICS_PORT:-19467}:9464"
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -223,11 +198,11 @@ services:
       # never handed it reads empty and silently emits no dataflow facts.
       ESHU_EMIT_DATAFLOW: ${ESHU_EMIT_DATAFLOW:-}
       ESHU_CANONICAL_WRITE_TIMEOUT: ${ESHU_CANONICAL_WRITE_TIMEOUT:-}
-      # Bound concurrent graph writes to NornicDB's zero-timeout plateau so a
+      # Bound concurrent graph writes so a
       # bootstrap+reducer write storm cannot push past the throughput knee and
       # cascade into 30s canonical-write timeouts (issue #4456 / #3624). Set 0
       # for legacy unbounded (passthrough) behavior; raise on a backend with
-      # more write headroom. See docs/public/reference/nornicdb-tuning.md.
+      # more write headroom.
       ESHU_GRAPH_WRITE_MAX_IN_FLIGHT: ${ESHU_GRAPH_WRITE_MAX_IN_FLIGHT:-8}
       ESHU_LARGE_REPO_FILE_THRESHOLD: ${ESHU_LARGE_REPO_FILE_THRESHOLD:-}
       ESHU_LARGE_REPO_MAX_CONCURRENT: ${ESHU_LARGE_REPO_MAX_CONCURRENT:-2}
@@ -238,7 +213,6 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
       - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
       - ${ESHU_ESHUIGNORE_PATH:-/dev/null}:/tmp/eshuignore-source:ro
     command: ["/usr/local/bin/eshu-bootstrap-index"]
@@ -249,20 +223,18 @@ services:
         condition: service_completed_successfully
 
   eshu:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
-    command: ["/usr/local/bin/eshu-api"]
+    image: ${ESHU_API_IMAGE:-ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1}
+    command: ["-addr=:8080"]
     ports:
       - "${ESHU_HTTP_PORT:-8080}:8080"
       # API mounts /metrics on the main HTTP listener.
       - "${ESHU_API_METRICS_PORT:-19464}:8080"
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -271,6 +243,10 @@ services:
       ESHU_API_AUTH_WRITE_DSN: postgresql://eshu_api_auth_write:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_API_ADMIN_WRITE_DSN: postgresql://eshu_api_admin_write:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_API_DRAIN_BUDGET: 390s
+      ESHU_API_GRAPH_READ_URI: bolt://neo4j:7687
+      ESHU_API_GRAPH_READ_USERNAME: neo4j
+      ESHU_API_GRAPH_READ_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
+      ESHU_API_GRAPH_READ_DATABASE: neo4j
       ESHU_HOME: /data/.eshu
       ESHU_REPOS_DIR: /data/repos
       ESHU_REPO_SOURCE_MODE: ${ESHU_REPO_SOURCE_MODE:-filesystem}
@@ -310,7 +286,6 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
       - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
     depends_on:
       db-migrate:
@@ -319,16 +294,9 @@ services:
         condition: service_completed_successfully
       workspace-setup:
         condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
 
   core-api:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-core-api", "--addr", ":8080"]
     ports:
       - "${ESHU_CORE_API_PORT:-18088}:8080"
@@ -351,23 +319,21 @@ services:
       retries: 10
 
   mcp-server:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
-    # #9670: the image now ships the eshu-mcp satellite at this path. It is a
-    # core-forwarding edge: --core-base-url is required and the listen
-    # address travels on -addr (it does not read ESHU_MCP_ADDR).
-    command: ["/usr/local/bin/eshu-mcp-server", "-addr=:8080", "-core-base-url=http://eshu:8080"]
+    image: ${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290}
+    # Published eshu-mcp satellite (entrypoint /eshu-mcp, distroless). It is
+    # a core-forwarding edge: -core-base-url is required and the listen
+    # address travels on -addr. No healthcheck: the image has no curl.
+    command: ["-addr=:8080", "-core-base-url=http://eshu:8080"]
     ports:
       - "${ESHU_MCP_PORT:-8081}:8080"
       # MCP mounts /metrics on the main HTTP listener.
       - "${ESHU_MCP_METRICS_PORT:-19468}:8080"
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -410,23 +376,17 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
       - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
     depends_on:
       db-migrate:
         condition: service_completed_successfully
       workspace-setup:
         condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+      eshu:
+        condition: service_started
 
   ingester:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
       interval: 15s
@@ -435,11 +395,11 @@ services:
     ports:
       - "${ESHU_INGESTER_METRICS_PORT:-19465}:9464"
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -462,11 +422,11 @@ services:
       # never handed it reads empty and silently emits no dataflow facts.
       ESHU_EMIT_DATAFLOW: ${ESHU_EMIT_DATAFLOW:-}
       ESHU_CANONICAL_WRITE_TIMEOUT: ${ESHU_CANONICAL_WRITE_TIMEOUT:-}
-      # Bound the ingester's concurrent canonical graph writes to NornicDB's
-      # throughput plateau (issue #4729 / #4456), matching bootstrap-index and
+      # Bound the ingester's concurrent canonical graph writes
+      # (issue #4729 / #4456), matching bootstrap-index and
       # resolution-engine — the ingester canonical writer is now wrapped in the
       # graphbackpressure gate (openIngesterCanonicalWriter). Set 0 for legacy
-      # unbounded (passthrough). See docs/public/reference/nornicdb-tuning.md.
+      # unbounded (passthrough).
       ESHU_GRAPH_WRITE_MAX_IN_FLIGHT: ${ESHU_GRAPH_WRITE_MAX_IN_FLIGHT:-8}
       ESHU_LARGE_REPO_FILE_THRESHOLD: ${ESHU_LARGE_REPO_FILE_THRESHOLD:-}
       ESHU_LARGE_REPO_MAX_CONCURRENT: ${ESHU_LARGE_REPO_MAX_CONCURRENT:-2}
@@ -481,7 +441,6 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
       - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
       - ${ESHU_ESHUIGNORE_PATH:-/dev/null}:/tmp/eshuignore-source:ro
     command: ["/usr/local/bin/eshu-ingester"]
@@ -494,9 +453,7 @@ services:
   workflow-coordinator:
     profiles:
       - workflow-coordinator
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-workflow-coordinator"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -537,9 +494,7 @@ services:
   component-extension-collector:
     profiles:
       - component-extension-collector
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -583,9 +538,7 @@ services:
   # Production (8+ vCPU): ESHU_REDUCER_WORKERS=8, ESHU_SHARED_PROJECTION_WORKERS=4,
   # ESHU_SHARED_PROJECTION_PARTITION_COUNT=8, ESHU_REDUCER_BATCH_CLAIM_SIZE=64
   resolution-engine:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-reducer"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -595,11 +548,11 @@ services:
     ports:
       - "${ESHU_RESOLUTION_ENGINE_METRICS_PORT:-19466}:9464"
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -623,11 +576,11 @@ services:
       ESHU_SHARED_PROJECTION_LEASE_TTL: ${ESHU_SHARED_PROJECTION_LEASE_TTL:-}
       ESHU_REDUCER_BATCH_CLAIM_SIZE: ${ESHU_REDUCER_BATCH_CLAIM_SIZE:-}
       ESHU_CANONICAL_WRITE_TIMEOUT: ${ESHU_CANONICAL_WRITE_TIMEOUT:-}
-      # Bound concurrent graph writes to NornicDB's zero-timeout plateau so a
+      # Bound concurrent graph writes so a
       # bootstrap+reducer write storm cannot push past the throughput knee and
       # cascade into 30s canonical-write timeouts (issue #4456 / #3624). Set 0
       # for legacy unbounded (passthrough) behavior; raise on a backend with
-      # more write headroom. See docs/public/reference/nornicdb-tuning.md.
+      # more write headroom.
       ESHU_GRAPH_WRITE_MAX_IN_FLIGHT: ${ESHU_GRAPH_WRITE_MAX_IN_FLIGHT:-8}
       ESHU_SEMANTIC_PROVIDER_PROFILES_JSON: ${ESHU_SEMANTIC_PROVIDER_PROFILES_JSON:-}
       ESHU_SEMANTIC_EXTRACTION_POLICY_JSON: ${ESHU_SEMANTIC_EXTRACTION_POLICY_JSON:-}
@@ -639,7 +592,6 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
       - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
     depends_on:
       db-migrate:
@@ -660,11 +612,9 @@ services:
   # re-projected end-to-end, and its generation activated. Its graph-write budget
   # is bounded lower than the primary writers because it is a tertiary canonical
   # writer that co-claims with the ingester; keep the combined in-flight total
-  # near the NornicDB throughput knee (#4728).
+  # near the backend throughput knee (#4728).
   projector:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     restart: on-failure
     command: ["/usr/local/bin/eshu-projector"]
     healthcheck:
@@ -675,11 +625,11 @@ services:
     ports:
       - "${ESHU_PROJECTOR_METRICS_PORT:-19471}:9464"
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -752,9 +702,7 @@ services:
   webhook-intake:
     profiles:
       - webhook
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
     command: ["/usr/local/bin/eshu-webhook-intake"]
     restart: on-failure
     healthcheck:
@@ -776,6 +724,6 @@ services:
         condition: service_completed_successfully
 
 volumes:
-  nornicdb_v132_data:
+  neo4j_data:
   postgres_data:
   eshu_data:

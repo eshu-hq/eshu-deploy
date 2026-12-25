@@ -67,8 +67,10 @@ x-demo-collector: &demo_collector
 services:
   nornicdb:
     extends:
-      file: docker-compose.yaml
+      file: docker-compose.live-backend-nornicdb.yml
       service: nornicdb
+    volumes: !override
+      - nornicdb_v132_data:/data
     ports: !override
       - "${ESHU_DEMO_NORNICDB_HTTP_PORT:-17474}:7474"
       - "${ESHU_DEMO_NORNICDB_BOLT_PORT:-17687}:7687"
@@ -91,6 +93,11 @@ services:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
       <<: *demo_runtime_env
+    depends_on: !override
+      nornicdb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
 
   db-api-roles:
     extends:
