@@ -75,7 +75,7 @@ services:
 
   db-migrate:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     command: ["/usr/local/bin/eshu-bootstrap-data-plane"]
     healthcheck:
@@ -105,7 +105,7 @@ services:
       PGPASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
       ESHU_API_ROLE_PASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
     volumes:
-      - ../helm/eshu/files/api-role-grants:/sql:ro
+      - ${ESHU_DEPLOY_CHECKOUT:-..}/helm/eshu/files/api-role-grants:/sql:ro
     entrypoint:
       - /bin/sh
       - -c
@@ -126,7 +126,7 @@ services:
 
   workspace-setup:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     user: "0:0"
     healthcheck:
@@ -152,7 +152,7 @@ services:
 
   bootstrap-index:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     healthcheck:
       disable: true
@@ -197,8 +197,8 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
-      - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
+      - ${ESHU_REPO_ROOT:-.}:/app-src
+      - ${ESHU_FILESYSTEM_HOST_ROOT:-${ESHU_REPO_ROOT:-.}/tests/fixtures/ecosystems}:/fixtures:ro
       - ${ESHU_ESHUIGNORE_PATH:-/dev/null}:/tmp/eshuignore-source:ro
     command: ["/usr/local/bin/eshu-bootstrap-index"]
     depends_on:
@@ -209,7 +209,7 @@ services:
 
   eshu:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     command: ["/usr/local/bin/eshu-api"]
     ports:
@@ -258,8 +258,8 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
-      - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
+      - ${ESHU_REPO_ROOT:-.}:/app-src
+      - ${ESHU_FILESYSTEM_HOST_ROOT:-${ESHU_REPO_ROOT:-.}/tests/fixtures/ecosystems}:/fixtures:ro
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -275,7 +275,7 @@ services:
 
   core-api:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     command: ["/usr/local/bin/eshu-core-api", "--addr", ":8080"]
     ports:
@@ -300,7 +300,7 @@ services:
 
   mcp-server:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     # #9670: the image now ships the eshu-mcp satellite at this path. It is a
     # core-forwarding edge: --core-base-url is required and the listen
@@ -336,8 +336,8 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
-      - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
+      - ${ESHU_REPO_ROOT:-.}:/app-src
+      - ${ESHU_FILESYSTEM_HOST_ROOT:-${ESHU_REPO_ROOT:-.}/tests/fixtures/ecosystems}:/fixtures:ro
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -351,7 +351,7 @@ services:
 
   ingester:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -401,8 +401,8 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
-      - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
+      - ${ESHU_REPO_ROOT:-.}:/app-src
+      - ${ESHU_FILESYSTEM_HOST_ROOT:-${ESHU_REPO_ROOT:-.}/tests/fixtures/ecosystems}:/fixtures:ro
       - ${ESHU_ESHUIGNORE_PATH:-/dev/null}:/tmp/eshuignore-source:ro
     command: ["/usr/local/bin/eshu-ingester"]
     depends_on:
@@ -526,7 +526,7 @@ services:
   # ESHU_SHARED_PROJECTION_PARTITION_COUNT=8, ESHU_REDUCER_BATCH_CLAIM_SIZE=64
   resolution-engine:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     command: ["/usr/local/bin/eshu-reducer"]
     healthcheck:
@@ -575,8 +575,8 @@ services:
         target: /data
         volume:
           nocopy: true
-      - ./:/app-src
-      - ${ESHU_FILESYSTEM_HOST_ROOT:-./tests/fixtures/ecosystems}:/fixtures:ro
+      - ${ESHU_REPO_ROOT:-.}:/app-src
+      - ${ESHU_FILESYSTEM_HOST_ROOT:-${ESHU_REPO_ROOT:-.}/tests/fixtures/ecosystems}:/fixtures:ro
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -590,7 +590,7 @@ services:
   # starts. See go/cmd/projector/evidence-4727-stranded-retry-recovery.md.
   projector:
     build:
-      context: .
+      context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
     restart: on-failure
     command: ["/usr/local/bin/eshu-projector"]

@@ -38,24 +38,31 @@ export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
 docker compose -f compose/docker-compose.yaml up -d
 ```
 
-`docker-compose.e2e.yaml` and `docker-compose.remote-e2e.runtime.yaml` build
-from `ESHU_REPO_ROOT` (your `eshu` checkout). Other
-files, such as `docker-compose.neo4j.yml`, use a build context of `.`, which
-Compose resolves against the project directory. Set the project directory to
-your `eshu` checkout for those:
+`docker-compose.neo4j.yml`, `docker-compose.e2e.yaml`, and
+`docker-compose.remote-e2e.runtime.yaml` resolve `eshu` source paths
+(`build.context`, `/app-src`, and default `/fixtures`) from `ESHU_REPO_ROOT`
+(defaulting to `.`), while `docker-compose.neo4j.yml` and
+`docker-compose.telemetry.yml` resolve `eshu-deploy` assets
+(`helm/eshu/files/api-role-grants`, `observability/otel-collector-config.yaml`)
+from `ESHU_DEPLOY_CHECKOUT` (defaulting to `..` relative to `compose/`).
+
+Run `docker-compose.neo4j.yml` from the `eshu-deploy` root by setting
+`ESHU_REPO_ROOT` (no `--project-directory` needed):
 
 ```bash
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose -f compose/docker-compose.neo4j.yml up --build
+```
+
+Or pass `--project-directory "$ESHU_REPO_ROOT"` together with
+`ESHU_DEPLOY_CHECKOUT` set to your `eshu-deploy` checkout root:
+
+```bash
+export ESHU_DEPLOY_CHECKOUT="$(git rev-parse --show-toplevel)"
+export ESHU_REPO_ROOT="/path/to/eshu"
 docker compose --project-directory "$ESHU_REPO_ROOT" \
   -f compose/docker-compose.neo4j.yml up --build
 ```
-
-> **Known issue:** Relative host bind-mount paths in
-> `compose/docker-compose.neo4j.yml` (`../helm/eshu/files/api-role-grants`)
-> and `compose/docker-compose.telemetry.yml`
-> (`./deploy/observability/otel-collector-config.yaml`) can fail to resolve
-> when run with `--project-directory "$ESHU_REPO_ROOT"` or from the repo root;
-> fixing those bind-mount paths is tracked in
-> [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
 
 Compose reads `.env` from the project directory: `compose/` by default, or
 your `eshu` checkout when you pass `--project-directory`. It does not read a
@@ -442,19 +449,25 @@ extension wiring is covered by
 
 ## Neo4j Stack (Matches Production)
 
-Start the Neo4j-backed stack from the root of this repository:
+Start the Neo4j-backed stack from the root of this repository with
+`ESHU_REPO_ROOT` pointing at your `eshu` checkout (`ESHU_DEPLOY_CHECKOUT`
+defaults to `..` relative to `compose/`):
 
 ```bash
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose -f compose/docker-compose.neo4j.yml up --build
+```
+
+If you pass `--project-directory "$ESHU_REPO_ROOT"`, also export
+`ESHU_DEPLOY_CHECKOUT` to this repository's root so the `db-api-roles`
+bind mount resolves against `eshu-deploy`:
+
+```bash
+export ESHU_DEPLOY_CHECKOUT="$(git rev-parse --show-toplevel)"
 export ESHU_REPO_ROOT="/path/to/eshu"
 docker compose --project-directory "$ESHU_REPO_ROOT" \
   -f compose/docker-compose.neo4j.yml up --build
 ```
-
-> **Known issue:** `compose/docker-compose.neo4j.yml` mounts
-> `../helm/eshu/files/api-role-grants`, which resolves relative to
-> `--project-directory "$ESHU_REPO_ROOT"` rather than `eshu-deploy`. Fixing
-> this bind-mount path is tracked in
-> [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
 
 `docker-compose.neo4j.yml` is the source-build Neo4j stack: it builds from
 your `eshu` checkout while matching `docker-compose.yaml`'s Neo4j backend
@@ -469,7 +482,9 @@ sole supported deployed graph backend.
 ## Telemetry Overlay
 
 The telemetry overlay layers tracing and metrics export onto the default or
-Neo4j stack. From the root of this repository:
+Neo4j stack. It resolves `observability/otel-collector-config.yaml` through
+`ESHU_DEPLOY_CHECKOUT` (defaulting to `..` relative to `compose/`). From the
+root of this repository:
 
 Default stack with telemetry:
 
@@ -481,17 +496,19 @@ Neo4j stack with telemetry:
 
 ```bash
 export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml up --build
+```
+
+When passing `--project-directory "$ESHU_REPO_ROOT"`, set
+`ESHU_DEPLOY_CHECKOUT` to this repository's root so both the telemetry config
+and `db-api-roles` mounts resolve against `eshu-deploy`:
+
+```bash
+export ESHU_DEPLOY_CHECKOUT="$(git rev-parse --show-toplevel)"
+export ESHU_REPO_ROOT="/path/to/eshu"
 docker compose --project-directory "$ESHU_REPO_ROOT" \
   -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml up --build
 ```
-
-> **Known issue:** `compose/docker-compose.telemetry.yml` currently references
-> `./deploy/observability/otel-collector-config.yaml` (the file lives at
-> `observability/otel-collector-config.yaml` in this repository), and the
-> Neo4j overlay's `../helm/eshu/files/api-role-grants` mount does not resolve
-> under `--project-directory "$ESHU_REPO_ROOT"`. Both bind-mount paths are
-> tracked in
-> [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
 
 The overlay adds Jaeger on `http://localhost:16686`, an OpenTelemetry collector
 on `4317`, `4318`, and `9464`, and OTLP env overrides for API, MCP, ingester,

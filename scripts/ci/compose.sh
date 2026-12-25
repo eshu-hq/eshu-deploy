@@ -19,6 +19,7 @@ cd "${repo_root}"
 export ESHU_DEPLOY_CHECKOUT="${ESHU_DEPLOY_CHECKOUT:-${repo_root}}"
 
 command -v docker >/dev/null 2>&1 || { printf 'compose: docker is required (see CONTRIBUTING.md)\n' >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { printf 'compose: python3 is required (see CONTRIBUTING.md)\n' >&2; exit 1; }
 
 check() {
   printf 'compose: docker compose %s config\n' "$*"
@@ -52,5 +53,125 @@ check --env-file .env.remote-e2e.example -f compose/docker-compose.remote-e2e.ya
 check --env-file .env.remote-e2e.example -f compose/docker-compose.remote-e2e.yaml \
   -f compose/docker-compose.remote-e2e.observability.yaml \
   -f compose/docker-compose.remote-e2e.observability.pprof.yaml
+
+# Regression checks for overlay bind-mount and source-root resolution (#95).
+tmp_eshu_root="$(mktemp -d)"
+trap 'rm -rf "${tmp_eshu_root}"' EXIT
+
+verify_overlay_mounts() {
+  local label="$1"
+  local check_otel="$2"
+  local check_roles="$3"
+  local check_eshu_root="$4"
+  shift 4
+
+  printf 'compose: verify overlay mounts (%s)\n' "${label}"
+  local rendered_json="${tmp_eshu_root}/rendered.json"
+  "$@" config --format json >"${rendered_json}"
+  python3 - \
+    "${rendered_json}" "${label}" "${repo_root}" "${check_otel}" "${check_roles}" "${check_eshu_root}" <<'PY'
+import json
+import os
+import sys
+
+rendered_path, label, repo_root, check_otel, check_roles, eshu_root = sys.argv[1:7]
+with open(rendered_path, encoding="utf-8") as fh:
+    doc = json.load(fh)
+services = doc.get("services") or {}
+
+
+def canon(path: str) -> str:
+    return os.path.realpath(path)
+
+
+def find_bind(svc_name: str, target: str) -> str:
+    svc = services.get(svc_name)
+    if not isinstance(svc, dict):
+        raise SystemExit(f"{label}: missing service {svc_name}")
+    for vol in svc.get("volumes") or []:
+        if isinstance(vol, dict) and vol.get("target") == target:
+            if vol.get("type") != "bind":
+                raise SystemExit(f"{label}: {svc_name} {target} type={vol.get('type')!r}, want 'bind'")
+            source = vol.get("source") or ""
+            if not source:
+                raise SystemExit(f"{label}: {svc_name} {target} has empty source")
+            return source
+    raise SystemExit(f"{label}: {svc_name} missing bind mount for {target}")
+
+
+if check_otel == "yes":
+    want_otel = canon(os.path.join(repo_root, "observability", "otel-collector-config.yaml"))
+    got_otel = find_bind("otel-collector", "/etc/otelcol-contrib/config.yaml")
+    if canon(got_otel) != want_otel or not os.path.isfile(got_otel):
+        raise SystemExit(f"{label}: otel-collector config mount {got_otel!r} != {want_otel!r} (or not a file)")
+
+if check_roles == "yes":
+    want_roles = canon(os.path.join(repo_root, "helm", "eshu", "files", "api-role-grants"))
+    got_roles = find_bind("db-api-roles", "/sql")
+    if canon(got_roles) != want_roles or not os.path.isdir(got_roles):
+        raise SystemExit(f"{label}: db-api-roles /sql mount {got_roles!r} != {want_roles!r} (or not a dir)")
+
+if eshu_root:
+    want_root = canon(eshu_root)
+    want_fixtures = canon(os.path.join(eshu_root, "tests", "fixtures", "ecosystems"))
+    build_count = 0
+    app_src_count = 0
+    fixtures_count = 0
+    for svc_name, svc in services.items():
+        if not isinstance(svc, dict):
+            continue
+        build = svc.get("build")
+        if isinstance(build, dict) and build.get("context"):
+            build_count += 1
+            got_ctx = canon(build["context"])
+            if got_ctx != want_root:
+                raise SystemExit(f"{label}: {svc_name} build.context={got_ctx!r}, want {want_root!r}")
+        for vol in svc.get("volumes") or []:
+            if not isinstance(vol, dict):
+                continue
+            target = vol.get("target")
+            source = vol.get("source") or ""
+            if target == "/app-src":
+                app_src_count += 1
+                if canon(source) != want_root:
+                    raise SystemExit(f"{label}: {svc_name} /app-src={source!r}, want {want_root!r}")
+            elif target == "/fixtures":
+                fixtures_count += 1
+                if canon(source) != want_fixtures:
+                    raise SystemExit(f"{label}: {svc_name} /fixtures={source!r}, want {want_fixtures!r}")
+    if build_count == 0 or app_src_count == 0 or fixtures_count == 0:
+        raise SystemExit(
+            f"{label}: unexpected neo4j source path counts "
+            f"build={build_count} app_src={app_src_count} fixtures={fixtures_count}"
+        )
+PY
+}
+
+verify_overlay_mounts \
+  "default+telemetry default checkout" "yes" "yes" "" \
+  env -u ESHU_DEPLOY_CHECKOUT -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT \
+  docker compose -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
+
+verify_overlay_mounts \
+  "default+telemetry project-directory" "yes" "no" "" \
+  env -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_DEPLOY_CHECKOUT="${repo_root}" \
+  docker compose --project-directory "${tmp_eshu_root}" \
+  -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
+
+verify_overlay_mounts \
+  "neo4j+telemetry ESHU_REPO_ROOT without project-directory" "yes" "yes" "${tmp_eshu_root}" \
+  env -u ESHU_DEPLOY_CHECKOUT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_REPO_ROOT="${tmp_eshu_root}" \
+  docker compose -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml
+
+verify_overlay_mounts \
+  "neo4j+telemetry project-directory + ESHU_DEPLOY_CHECKOUT" "yes" "yes" "${tmp_eshu_root}" \
+  env -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_DEPLOY_CHECKOUT="${repo_root}" \
+  docker compose --project-directory "${tmp_eshu_root}" \
+  -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml
+
+verify_overlay_mounts \
+  "standalone neo4j ESHU_REPO_ROOT without project-directory" "no" "yes" "${tmp_eshu_root}" \
+  env -u ESHU_DEPLOY_CHECKOUT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_REPO_ROOT="${tmp_eshu_root}" \
+  docker compose -f compose/docker-compose.neo4j.yml
 
 printf 'compose: pass\n'
