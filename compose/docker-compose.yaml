@@ -450,45 +450,116 @@ services:
       workspace-setup:
         condition: service_completed_successfully
 
+  # One-shot database setup for the extracted eshu-workflow satellite
+  # (eshu-hq/eshu-deploy#98). Per ADR-0001, claim-plane owns its own Postgres
+  # database with zero shared tables against core eshu.
+  workflow-db-init:
+    profiles:
+      - workflow-coordinator
+    image: postgres:18-alpine
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: eshu
+      PGUSER: eshu
+      PGPASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
+      ESHU_WORKFLOW_POSTGRES_DB: ${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        printf "SELECT format('CREATE DATABASE %%I', :'db') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db') \\gexec\n" \
+          | psql -v ON_ERROR_STOP=1 -v db="$$ESHU_WORKFLOW_POSTGRES_DB"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Workflow claim plane (eshu-hq/eshu-deploy#98): extracted eshu-workflow
+  # satellite serving /workflow.v1/* over its own Postgres database. Default
+  # ENTRYPOINT is /claim-plane. No healthcheck: the image is distroless (no
+  # shell or curl); observe readiness externally via :8081/readyz.
+  claim-plane:
+    profiles:
+      - workflow-coordinator
+    image: ${ESHU_WORKFLOW_IMAGE:-ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8}
+    restart: on-failure
+    ports:
+      - "${ESHU_CLAIM_PLANE_HTTP_PORT:-18085}:8080"
+      - "${ESHU_CLAIM_PLANE_ADMIN_PORT:-18086}:8081"
+    environment:
+      CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}?sslmode=disable}
+      CLAIMPLANE_CORE_COMMIT_URL: ${CLAIMPLANE_CORE_COMMIT_URL:-}
+    depends_on:
+      workflow-db-init:
+        condition: service_completed_successfully
+
+  # One-shot config renderer for workflow-coordinator: converts object-typed
+  # `configuration` entries in ESHU_COLLECTOR_INSTANCES_JSON into the
+  # JSON-encoded string required by workflowv1.DesiredCollectorInstance and
+  # writes /config/instances.json for the distroless coordinator binary.
+  workflow-coordinator-config:
+    profiles:
+      - workflow-coordinator
+    image: python:3.13-alpine
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      ESHU_COLLECTOR_INSTANCES_JSON: '${ESHU_COLLECTOR_INSTANCES_JSON:-[{"instance_id":"collector-git-default","collector_kind":"git","mode":"continuous","enabled":true,"bootstrap":true,"configuration":{"source":"local-compose"}}]}'
+    volumes:
+      - workflow_coordinator_config:/config
+    entrypoint:
+      - python3
+      - -c
+      - |
+        import json, os, pathlib, sys
+        env = "ESHU_COLLECTOR_INSTANCES_JSON"
+        try:
+            items = json.loads(os.environ[env])
+        except (KeyError, json.JSONDecodeError) as exc:
+            sys.exit(f"{env}: invalid or missing JSON: {exc}")
+        if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+            sys.exit(f"{env}: expected a JSON array of objects")
+        for item in items:
+            cfg = item.get("configuration")
+            if cfg is not None and not isinstance(cfg, str):
+                item["configuration"] = json.dumps(cfg, separators=(",", ":"))
+        out = pathlib.Path("/config/instances.json")
+        out.write_text(json.dumps(items, separators=(",", ":")) + "\n", encoding="utf-8")
+        out.chmod(0o644)
+
+  # Workflow coordinator (eshu-hq/eshu-deploy#98): extracted eshu-workflow
+  # satellite overriding the image entrypoint to /workflow-coordinator. Holds
+  # no database handle and speaks only to claim-plane over HTTP. No
+  # healthcheck (distroless); observe /healthz, /readyz, and /metrics on :8082.
   workflow-coordinator:
     profiles:
       - workflow-coordinator
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
-    command: ["/usr/local/bin/eshu-workflow-coordinator"]
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+    image: ${ESHU_WORKFLOW_IMAGE:-ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8}
+    restart: on-failure
+    entrypoint: ["/workflow-coordinator"]
+    command:
+      - "--admin-listen"
+      - ":8082"
+      - "--deployment-mode"
+      - "${ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE:-dark}"
+      - "--claims-enabled=${ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED:-false}"
+      - "--instances-file"
+      - "/config/instances.json"
     ports:
-      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8080"
-      - "${ESHU_WORKFLOW_COORDINATOR_METRICS_PORT:-19469}:9464"
+      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8082"
     environment:
-      ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
-      ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
-      ESHU_HOME: /tmp/.eshu
-      HOME: /tmp
-      ESHU_DEPLOYMENT_ENVIRONMENT: local-compose
-      ESHU_PROMETHEUS_METRICS_ENABLED: "true"
-      ESHU_PROMETHEUS_METRICS_PORT: "9464"
-      ESHU_COMPONENT_HOME: /data/.eshu/components
-      ESHU_COMPONENT_TRUST_MODE: ${ESHU_COMPONENT_TRUST_MODE:-disabled}
-      ESHU_COMPONENT_ALLOW_IDS: ${ESHU_COMPONENT_ALLOW_IDS:-}
-      ESHU_COMPONENT_ALLOW_PUBLISHERS: ${ESHU_COMPONENT_ALLOW_PUBLISHERS:-}
-      ESHU_COMPONENT_REVOKE_IDS: ${ESHU_COMPONENT_REVOKE_IDS:-}
-      ESHU_COMPONENT_REVOKE_PUBLISHERS: ${ESHU_COMPONENT_REVOKE_PUBLISHERS:-}
-      ESHU_COMPONENT_CORE_VERSION: ${ESHU_COMPONENT_CORE_VERSION:-}
-      ESHU_COLLECTOR_INSTANCES_JSON: '${ESHU_COLLECTOR_INSTANCES_JSON:-[{"instance_id":"collector-git-default","collector_kind":"git","mode":"continuous","enabled":true,"bootstrap":true,"configuration":{"source":"local-compose"}}]}'
-      ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE: ${ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE:-dark}
-      ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED: "${ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED:-false}"
+      WORKFLOW_COORDINATOR_CLAIM_PLANE_URL: ${WORKFLOW_COORDINATOR_CLAIM_PLANE_URL:-http://claim-plane:8080}
     volumes:
-      - type: volume
-        source: eshu_data
-        target: /data
-        volume:
-          nocopy: true
+      - workflow_coordinator_config:/config:ro
     depends_on:
-      db-migrate:
+      claim-plane:
+        condition: service_started
+      workflow-coordinator-config:
         condition: service_completed_successfully
 
   component-extension-collector:
@@ -525,6 +596,13 @@ services:
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-}
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL:-}
       ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: ${ESHU_COMPONENT_COLLECTOR_SCOPE_KIND:-component}
+      # Optional satellite claim-plane cutover: leave unset when running against
+      # core Postgres, or set all four (matching the verified manifest id/version)
+      # when pairing with --profile workflow-coordinator.
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: ${ESHU_EXTENSIONHOST_CUTOVER_ENABLED:-}
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: ${ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID:-}
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: ${ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION:-}
     volumes:
       - type: volume
         source: eshu_data
@@ -728,3 +806,4 @@ volumes:
   neo4j_data:
   postgres_data:
   eshu_data:
+  workflow_coordinator_config:

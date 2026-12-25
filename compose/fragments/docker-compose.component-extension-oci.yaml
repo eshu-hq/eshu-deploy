@@ -49,18 +49,21 @@ services:
         condition: service_completed_successfully
 
   workflow-coordinator:
-    environment:
-      ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE: active
-      ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED: "true"
-      ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL: 5s
-      ESHU_COMPONENT_TRUST_MODE: allowlist
-      ESHU_COMPONENT_ALLOW_IDS: dev.eshu.examples.scorecard
-      ESHU_COMPONENT_ALLOW_PUBLISHERS: eshu-hq
-      ESHU_COMPONENT_CORE_VERSION: dev
-      # Hosted extension egress fails closed without an explicit allow rule.
-      ESHU_HOSTED_EXTENSION_EGRESS_POLICY_JSON: >-
-        {"mode":"restricted","extensions":[{"component_id":"dev.eshu.examples.scorecard","instance_id":"scorecard-remote-oci","collector_kind":"scorecard","decision":"allow"}]}
+    command:
+      - "--admin-listen"
+      - ":8082"
+      - "--deployment-mode"
+      - "active"
+      - "--claims-enabled=true"
+      - "--reconcile-interval"
+      - "5s"
+      - "--instances-file"
+      - "/config/instances.json"
     depends_on:
+      claim-plane:
+        condition: service_started
+      workflow-coordinator-config:
+        condition: service_completed_successfully
       component-extension-install:
         condition: service_completed_successfully
 
@@ -83,8 +86,14 @@ services:
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: scorecard-remote-oci
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: scorecard-remote-oci-worker
       ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: repository
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.examples.scorecard
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
+      claim-plane:
+        condition: service_started
       component-extension-install:
         condition: service_completed_successfully

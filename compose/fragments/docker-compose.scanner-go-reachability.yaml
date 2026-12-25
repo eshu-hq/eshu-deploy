@@ -120,7 +120,7 @@ services:
 
   # Extension-host worker: the Eshu image stays the host and runs the
   # seeded component over the component home the one-shots fill first. The
-  # #10031 driver adds the runtime dependencies (projector,
+  # #10031 driver adds the runtime dependencies (projector, claim-plane,
   # workflow-coordinator) when it includes this fragment beside the root
   # remote-e2e stack.
   collector-go-reachability:
@@ -140,6 +140,10 @@ services:
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: ${ESHU_GOREACHABILITY_POLL_INTERVAL:-2s}
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_GOREACHABILITY_CLAIM_LEASE_TTL:-60s}
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_GOREACHABILITY_HEARTBEAT_INTERVAL:-10s}
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: eshu.scanner.go-reachability
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
     volumes:
       - go_reachability_component_home:/components
     healthcheck:
@@ -148,6 +152,8 @@ services:
       timeout: 5s
       retries: 10
     depends_on:
+      claim-plane:
+        condition: service_started
       collector-go-reachability-seed:
         condition: service_completed_successfully
       collector-go-reachability-reconcile:

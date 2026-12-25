@@ -76,7 +76,7 @@ Currently available only in the pinned `v0.0.3-pre-release-21` core binary
 | `docker-compose.yaml` | Default stack (pre-built images, no source build): Neo4j, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, published `eshu-api` (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`, `ESHU_API_GRAPH_READ_*` graph reads), headless `core-api`, published `eshu-mcp`, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
 | `docker-compose.neo4j.yml` | Source-build Neo4j variant of the default stack (builds the Eshu services from an `eshu` checkout instead of pulling the published images). Includes the workflow-coordinator profile but not the default webhook profile. | You are developing Eshu itself and want your local changes in the stack. |
 | `docker-compose.telemetry.yml` | Jaeger, OpenTelemetry collector, and OTLP export settings. | You need local traces or metrics export. |
-| `--profile workflow-coordinator` | Adds the workflow coordinator to the default or Neo4j stack. | You are testing collector claims, scheduling, or control-plane behavior. |
+| `--profile workflow-coordinator` | Adds the extracted `eshu-workflow` satellite (`workflow-db-init`, `claim-plane`, `workflow-coordinator-config`, `workflow-coordinator`) to the default or Neo4j stack. | You are testing collector claims, scheduling, or control-plane behavior. |
 | `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default stack. | You are testing webhook-driven freshness or external event ingestion locally. |
 | `docker-compose.remote-e2e.yaml` | Standalone remote proof stack with runtime services, preflight, workflow coordination, webhook satellite plus intake host, and cloud/package/registry collectors. | You are on an EC2 or VPN-attached host and need a full remote collector proof. |
 | `docker-compose.demo.yaml` | Standalone, credential-free demo stack: corpus staging, one-shot cassette collectors, a deferred-relationship maintenance orchestrator, API, and MCP. Answers the five `specs/demo-first-answers.v1.yaml` questions. | You want a working correlated-graph demo with zero credential env, or you are proving the first-five-minutes onboarding path. |
@@ -336,7 +336,10 @@ enable a profile.
 
 | Profile | Service | Provides | Use it when |
 | --- | --- | --- | --- |
-| `workflow-coordinator` | `workflow-coordinator` | Collector scheduling and claim ownership control plane on `18082`, with metrics on `19469`. | You need to inspect scheduler state or run an active claim proof. |
+| `workflow-coordinator` | `workflow-db-init` | One-shot Postgres init creating the dedicated `eshu_workflow` database (ADR-0001: zero shared tables with core `eshu`). | You need to inspect scheduler state or run an active claim proof. |
+| `workflow-coordinator` | `claim-plane` | Extracted `eshu-workflow` claim-plane satellite serving `/workflow.v1/*` on `18085` and `/healthz`, `/readyz`, `/metrics` on `18086`. | You need to inspect scheduler state or run an active claim proof. |
+| `workflow-coordinator` | `workflow-coordinator-config` | One-shot config renderer converting `ESHU_COLLECTOR_INSTANCES_JSON` into the `--instances-file` JSON expected by `eshu-workflow`. | You need to inspect scheduler state or run an active claim proof. |
+| `workflow-coordinator` | `workflow-coordinator` | Extracted `eshu-workflow` coordinator (`/workflow-coordinator`) speaking HTTP to `claim-plane`, serving `/healthz`, `/readyz`, and `/metrics` on `18082`. | You need to inspect scheduler state or run an active claim proof. |
 | `component-extension-collector` | `component-extension-collector` | Process-backed component extension worker on `18084`, with metrics on `19470`. | You need a fenced process-adapter component claim proof after the coordinator has planned work. |
 | `webhook` | `webhook-satellite` | Provider edge for GitHub, GitLab, Bitbucket, AWS, PagerDuty, and Jira freshness events on `18083`; verifies signatures and submits to the intake host. | You need to test webhook-driven refresh behavior. |
 | `webhook` | `webhook-intake` | Core intake host: authenticates the satellite and persists durable triggers in Postgres. Serves no provider-facing routes. | You need to test webhook-driven refresh behavior. |
@@ -346,27 +349,52 @@ extracted satellite. `ESHU_WEBHOOK_LISTENER_HTTP_PORT` no longer has any effect;
 set `ESHU_WEBHOOK_SATELLITE_HTTP_PORT` (default `18083`) to move the satellite
 publish port.
 
-Start the workflow coordinator in its default dark mode:
+Start the `eshu-workflow` satellite (`claim-plane` + `workflow-coordinator`) in its default dark mode:
 
 ```bash
-docker compose -f compose/docker-compose.yaml --profile workflow-coordinator up workflow-coordinator
+docker compose -f compose/docker-compose.yaml --profile workflow-coordinator up -d claim-plane workflow-coordinator
 ```
 
-The default Compose coordinator mounts the shared Eshu data volume at `/data`
-and reads component activations from `/data/.eshu/components`. This makes
-operator-installed component packages visible to the coordinator, but trust
-still fails closed by default:
+Both `claim-plane` and `workflow-coordinator` run from the digest-pinned
+distroless `ghcr.io/eshu-hq/eshu-workflow` image (no shell or `curl`), so
+readiness is observed externally via `http://localhost:18086/readyz`
+(`claim-plane`) and `http://localhost:18082/readyz` (`workflow-coordinator`).
+Per ADR-0001, `claim-plane` owns its own Postgres database (`eshu_workflow` by
+default, configurable via `ESHU_WORKFLOW_POSTGRES_DB` and created by
+`workflow-db-init`) and shares no tables with core `eshu`;
+`workflow-coordinator` holds no database handle and speaks only to
+`claim-plane` over HTTP. Claim-aware Compose collectors claim from
+`http://claim-plane:8080` (`ESHU_WORKFLOW_CLAIM_PLANE_URL`) and commit directly
+to core Postgres fenced via `claim-plane`'s `ValidateAndPinClaimForCommit`
+route, so `core-api`'s optional single-component `:8089` `CommitClaimFacts`
+listener remains dark by default (`CLAIMPLANE_CORE_COMMIT_URL` unset).
 
-- `ESHU_COMPONENT_TRUST_MODE=disabled`
-- `ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED=false`
+The satellite coordinator starts dark by default:
+
 - `ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE=dark`
+- `ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED=false`
 
-Use active mode and component allowlists only in fenced proof runs. A
-component-backed collector needs `ESHU_COMPONENT_TRUST_MODE=allowlist`,
-matching `ESHU_COMPONENT_ALLOW_IDS` and `ESHU_COMPONENT_ALLOW_PUBLISHERS`,
-`ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE=active`, and
-`ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED=true` before it can create workflow
-claims.
+`workflow-coordinator-config` renders `ESHU_COLLECTOR_INSTANCES_JSON` into
+`/config/instances.json` (converting object-typed `configuration` blocks into
+JSON-encoded strings for `workflowv1.DesiredCollectorInstance`) before
+`workflow-coordinator` starts.
+
+The `component-extension-collector` worker mounts the shared Eshu data volume
+at `/data` and reads component activations from `/data/.eshu/components`, with
+trust failing closed by default (`ESHU_COMPONENT_TRUST_MODE=disabled`). Use
+active mode (`ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE=active`,
+`ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED=true`) and component allowlists
+(`ESHU_COMPONENT_TRUST_MODE=allowlist`, matching `ESHU_COMPONENT_ALLOW_IDS` and
+`ESHU_COMPONENT_ALLOW_PUBLISHERS`) only in fenced proof runs. When pairing the
+generic `--profile component-extension-collector` worker with
+`--profile workflow-coordinator`, also set
+`ESHU_WORKFLOW_CLAIM_PLANE_URL=http://claim-plane:8080`,
+`ESHU_EXTENSIONHOST_CUTOVER_ENABLED=true`,
+`ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID`, and
+`ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION` (pinned to the installed
+component manifest's `metadata.id` and `metadata.version`; the Scorecard,
+PagerDuty, Tier-2 Terraform state, and remote E2E overlays set these
+automatically).
 
 For a signed artifact proof, use `ESHU_COMPONENT_TRUST_MODE=strict` with the
 same allowlist plus `ESHU_COMPONENT_PROVENANCE_CERTIFICATE_IDENTITY`,
@@ -375,8 +403,7 @@ same allowlist plus `ESHU_COMPONENT_PROVENANCE_CERTIFICATE_IDENTITY`,
 auth configuration, not in Compose values.
 
 Start the process-backed component extension collector only after installing
-and enabling a trusted process-adapter component. It reads the same shared
-registry path as the coordinator:
+and enabling a trusted process-adapter component:
 
 ```bash
 docker compose -f compose/docker-compose.yaml --profile component-extension-collector up component-extension-collector
@@ -385,34 +412,33 @@ docker compose -f compose/docker-compose.yaml --profile component-extension-coll
 For the PagerDuty reference component parity proof, use the dedicated overlay.
 It builds the fixture component image, installs and enables
 `dev.eshu.examples.pagerduty` into the shared component home, starts the
-coordinator in active claims mode, and runs the component-extension collector:
+`eshu-workflow` satellite (`claim-plane` + `workflow-coordinator`) in active
+claims mode, and runs the component-extension collector:
 
 ```bash
 docker build -t eshu:local -f Dockerfile .
 docker compose -p pd-ce-proof \
-  -f docker-compose.yaml \
-  -f docs/public/run-locally/docker-compose.component-extension-pagerduty.yaml \
+  -f compose/docker-compose.yaml \
+  -f compose/fragments/docker-compose.component-extension-pagerduty.yaml \
   --profile component-extension-collector up -d --build
 scripts/run-remote-e2e-pagerduty-component-extension.sh --artifacts <run-dir>
 ```
 
 Set `ESHU_COMPONENT_COLLECTOR_INSTANCE_ID` when more than one trusted
 claim-capable activation exists. If the activation config has a `host` block,
-the coordinator plans work for that public `sourceSystem` and `scope.id`, and
 the worker sends `host.scope.kind` in the SDK claim. OCI adapter execution is
 not implemented in this worker; use it only for process-adapter proof runs until
 the digest-pinned OCI adapter path lands.
 
-No-Observability-Change: component registry wiring only exposes existing local
-component-manager state to the workflow coordinator and component extension
-collector. The coordinator continues to report claim, work-item, run-status,
-and completeness signals through `/admin/status` and
-`eshu_runtime_coordinator_*` metrics; the worker reports process-backed claim
-state through the existing collector `/admin/status`, failure-class, commit
-counter, and metrics paths.
+No-Observability-Change: `claim-plane` and `workflow-coordinator` expose
+Prometheus `/metrics`, `/healthz`, and `/readyz` on their admin listeners
+(`18086` and `18082`); the component extension worker reports process-backed
+claim state through the existing collector `/admin/status`, failure-class,
+commit counter, and metrics paths.
 
-No-Regression Evidence: component registry Compose wiring is covered by
-`go test ./internal/runtime -run 'TestDefaultComposeWiresComponent(RegistryToWorkflowCoordinator|ExtensionCollector)' -count=1`.
+No-Regression Evidence: Compose `eshu-workflow` satellite and component
+extension wiring is covered by
+`go test ./go/internal/runtime -run 'Test(DefaultComposeWiresComponentExtensionCollector|ComposeWorkflowSatellite)' -count=1`.
 
 ## Neo4j Stack (Matches Production)
 

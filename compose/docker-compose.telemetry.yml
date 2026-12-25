@@ -44,6 +44,14 @@ services:
     environment: *eshu-otel-env
     depends_on: *eshu-telemetry-deps
 
+  # Extracted eshu-workflow satellite services (eshu-hq/eshu-deploy#98): OTLP
+  # env is forwarded so both binaries share the telemetry overlay; v0.3.0
+  # currently emits spans via JSON stdout logs and Prometheus /metrics on
+  # :8081 (claim-plane) and :8082 (workflow-coordinator).
+  claim-plane:
+    environment: *eshu-otel-env
+    depends_on: *eshu-telemetry-deps
+
   workflow-coordinator:
     environment: *eshu-otel-env
     depends_on: *eshu-telemetry-deps

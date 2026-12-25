@@ -29,8 +29,25 @@ x-aws-env: &remote_e2e_aws_env
   AWS_REGION: ${ESHU_AWS_E2E_REGION:?set ESHU_AWS_E2E_REGION}
   AWS_DEFAULT_REGION: ${ESHU_AWS_E2E_REGION:?set ESHU_AWS_E2E_REGION}
   AWS_EC2_METADATA_DISABLED: ${AWS_EC2_METADATA_DISABLED:-false}
-  NO_PROXY: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,webhook-satellite,webhook-intake
-  no_proxy: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,webhook-satellite,webhook-intake
+  NO_PROXY: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,claim-plane,webhook-satellite,webhook-intake
+  no_proxy: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,claim-plane,webhook-satellite,webhook-intake
+
+x-claim-plane-env: &remote_e2e_claim_plane_env
+  ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+
+x-collector-healthcheck: &remote_e2e_collector_healthcheck
+  test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+  interval: 15s
+  timeout: 5s
+  retries: 10
+
+x-claim-plane-depends: &remote_e2e_claim_plane_depends
+  claim-plane:
+    condition: service_started
+  projector:
+    condition: service_healthy
+  workflow-coordinator:
+    condition: service_started
 
 # Source-build context shared by every service built from the eshu checkout.
 # Services extending the prebuilt default stack also reset its image per
@@ -109,32 +126,57 @@ services:
       ESHU_SECURITY_ALERT_COLLECTOR_INSTANCE_ID: remote-e2e-security-alert
       GITHUB_TOKEN: ${ESHU_SECURITY_ALERT_GITHUB_TOKEN:?set ESHU_SECURITY_ALERT_GITHUB_TOKEN}
 
-  workflow-coordinator:
-    build: *remote_source_build
-    restart: on-failure
-    command: ["/usr/local/bin/eshu-workflow-coordinator"]
-    ports:
-      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8080"
-      - "${ESHU_WORKFLOW_COORDINATOR_METRICS_PORT:-19469}:9464"
+  workflow-coordinator-config:
+    image: python:3.13-alpine
+    restart: "no"
+    healthcheck: {disable: true}
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
-      ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE: active
-      ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED: "true"
-      ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL: ${ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL:-30s}
-      ESHU_WORKFLOW_COORDINATOR_RUN_RECONCILE_INTERVAL: ${ESHU_WORKFLOW_COORDINATOR_RUN_RECONCILE_INTERVAL:-30s}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+      <<: *remote_e2e_collector_env
+    volumes:
+      - workflow_coordinator_config:/config
+    entrypoint:
+      - python3
+      - -c
+      - |
+        import json, os, pathlib, sys
+        env = "ESHU_COLLECTOR_INSTANCES_JSON"
+        try:
+            items = json.loads(os.environ[env])
+        except (KeyError, json.JSONDecodeError) as exc:
+            sys.exit(f"{env}: invalid or missing JSON: {exc}")
+        if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+            sys.exit(f"{env}: expected a JSON array of objects")
+        for item in items:
+            cfg = item.get("configuration")
+            if cfg is not None and not isinstance(cfg, str):
+                item["configuration"] = json.dumps(cfg, separators=(",", ":"))
+        out = pathlib.Path("/config/instances.json")
+        out.write_text(json.dumps(items, separators=(",", ":")) + "\n", encoding="utf-8")
+        out.chmod(0o644)
+
+  # Extracted eshu-workflow coordinator (eshu-hq/eshu-deploy#98): distroless
+  # (no healthcheck; observe /readyz externally on :8082).
+  workflow-coordinator:
+    image: ${ESHU_WORKFLOW_IMAGE:-ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8}
+    restart: on-failure
+    entrypoint: ["/workflow-coordinator"]
+    command: ["--admin-listen", ":8082", "--deployment-mode", "active", "--claims-enabled=true", "--reconcile-interval", "${ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL:-30s}", "--run-reconcile-interval", "${ESHU_WORKFLOW_COORDINATOR_RUN_RECONCILE_INTERVAL:-30s}", "--instances-file", "/config/instances.json"]
+    ports:
+      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8082"
+    environment:
+      WORKFLOW_COORDINATOR_CLAIM_PLANE_URL: ${WORKFLOW_COORDINATOR_CLAIM_PLANE_URL:-http://claim-plane:8080}
+    volumes:
+      - workflow_coordinator_config:/config:ro
     depends_on:
+      claim-plane:
+        condition: service_started
+      workflow-coordinator-config:
+        condition: service_completed_successfully
       remote-e2e-corpus-preflight:
         condition: service_completed_successfully
       remote-e2e-scanner-sbom-preflight:
         condition: service_completed_successfully
       collector-security-alerts-preflight:
-        condition: service_completed_successfully
-      db-migrate:
         condition: service_completed_successfully
       bootstrap-index:
         condition: service_completed_successfully
@@ -148,7 +190,7 @@ services:
     ports:
       - "${ESHU_COLLECTOR_TFSTATE_METRICS_PORT:-19470}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_aws_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_aws_env, *remote_e2e_claim_plane_env]
       ESHU_TFSTATE_COLLECTOR_INSTANCE_ID: remote-e2e-terraform-state
       ESHU_TFSTATE_COLLECTOR_OWNER_ID: remote-e2e-tfstate-worker
       ESHU_TFSTATE_COLLECTOR_POLL_INTERVAL: ${ESHU_TFSTATE_COLLECTOR_POLL_INTERVAL:-2s}
@@ -156,16 +198,8 @@ services:
       ESHU_TFSTATE_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_TFSTATE_COLLECTOR_HEARTBEAT_INTERVAL:-10s}
       ESHU_TFSTATE_REDACTION_KEY: ${ESHU_TFSTATE_REDACTION_KEY:?set ESHU_TFSTATE_REDACTION_KEY}
       ESHU_TFSTATE_REDACTION_RULESET_VERSION: ${ESHU_TFSTATE_REDACTION_RULESET_VERSION:?set ESHU_TFSTATE_REDACTION_RULESET_VERSION}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-oci-registry:
     build: *remote_source_build
@@ -174,22 +208,14 @@ services:
     ports:
       - "${ESHU_COLLECTOR_OCI_REGISTRY_METRICS_PORT:-19471}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_aws_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_aws_env, *remote_e2e_claim_plane_env]
       ESHU_OCI_REGISTRY_COLLECTOR_INSTANCE_ID: remote-e2e-oci-registry
       ESHU_OCI_REGISTRY_COLLECTOR_OWNER_ID: remote-e2e-oci-worker
       ESHU_OCI_REGISTRY_POLL_INTERVAL: ${ESHU_OCI_REGISTRY_POLL_INTERVAL:-2s}
       ESHU_OCI_REGISTRY_CLAIM_LEASE_TTL: ${ESHU_OCI_REGISTRY_CLAIM_LEASE_TTL:-60s}
       ESHU_OCI_REGISTRY_HEARTBEAT_INTERVAL: ${ESHU_OCI_REGISTRY_HEARTBEAT_INTERVAL:-10s}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-package-registry:
     build: *remote_source_build
@@ -198,22 +224,14 @@ services:
     ports:
       - "${ESHU_COLLECTOR_PACKAGE_REGISTRY_METRICS_PORT:-19472}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
       ESHU_PACKAGE_REGISTRY_COLLECTOR_INSTANCE_ID: remote-e2e-package-registry
       ESHU_PACKAGE_REGISTRY_COLLECTOR_OWNER_ID: remote-e2e-package-worker
       ESHU_PACKAGE_REGISTRY_POLL_INTERVAL: ${ESHU_PACKAGE_REGISTRY_POLL_INTERVAL:-2s}
       ESHU_PACKAGE_REGISTRY_CLAIM_LEASE_TTL: ${ESHU_PACKAGE_REGISTRY_CLAIM_LEASE_TTL:-60s}
       ESHU_PACKAGE_REGISTRY_HEARTBEAT_INTERVAL: ${ESHU_PACKAGE_REGISTRY_HEARTBEAT_INTERVAL:-10s}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-vulnerability-intelligence:
     # Extracted satellite (eshu-hq/eshu#9999): the in-tree producer is deleted.
@@ -226,7 +244,10 @@ services:
     ports:
       - "${ESHU_COLLECTOR_VULNERABILITY_INTELLIGENCE_METRICS_PORT:-19476}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.vulnerability_intelligence
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.4
       ESHU_COMPONENT_HOME: /components
       ESHU_COMPONENT_TRUST_MODE: allowlist
       ESHU_COMPONENT_ALLOW_IDS: dev.eshu.collector.vulnerability_intelligence
@@ -245,20 +266,13 @@ services:
       NVD_API_KEY: ${ESHU_NVD_API_KEY:-}
     volumes:
       - vulnerability_intelligence_component_home:/components
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+    healthcheck: *remote_e2e_collector_healthcheck
     depends_on:
+      <<: *remote_e2e_claim_plane_depends
       collector-vulnerability-intelligence-seed:
         condition: service_completed_successfully
       collector-vulnerability-intelligence-reconcile:
         condition: service_completed_successfully
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
 
   collector-sbom-attestation:
     build: *remote_source_build
@@ -267,22 +281,15 @@ services:
     ports:
       - "${ESHU_COLLECTOR_SBOM_ATTESTATION_METRICS_PORT:-19478}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
       ESHU_SBOM_ATTESTATION_COLLECTOR_INSTANCE_ID: remote-e2e-sbom-attestation
       ESHU_SBOM_ATTESTATION_COLLECTOR_OWNER_ID: remote-e2e-sbom-attestation-worker
       ESHU_SBOM_ATTESTATION_POLL_INTERVAL: ${ESHU_SBOM_ATTESTATION_POLL_INTERVAL:-2s}
       ESHU_SBOM_ATTESTATION_CLAIM_LEASE_TTL: ${ESHU_SBOM_ATTESTATION_CLAIM_LEASE_TTL:-60s}
       ESHU_SBOM_ATTESTATION_HEARTBEAT_INTERVAL: ${ESHU_SBOM_ATTESTATION_HEARTBEAT_INTERVAL:-10s}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+    healthcheck: *remote_e2e_collector_healthcheck
     depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+      <<: *remote_e2e_claim_plane_depends
       sbom-attestation-fixture:
         condition: service_healthy
 
@@ -293,23 +300,15 @@ services:
     ports:
       - "${ESHU_COLLECTOR_SECURITY_ALERTS_METRICS_PORT:-19479}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
       ESHU_SECURITY_ALERT_COLLECTOR_INSTANCE_ID: remote-e2e-security-alert
       ESHU_SECURITY_ALERT_COLLECTOR_OWNER_ID: remote-e2e-security-alert-worker
       ESHU_SECURITY_ALERT_POLL_INTERVAL: ${ESHU_SECURITY_ALERT_POLL_INTERVAL:-2s}
       ESHU_SECURITY_ALERT_CLAIM_LEASE_TTL: ${ESHU_SECURITY_ALERT_CLAIM_LEASE_TTL:-60s}
       ESHU_SECURITY_ALERT_HEARTBEAT_INTERVAL: ${ESHU_SECURITY_ALERT_HEARTBEAT_INTERVAL:-10s}
       GITHUB_TOKEN: ${ESHU_SECURITY_ALERT_GITHUB_TOKEN:?set ESHU_SECURITY_ALERT_GITHUB_TOKEN}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   scanner-worker:
     build: *remote_source_build
@@ -318,7 +317,7 @@ services:
     ports:
       - "${ESHU_SCANNER_WORKER_METRICS_PORT:-19477}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
       ESHU_SCANNER_WORKER_INSTANCE_ID: remote-e2e-scanner-worker-source
       ESHU_SCANNER_WORKER_OWNER_ID: remote-e2e-scanner-worker
       ESHU_SCANNER_WORKER_ANALYZER: ${ESHU_SCANNER_WORKER_ANALYZER:-sbom_generation}
@@ -333,16 +332,8 @@ services:
       ESHU_SCANNER_WORKER_MAX_FACTS: ${ESHU_SCANNER_WORKER_MAX_FACTS:-50000}
     volumes:
       - ${ESHU_SCANNER_WORKER_SBOM_HOST_ROOT:-./tests/fixtures/ecosystems}:/scanner-fixtures:ro
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-aws-cloud:
     build: *remote_source_build
@@ -353,23 +344,15 @@ services:
     ports:
       - "${ESHU_COLLECTOR_AWS_CLOUD_METRICS_PORT:-19473}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_aws_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_aws_env, *remote_e2e_claim_plane_env]
       ESHU_AWS_COLLECTOR_INSTANCE_ID: remote-e2e-aws-cloud
       ESHU_AWS_COLLECTOR_OWNER_ID: remote-e2e-aws-worker
       ESHU_AWS_COLLECTOR_POLL_INTERVAL: ${ESHU_AWS_COLLECTOR_POLL_INTERVAL:-2s}
       ESHU_AWS_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_AWS_COLLECTOR_CLAIM_LEASE_TTL:-60s}
       ESHU_AWS_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_AWS_COLLECTOR_HEARTBEAT_INTERVAL:-10s}
       ESHU_AWS_REDACTION_KEY: ${ESHU_AWS_REDACTION_KEY:?set ESHU_AWS_REDACTION_KEY}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-pagerduty:
     build: *remote_source_build
@@ -380,23 +363,15 @@ services:
     ports:
       - "${ESHU_COLLECTOR_PAGERDUTY_METRICS_PORT:-19480}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
       ESHU_PAGERDUTY_COLLECTOR_INSTANCE_ID: remote-e2e-pagerduty
       ESHU_PAGERDUTY_COLLECTOR_OWNER_ID: remote-e2e-pagerduty-worker
       ESHU_PAGERDUTY_POLL_INTERVAL: ${ESHU_PAGERDUTY_POLL_INTERVAL:-2s}
       ESHU_PAGERDUTY_CLAIM_LEASE_TTL: ${ESHU_PAGERDUTY_CLAIM_LEASE_TTL:-60s}
       ESHU_PAGERDUTY_HEARTBEAT_INTERVAL: ${ESHU_PAGERDUTY_HEARTBEAT_INTERVAL:-10s}
       PAGERDUTY_API_TOKEN: ${ESHU_PAGERDUTY_API_TOKEN:-}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-jira:
     build: *remote_source_build
@@ -409,7 +384,7 @@ services:
     ports:
       - "${ESHU_COLLECTOR_JIRA_METRICS_PORT:-19481}:9464"
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env, *remote_e2e_claim_plane_env]
       ESHU_JIRA_COLLECTOR_INSTANCE_ID: remote-e2e-jira
       ESHU_JIRA_COLLECTOR_OWNER_ID: remote-e2e-jira-worker
       ESHU_JIRA_POLL_INTERVAL: ${ESHU_JIRA_POLL_INTERVAL:-2s}
@@ -418,16 +393,8 @@ services:
       JIRA_EMAIL: ${ESHU_JIRA_EMAIL:-}
       JIRA_API_TOKEN: ${ESHU_JIRA_API_TOKEN:-}
       ESHU_JIRA_JQL: ${ESHU_JIRA_JQL:-}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_healthy
+    healthcheck: *remote_e2e_collector_healthcheck
+    depends_on: *remote_e2e_claim_plane_depends
 
   collector-confluence-preflight:
     image: alpine:3.21

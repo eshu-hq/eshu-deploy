@@ -69,10 +69,12 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 	assertComposeDependencyCondition(t, mcp, "eshu", "service_started")
 
 	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}"
+	// workflow-coordinator runs the prebuilt eshu-workflow satellite image
+	// (verified in compose_workflow_satellite_test.go), not the core image.
 	for _, name := range []string{
 		"db-migrate", "workspace-setup", "bootstrap-index", "core-api",
 		"ingester", "resolution-engine", "projector",
-		"component-extension-collector", "workflow-coordinator", "webhook-intake",
+		"component-extension-collector", "webhook-intake",
 	} {
 		service := requireComposeService(t, doc, name)
 		if service.Image != wantCoreImage {
