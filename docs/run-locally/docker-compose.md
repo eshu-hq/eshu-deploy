@@ -611,13 +611,22 @@ fixtures and cassette families in `specs/demo-first-answers.v1.yaml` — so the
 five demo-first-answers questions answer correctly over HTTP with zero
 credential environment variables.
 
-Start the demo stack via the `eshu demo up` workflow documented in
-[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md)
-rather than invoking `compose/docker-compose.demo.yaml` directly with
-`--project-directory`: its top-level `include:` entries resolve relative to the
-Compose project directory, while its build contexts and test fixtures live in
-the `eshu` checkout. Standalone `eshu-deploy` demo resolution (including
-`ESHU_DEMO_COMPOSE_FILE` handling) is tracked in
+From an `eshu-deploy` checkout, invoke `compose/docker-compose.demo.yaml` in
+either of two ways:
+
+- Set `ESHU_REPO_ROOT` to your `eshu` checkout and run directly from the
+  `eshu-deploy` root (`ESHU_REPO_ROOT="$HOME/src/eshu" docker compose -f compose/docker-compose.demo.yaml up -d --build --wait`).
+- Pass `--project-directory "$ESHU_REPO_ROOT"` with `ESHU_DEPLOY_CHECKOUT` set
+  to your `eshu-deploy` root (`ESHU_DEPLOY_CHECKOUT="$PWD" docker compose --project-directory "$ESHU_REPO_ROOT" -f compose/docker-compose.demo.yaml up -d --build --wait`).
+
+Both modes anchor `eshu`-owned build contexts, fixture/cassette bind mounts,
+and orchestrator scripts on `ESHU_REPO_ROOT` (or `--project-directory`) while
+anchoring `include:`, `extends:`, and `db-api-roles` grants on
+`ESHU_DEPLOY_CHECKOUT`. You can also start the demo via `eshu demo up`
+([Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md));
+teaching `eshu demo up` (`ResolveComposeFile`) to probe
+`compose/docker-compose.demo.yaml` directly from an `eshu-deploy` root is
+tracked on the `eshu` CLI side in
 [`eshu-hq/eshu#13283`](https://github.com/eshu-hq/eshu/issues/13283).
 
 The stack is standalone and defaults the Compose project to `eshu-demo`. The
