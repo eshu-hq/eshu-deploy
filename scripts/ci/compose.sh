@@ -152,6 +152,9 @@ verify_overlay_mounts \
   env -u ESHU_DEPLOY_CHECKOUT -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT \
   docker compose -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
 
+# Default stack is prebuilt and intended to run from eshu-deploy without
+# --project-directory; here we verify only the telemetry overlay mount
+# (docker-compose.yaml's db-api-roles mount is outside #95's overlay scope).
 verify_overlay_mounts \
   "default+telemetry project-directory" "yes" "no" "" \
   env -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_DEPLOY_CHECKOUT="${repo_root}" \
@@ -173,5 +176,9 @@ verify_overlay_mounts \
   "standalone neo4j ESHU_REPO_ROOT without project-directory" "no" "yes" "${tmp_eshu_root}" \
   env -u ESHU_DEPLOY_CHECKOUT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_REPO_ROOT="${tmp_eshu_root}" \
   docker compose -f compose/docker-compose.neo4j.yml
+
+if [ "${ESHU_COMPOSE_IN_SELF_TEST:-0}" != "1" ]; then
+  ESHU_COMPOSE_IN_SELF_TEST=1 bash "${repo_root}/scripts/ci/compose_test.sh"
+fi
 
 printf 'compose: pass\n'

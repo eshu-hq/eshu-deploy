@@ -5,7 +5,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Positive: compose.sh passes against the real checkout.
-bash "${repo_root}/scripts/ci/compose.sh" >/dev/null
+ESHU_COMPOSE_IN_SELF_TEST=1 bash "${repo_root}/scripts/ci/compose.sh" >/dev/null
 
 # Negative: a broken telemetry bind mount in a copied checkout fails compose.sh.
 tmp_repo="$(mktemp -d)"
@@ -16,7 +16,7 @@ cp -a "${repo_root}/compose" "${repo_root}/observability" "${repo_root}/helm" \
 sed -i 's#${ESHU_DEPLOY_CHECKOUT:-..}/observability/otel-collector-config.yaml#./deploy/observability/otel-collector-config.yaml#g' \
   "${tmp_repo}/compose/docker-compose.telemetry.yml"
 
-if bash "${tmp_repo}/scripts/ci/compose.sh" >/dev/null 2>&1; then
+if ESHU_COMPOSE_IN_SELF_TEST=1 bash "${tmp_repo}/scripts/ci/compose.sh" >/dev/null 2>&1; then
   printf 'compose_test: FAIL: compose.sh accepted broken telemetry bind mount\n' >&2
   exit 1
 fi
