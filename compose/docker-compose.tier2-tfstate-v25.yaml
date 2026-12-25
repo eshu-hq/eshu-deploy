@@ -68,7 +68,7 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:0d3b4ac2d94c8efdd548ecc2a48c50190c46b2532c54ccd855f0ac54f6528776",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -95,7 +95,7 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:41ff0d27972f51864ef1d89a0c9a51c063207ecc8b8647fcfe487c4aae6daea",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -122,7 +122,7 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:3c67ef03faefd2e0f7310df6aac3fec2a2ad4d76eecd8831df9f6654bee",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -149,7 +149,7 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           "component_id": "dev.eshu.collector.terraform-state",
           "component_version": "0.1.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "eac3c9dad51a73d2df4576fa1580f7867a199f193846b0ca88360228dc6ace85",
+          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
           "config_handle": "component-config:8730df6df0de0cd6a00a8de7fdfbe4bd17af7f116d47c084e8338f8bcd7e355",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
@@ -312,11 +312,11 @@ services:
   # reconciles chain gen1-c->gen1-f->gen2-c->gen2-f on purpose: they share
   # one registry file and concurrent writers corrupt it.
   collector-terraform-state-seed-gen1-c:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
@@ -409,11 +409,11 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-gen1-f:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
@@ -508,11 +508,11 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-gen2-c:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data
@@ -607,11 +607,11 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-gen2-f:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:4a9464c52f9cc5a50d8f86d60d0e092a0f48e98340475638ff629bd854c0df08"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
     volumes:
       - type: volume
         source: eshu_data

@@ -2,14 +2,13 @@
 
 This page walks an operator through provisioning the Google Cloud side of the
 GCP change feed — a Cloud Asset Inventory (CAI) feed, a Pub/Sub topic, and a
-push subscription — and enabling it on the Eshu side. Post-`v0.1.0` builds of
-Eshu's webhook satellite (`eshu-webhook`, `eshu-hq/eshu-webhook#51`) verify
+push subscription — and enabling it on the Eshu side. Since `v0.2.0`,
+Eshu's webhook satellite (`eshu-webhook`, `eshu-hq/eshu-webhook#51`) verifies
 Pub/Sub's own OIDC push token directly, so a native push subscription can point
-straight at `/webhook/gcp-freshness` without an intermediary forwarder (override
-both `webhookSatellite.image.tag` and `webhookSatellite.image.digest` to a
-post-`v0.1.0` build — or clear `digest: ""` — because the chart's default
-`v0.1.0` digest takes precedence at pull time and supports only the shared-token
-path). It complements
+straight at `/webhook/gcp-freshness` without an intermediary forwarder. The
+chart's default `webhookSatellite.image` pin is `v0.2.0`, so no image override
+is needed (an older `v0.1.0` pin supports only the shared-token path). It
+complements
 [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md),
 which documents the chart's `webhookSatellite.gcpFreshness` block, and
 [Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md),
@@ -187,7 +186,7 @@ than creating duplicate rescans.
 
 ## Eshu-side configuration
 
-### OIDC (recommended for a native push subscription; requires post-`v0.1.0` `eshu-webhook`)
+### OIDC (recommended for a native push subscription; requires `eshu-webhook` `v0.2.0` or later)
 
 > **Prerequisites:**
 > 1. **Core webhook intake service:** `helm/eshu` renders only the provider-edge
@@ -196,13 +195,13 @@ than creating duplicate rescans.
 >    core intake host separately (for example via your GitOps/overlay layer or
 >    the hosted core service) and set `webhookSatellite.intake.url` to its
 >    reachable Service URL.
-> 2. **Post-`v0.1.0` `eshu-webhook` image (both `tag` and `digest`):**
->    `webhookSatellite.gcpFreshness.oidc` requires a post-`v0.1.0`
->    `eshu-webhook` image (`eshu-hq/eshu-webhook#51`). Because
->    `helm/eshu/values.yaml` pins `webhookSatellite.image.digest` to `v0.1.0`,
->    overriding only `tag` still pulls `v0.1.0` and returns `401` on OIDC-only
->    pushes. Set both `webhookSatellite.image.tag` and
->    `webhookSatellite.image.digest` to your post-`v0.1.0` build (or set
+> 2. **`eshu-webhook` `v0.2.0` or later image (both `tag` and `digest`):**
+>    `webhookSatellite.gcpFreshness.oidc` requires `eshu-webhook` `v0.2.0` or
+>    later (`eshu-hq/eshu-webhook#51`). The chart default already pins
+>    `v0.2.0`. If your values still pin `v0.1.0`, overriding only `tag` still
+>    pulls the digest-pinned `v0.1.0` and returns `401` on OIDC-only pushes;
+>    set both `webhookSatellite.image.tag` and
+>    `webhookSatellite.image.digest` to `v0.2.0` or later (or set
 >    `digest: ""` to unpin).
 
 No secret material is needed for OIDC — Eshu verifies Google's own signed
@@ -215,10 +214,11 @@ email (from [step 4](#4-create-a-least-privilege-push-service-account)).
 webhookSatellite:
   enabled: true
   image:
-    # Override BOTH tag and digest (or set digest: "") to a post-v0.1.0
-    # eshu-webhook build that includes OIDC support (#51).
-    tag: PLACEHOLDER-POST-V0.1.0-TAG
-    digest: sha256:PLACEHOLDER-POST-V0.1.0-DIGEST
+    # Only needed on values still pinning v0.1.0: override BOTH tag and
+    # digest (or set digest: "") to v0.2.0 or later for OIDC support (#51).
+    # The chart default already pins v0.2.0.
+    tag: PLACEHOLDER-TAG
+    digest: sha256:PLACEHOLDER-DIGEST
   intake:
     # Core webhook-intake Service deployed outside helm/eshu.
     url: http://PLACEHOLDER-WEBHOOK-INTAKE-SERVICE:8080
@@ -270,8 +270,8 @@ the key used in `--from-literal`. The chart renders this token read-only into
 the webhook-satellite Deployment via `secretKeyRef` and does not log it. Route
 `/webhook/gcp-freshness` to the `<release>-webhook-satellite` Service only when
 an operator-managed Ingress or Gateway exposes the satellite externally, and
-note that `oidc` support in `eshu-webhook` requires a post-`v0.1.0` image build
-or tagged release (`eshu-hq/eshu-webhook#51`). See
+note that `oidc` support in `eshu-webhook` requires `v0.2.0` or later
+(`eshu-hq/eshu-webhook#51`), which the chart pins by default. See
 [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md#webhook-satellite)
 for the full `webhookSatellite` contract.
 
@@ -435,7 +435,7 @@ signal to watch, not an absence of errors.
 the webhook satellite's structured logs for the request's auth path outcome
 (never the token or claim values themselves). For the OIDC path, first confirm
 the rendered/running container image digest (not just `webhookSatellite.image.tag`)
-is a post-`v0.1.0` `eshu-webhook` build (the chart's default `v0.1.0`
+is an `eshu-webhook` `v0.2.0` or later build (a legacy `v0.1.0`
 `webhookSatellite.image.digest` overrides `tag` at pull time and ignores
 `ESHU_GCP_FRESHNESS_OIDC_*`, returning `401` on every OIDC-only push), then confirm `oidc.audience` exactly matches the
 subscription's `--push-auth-token-audience` and `oidc.allowedServiceAccountEmail`

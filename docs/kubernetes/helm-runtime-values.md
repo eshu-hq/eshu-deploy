@@ -147,7 +147,7 @@ When enabled:
   `reducer-correlation`) plus the isolated maintenance Deployment. Because
   `eshu`'s 4+1 contract test pins this file ahead of additive reducer domains
   landing in core, pair this profile with an `eshu` core build newer than the
-  chart's default `0.0.3-pre-release-18` image that includes
+  chart's default `0.1.0` image that includes
   `terraform_state_cloud_materialization`, `dns_record_materialization`,
   `terraform_catalog_projection`, `cloudflare_resource_materialization`,
   `cloud_security_finding_materialization`,
@@ -262,7 +262,7 @@ OSV snapshots, or OSV targets derived from owned packages and installed evidence
 
 Defaults: disabled, one replica, `instanceId=vulnerability-intelligence-primary`,
 `pollInterval=2s`, empty `claimLeaseTTL`/`heartbeatInterval` (worker defaults
-apply), the v0.1.4 `seed.image`, grants for the eleven `vulnerability.*` kinds the
+apply), the v0.1.15 `seed.image`, grants for the eight `vulnerability.*` kinds the
 manifest declares, one CISA KEV target in `config.targets`, and Kubernetes
 defaults requesting `cpu=250m`, `memory=512Mi` and limiting the pod at
 `cpu=1000m`, `memory=2Gi`. The extension host stops the collector when the
@@ -307,17 +307,20 @@ The chart rejects vulnerability-intelligence rendering unless:
   `componentExtensionCollector.claimLeaseTTL` or `.heartbeatInterval`.
 - `config` and `process` hold no key or value that looks like a credential. That
   covers each `process.env` entry, because the activation file is a ConfigMap.
-- `componentExtensionCollector.coreVersion` is set.
+- `componentExtensionCollector.coreVersion` is set, unless `image.tag` is a
+  release inside the satellite's `compatibleCore` range.
 
 The chart writes `collector_instance_id` into the activation from `instanceId`,
 because the collector ends a claim as terminal `invalid_config` without it.
 
-`coreVersion` is required because the v0.1.4 manifest declares
-`compatibleCore: ">=0.0.5 <0.2.0"`, and with no value the reconcile init container
-checks the version built into the image. The default `image.tag`,
-`0.0.3-pre-release-18`, sorts below that range, and a commit-SHA tag is not a
-semantic version, so install refuses both and the pod stays in `Init:Error`.
-Setting `coreVersion` to the default tag fails the same way. These values pass:
+The v0.1.15 manifest declares `compatibleCore: ">=0.0.5 <0.2.0"`. With no
+`coreVersion` value the reconcile init container checks the version built
+into the image, so the chart renders with `coreVersion` unset when
+`image.tag` is a release inside that range — the default `image.tag`,
+`0.1.0`, qualifies (eshu-hq/eshu#9268). A release below the range, a
+prerelease, or a commit-SHA tag (not a semantic version) still requires an
+explicit `coreVersion`, or install refuses it and the pod stays in
+`Init:Error`. These values pass:
 
 - `dev`, which skips the range check. The reference deployment uses it. It skips
   nothing else, so it does not show that the image can host this satellite. Use
@@ -325,9 +328,10 @@ Setting `coreVersion` to the default tag fails the same way. These values pass:
 - A version inside the range, such as `0.1.0`, when `image.tag` is a release in
   that range.
 
-The chart checks only that the value is set. It cannot compare it with the image
-or the manifest, so a value outside the range still renders and stops the pod in
-`Init:Error` with `component is incompatible with Eshu core`.
+When `coreVersion` is set, the chart passes it through unchecked. It cannot
+compare it with the image or the manifest, so a value outside the range
+still renders and stops the pod in `Init:Error` with
+`component is incompatible with Eshu core`.
 
 Source targets are bounded by design: only explicit CVE IDs, source-level
 snapshots (CISA KEV, FIRST EPSS), OSV package-version queries, NVD modified
@@ -540,18 +544,17 @@ in-tree webhook intake has been removed from the chart.
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `webhookSatellite.enabled` | `false` | Opt-in switch for the extracted `eshu-webhook` Deployment, Service, ServiceAccount, NetworkPolicy, PDB, and ServiceMonitor. |
-| `webhookSatellite.image` | `ghcr.io/eshu-hq/eshu-webhook:v0.1.0@sha256:...` | Distroless image repository, tag, and optional `sha256` digest pin. |
+| `webhookSatellite.image` | `ghcr.io/eshu-hq/eshu-webhook:v0.2.0@sha256:...` | Distroless image repository, tag, and optional `sha256` digest pin. |
 | `webhookSatellite.serviceAccount.create` | `true` | Creates a dedicated `<release>-webhook-satellite` ServiceAccount. When `false`, `serviceAccount.name` is required. |
 | `webhookSatellite.serviceAccount.automountServiceAccountToken` | `false` | Rendered explicitly as a boolean on both the ServiceAccount and the Pod spec so the public webhook edge never mounts Kubernetes API tokens by default. |
 | `webhookSatellite.intake.url` | `""` | Core intake base URL (`ESHU_WEBHOOK_INTAKE_URL`). Required when enabled. |
 | `webhookSatellite.intake.secretName` | `""` | Dedicated Secret carrying the intake bearer token (`ESHU_WEBHOOK_INTAKE_TOKEN`). Required when enabled; fails closed if unset or set to `apiAuth.secretName` (`eshu-api-auth`). |
 | `webhookSatellite.intake.secretKey` | `intake-token` | Key inside `webhookSatellite.intake.secretName`. Required non-empty when enabled. |
 
-**Image version note.** `v0.1.0` is the published baseline pin. `/metrics`
-scraping (`eshu-hq/eshu-webhook#37`) and `gcpFreshness.oidc`
-(`eshu-hq/eshu-webhook#51`) require overriding `webhookSatellite.image.tag` and
-`webhookSatellite.image.digest` to a post-`v0.1.0` image build (or the next
-tagged release).
+**Image version note.** `v0.2.0` is the published launch pin. It includes
+`/metrics` scraping (`eshu-hq/eshu-webhook#37`) and `gcpFreshness.oidc`
+(`eshu-hq/eshu-webhook#51`), which postdated the `v0.1.0` baseline pin, so no
+override is needed for either feature.
 
 **Upgrade compatibility.** Upgrading from `<= 0.0.3-pre-release-42` with
 `helm upgrade --reuse-values` safely keeps `webhookSatellite` disabled when the

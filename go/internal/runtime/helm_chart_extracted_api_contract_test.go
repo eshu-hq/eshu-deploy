@@ -37,15 +37,15 @@ func TestHelmExtractedApiEnabledByDefault(t *testing.T) {
 }
 
 // TestHelmDefaultCoreImageTagHasNoLeadingV guards the launch-blocker fix
-// (eshu-hq/eshu-deploy#88#issuecomment-8017916731): GHCR publishes
-// 0.0.3-pre-release-* tags without a leading v.
+// (eshu-hq/eshu-deploy#88#issuecomment-8017916731): GHCR publishes the core
+// tags (0.1.0 at launch, 0.0.3-pre-release-* before it) without a leading v.
 func TestHelmDefaultCoreImageTagHasNoLeadingV(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderHelmChart(t)
 	apiContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "Deployment", "eshu-api"), "eshu")
-	if got := helmString(apiContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.0.3-pre-release-18" {
-		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.0.3-pre-release-18", got)
+	if got := helmString(apiContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.0" {
+		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.1.0", got)
 	}
 	output := renderHelmChartFailure(t, "--set-string", "image.tag=v0.0.3-pre-release-18")
 	if !strings.Contains(output, "schema") {
@@ -92,15 +92,16 @@ func TestHelmExtractedApiImage(t *testing.T) {
 	t.Parallel()
 
 	const (
-		repository = "ghcr.io/eshu-hq/eshu-api"
-		tag        = "0.2.0"
+		repository    = "ghcr.io/eshu-hq/eshu-api"
+		tag           = "0.7.0"
+		defaultDigest = "sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1"
 	)
 	digest := "sha256:" + strings.Repeat("a", 64)
 
 	deployment := requireHelmManifest(t, requireExtractedAPIEnabled(t), "Deployment", "eshu-extracted-api")
 	container := requireHelmContainer(t, deployment, "extracted-api")
-	if got := container["image"]; got != repository+":"+tag {
-		t.Fatalf("default extracted-api image = %#v, want %#v", got, repository+":"+tag)
+	if got := container["image"]; got != repository+":"+tag+"@"+defaultDigest {
+		t.Fatalf("default extracted-api image = %#v, want %#v", got, repository+":"+tag+"@"+defaultDigest)
 	}
 
 	withDigest := requireHelmManifest(t,
@@ -184,7 +185,7 @@ func TestHelmMCPServerImageFallbackAndPin(t *testing.T) {
 		t.Fatalf("default mcp-server image = %#v, want shared monolith image", container["image"])
 	}
 
-	const pin = "ghcr.io/eshu-hq/eshu-mcp:0.2.0@sha256:93390eefc87f67761d160f907c9a94092438f730cb59908572f9e72286e82346"
+	const pin = "ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290"
 	pinned := requireHelmManifest(t,
 		renderHelmChart(t, "--set-string", "mcpServer.image="+pin),
 		"Deployment", "eshu-mcp-server")
