@@ -1,27 +1,73 @@
 # CI gates for eshu-deploy.
 #
-# Path-aware lanes behind stable job names: one `changes` job
-# (dorny/paths-filter) maps touched paths to lanes, each lane runs only when
-# a PR can affect it, and `ci-complete` is the only required context (it
-# fails when a needed lane failed and passes when lanes were legitimately
-# skipped, so docs-only PRs merge with no lane runs). Pushes to main and the
-# weekly schedule run every lane. Lane bodies live in scripts/ci/*.sh, which
-# `make ci` (static PR lanes) and `make ci-role-grants-live` (DSN-gated live
-# PostgreSQL 18 lane) also call, so local runs judge with the same validators.
+# Thin caller over the shared lane bodies in
+# eshu-hq/.github/.github/workflows/deploy-ci.yml (pinned below). This file
+# holds the triggers, the paths-filter `changes` job, the `lanes` call with
+# this repo's run-gate wiring, the weekly `scheduled-findings` job the
+# reusable cannot own, and the `ci-complete` aggregator. Stable job names
+# (org contract; only ci-complete is ever required in a ruleset): changes,
+# lanes, scheduled-findings, ci-complete. The lane set inside `lanes` is
+# lint, charts, compose, manifests, go, role-grants-live (check runs nest
+# as `lanes / <lane>`), identical to the retired inline lane names, so the
+# required `ci-complete` context never churns.
 #
-# Pinned actions (re-verify with git ls-remote when auditing; Dependabot
-# github-actions proposes bumps, weekly grouped):
+# Each run-* input below is the exact expression the retired inline lane
+# used as its `if:`, including the `workflows || misc` fallbacks and the
+# non-PR `github.event_name != 'pull_request'` triggers, so pushes to main
+# and the weekly schedule run every lane while docs-only PRs merge with no
+# lane runs. Lane bodies live in scripts/ci/*.sh, which `make ci` (static
+# PR lanes) and `make ci-role-grants-live` (DSN-gated live PostgreSQL 18
+# lane) also call, so local runs judge with the same validators.
+#
+# The reusable is pinned to the deploy-ci merge commit, never a tag. Pin
+# every tool the retired lanes pinned: reusable defaults float across
+# tags, and this move must neither downgrade nor silently upgrade a tool.
+#
+# Accepted deltas of the move (documented, not silent):
+# - Check-run names nest under the call (`lanes / lint`, `lanes / charts`,
+#   ...). ci-complete is a caller job and keeps its bare name, so the
+#   ruleset's required context does not change.
+# - `changes` runs on every event (the retired job ran on pull_request and
+#   push only): a skipped `changes` drags every `needs: [changes]` job to
+#   skipped, so schedule/workflow_dispatch runs went vacantly green in 7-8s
+#   with every lane skipped (e.g. schedule run 50805356668) and weekly
+#   findings could never fire; the reusable call also `needs` it. Schedule
+#   and dispatch runs now execute every lane, as documented.
+# - `lanes` carries no timeout-minutes (the schema forbids it on reusable
+#   calls, so queueing/wrapper overhead outside inner lanes falls back to
+#   GitHub's 6h default); each inner lane keeps the retired timeout
+#   (lint/compose/manifests/role-grants-live 15, charts/go 10).
+# - The lint provision curls with -sSL (the reusable surfaces curl errors)
+#   instead of -sL; same tarball, same sha256 check, same versions file.
+# - role-grants-live gains a schema-ref guard that fails fast unless the
+#   pin is 40 hex; strictness only, same pin.
+# - The reusable publishes per-lane results via its always-succeeding
+#   lane-results job; scheduled-findings keeps its current generic body.
+#
+# Pinned actions (re-verify with git ls-remote when auditing; all action
+# and reusable SHA pins in this repo are re-pinned manually, no
+# .github/dependabot.yml exists here):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   actions/setup-go v7.1.0              d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-#   actions/setup-python v6.3.0          ece7cb06caefa5fff74198d8649806c4678c61a1
-#   azure/setup-helm v5.0.0              dda3372f752e03dde6b3237bc9431cdc2f7a02a2
+#   eshu-hq/.github deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
+#                                        b50ea60e13ea3714eee23518b924b89858f4ca4e
+# (actions/setup-python v6.3.0 ece7cb06caefa5fff74198d8649806c4678c61a1,
+# actions/setup-go v7.1.0 d8cbb8045d7f43706b9177cceb36c1f91a6644d5, and
+# azure/setup-helm v5.0.0 dda3372f752e03dde6b3237bc9431cdc2f7a02a2 now pin
+# inside the reusable at these same SHAs.)
 # Pinned tools (versions, tarball hashes, schema commit) live in
-# scripts/ci/versions.sh, shared by CI and make ci.
+# scripts/ci/versions.sh, shared by CI and make ci; the versions-file,
+# python-version, yamllint/shellcheck, helm, postgres, and schema inputs
+# below repeat those pins.
 #
-# Fork safety: top-level permissions stay empty, PR lanes use a read-only
+# Fork safety: top-level permissions stay empty, the `lanes` call passes
+# contents:read explicitly (the reusable declares contents:read, which the
+# empty caller top-level would otherwise starve), PR lanes use a read-only
 # token and no secrets, actions pin by SHA, per-PR runs cancel superseded
-# runs, and every job sets a timeout.
+# runs, and every runnable job sets a timeout except the `lanes` reusable
+# call (the schema forbids timeout-minutes there, so queueing/wrapper
+# overhead outside inner lanes falls back to GitHub's 6h default; inner
+# lanes keep their 10/15-minute timeouts).
 name: ci
 
 "on":
@@ -41,7 +87,11 @@ concurrency:
 
 jobs:
   changes:
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    # Runs on every event on purpose: on push the filter outputs are unused
+    # (lane conditions short-circuit on event), but `lanes` `needs` this
+    # job — skipping it drags the call to skipped and the run goes
+    # vacantly green (observed on schedule run 50805356668: every lane
+    # skipped in 8s; same class as the loki post-merge vacant run).
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -125,165 +175,65 @@ jobs:
               - '!go.sum'
               - '!.golangci.yml'
 
-  lint:
-    # YAML lint/format, actionlint, shellcheck. Runs on any content change;
-    # docs-only PRs skip every lane and ci-complete still passes.
-    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.compose == 'true' || needs.changes.outputs.manifests == 'true' || needs.changes.outputs.shell == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+  lanes:
     needs: [changes]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # No timeout-minutes: the schema forbids it on reusable-call jobs, so
+    # queueing/wrapper overhead outside inner lanes falls back to GitHub's
+    # 6h default. Each inner lane keeps its own 10/15-minute timeout.
+    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@b50ea60e13ea3714eee23518b924b89858f4ca4e  # deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
+    # Explicit: the caller top-level permissions are empty, so the reusable
+    # (which declares contents:read) gets nothing unless this job grants it.
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
-        with:
-          python-version: "3.13"
-      - name: install yamllint (pinned) and shellcheck (pinned)
-        run: |
-          # shellcheck disable=SC1094
-          # SC1094: versions.sh resolves at lane runtime from the repo root,
-          # which actionlint's static shellcheck cannot see. Single source of
-          # the pin stays scripts/ci/versions.sh.
-          . scripts/ci/versions.sh
-          pip install "yamllint==${YAMLLINT_VERSION}"
-          curl -sL -o /tmp/shellcheck.tar.xz \
-            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
-          printf '%s  /tmp/shellcheck.tar.xz\n' "${SHELLCHECK_SHA256}" | sha256sum -c -
-          sudo tar -xf /tmp/shellcheck.tar.xz -C /usr/local/bin --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
-      - name: lint
-        run: bash scripts/ci/lint.sh
-
-  charts:
-    # helm lint plus a helm template render check per values set.
-    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2  # v5.0.0
-        with:
-          version: v4.2.3
-      - name: charts
-        run: bash scripts/ci/charts.sh
-
-  compose:
-    # docker compose config per documented invocation (standalone stacks,
-    # overlays on their bases, remote E2E entrypoint with the example env).
-    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.compose == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: compose
-        run: bash scripts/ci/compose.sh
-
-  manifests:
-    # kustomize builds, helm renders, kubeconform -strict against
-    # commit-pinned schemas. No cluster.
-    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.manifests == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2  # v5.0.0
-        with:
-          version: v4.2.3
-      - name: manifests
-        run: bash scripts/ci/manifests.sh
-
-  go:
-    # gofumpt format check, golangci-lint, 500-line cap, vet, tidy check,
-    # govulncheck, and the Go contract test suite under -race (pinned
-    # toolchain, pinned helm).
-    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      # The contract suite shells out to helm and skips when it is absent:
-      # provision it pinned (same pin as the charts lane) so the lane can
-      # never go green on skips.
-      - uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2  # v5.0.0
-        with:
-          version: v4.2.3
-      - name: go
-        run: bash scripts/ci/go.sh
-
-  role-grants-live:
-    # Live PostgreSQL 18 apply against Eshu's real migration schema
-    # (corebootstrap -disposable) + exact GRANT count pins (360/361) +
-    # diff -u Helm-vs-script parity + idempotent re-run + pg_catalog
-    # privilege assertions in 3-role, 4-role audit-isolation, and custom modes.
-    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: eshu
-          POSTGRES_PASSWORD: eshu-ci-role-grants
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U eshu -d postgres"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: checkout eshu schema source (pinned)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: eshu-hq/eshu
-          ref: 495ec0002259b803b345587b56195fd5782e33f3
-          path: .eshu-schema
-          fetch-depth: 1
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
-        with:
-          go-version-file: .eshu-schema/go/coreserve/go.mod
-          cache-dependency-path: .eshu-schema/go/coreserve/go.sum
-      - uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2  # v5.0.0
-        with:
-          version: v4.2.3
-      - name: build eshu corebootstrap binary
-        run: |
-          (
-            cd .eshu-schema/go/coreserve
-            CGO_ENABLED=1 GOWORK=off GOFLAGS=-mod=readonly go build -o "${RUNNER_TEMP}/eshu-corebootstrap" ./internal/corebootstrap
-          )
-      - name: ensure psql client
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-      - name: role-grants-live
-        env:
-          ESHU_ROLE_GRANTS_LIVE_DSN: postgres://eshu:eshu-ci-role-grants@127.0.0.1:5432/postgres?sslmode=disable
-          ESHU_SCHEMA_BOOTSTRAP_CMD: 'ESHU_POSTGRES_DSN="$1" "${RUNNER_TEMP}/eshu-corebootstrap" -disposable'
-        run: bash scripts/ci/role-grants-live.sh
+    with:
+      # Each gate is the exact expression the retired inline lane used as
+      # its `if:`. Non-PR events short-circuit true (every lane runs);
+      # PRs run a lane only when the filter says the PR can affect it.
+      # YAML lint/format, actionlint, shellcheck. Runs on any content
+      # change; docs-only PRs skip every lane and ci-complete still passes.
+      run-lint: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.compose == 'true' || needs.changes.outputs.manifests == 'true' || needs.changes.outputs.shell == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+      # helm lint plus a helm template render check per values set.
+      run-charts: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+      # docker compose config per documented invocation (standalone stacks,
+      # overlays on their bases, remote E2E entrypoint with the example env).
+      run-compose: ${{ github.event_name != 'pull_request' || needs.changes.outputs.compose == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+      # kustomize builds, helm renders, kubeconform -strict against
+      # commit-pinned schemas. No cluster.
+      run-manifests: ${{ github.event_name != 'pull_request' || needs.changes.outputs.manifests == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+      # gofumpt format check, golangci-lint, 500-line cap, vet, tidy check,
+      # govulncheck, and the Go contract test suite under -race (pinned
+      # toolchain, pinned helm).
+      run-go: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+      # Live PostgreSQL 18 apply against Eshu's real migration schema
+      # (corebootstrap -disposable) + exact GRANT count pins (360/361) +
+      # diff -u Helm-vs-script parity + idempotent re-run + pg_catalog
+      # privilege assertions in 3-role, 4-role audit-isolation, and custom modes.
+      run-role-grants-live: ${{ github.event_name != 'pull_request' || needs.changes.outputs.charts == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.misc == 'true' }}
+      # Tool pins (scripts/ci/versions.sh values, repeated so the move
+      # neither downgrades nor silently upgrades a tool).
+      versions-file: 'scripts/ci/versions.sh'
+      python-version: '3.13'
+      yamllint-version: '1.37.1'
+      shellcheck-version: '0.11.0'
+      shellcheck-sha256: '8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198'
+      helm-version: 'v4.2.3'
+      postgres-image: 'postgres:18-alpine'
+      # Schema source for role-grants-live (same pin the retired lane
+      # checked out; the reusable fails fast unless this is 40 hex).
+      schema-repository: 'eshu-hq/eshu'
+      schema-ref: '495ec0002259b803b345587b56195fd5782e33f3'
+      schema-go-module: 'go/coreserve'
+      schema-bootstrap-package: './internal/corebootstrap'
+      # Lane bodies (same scripts the retired lanes ran).
+      lint-command: 'bash scripts/ci/lint.sh'
+      charts-command: 'bash scripts/ci/charts.sh'
+      compose-command: 'bash scripts/ci/compose.sh'
+      manifests-command: 'bash scripts/ci/manifests.sh'
+      go-command: 'bash scripts/ci/go.sh'
+      role-grants-live-command: 'bash scripts/ci/role-grants-live.sh'
 
   ci-complete:
-    needs: [changes, lint, charts, compose, manifests, go, role-grants-live]
+    needs: [changes, lanes]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -320,6 +270,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: file or update the weekly findings issue
         run: |
