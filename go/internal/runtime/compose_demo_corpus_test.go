@@ -225,8 +225,8 @@ func TestDemoComposeFilesRawGuardrails(t *testing.T) {
 	t.Parallel()
 
 	root := deployRepositoryRoot(t)
-	unanchoredContextRE := regexp.MustCompile(`(?m)^\s*context:\s*\.\s*(?:#.*)?$`)
-	unanchoredBindMountRE := regexp.MustCompile(`(?m)^\s*-\s*\./`)
+	unanchoredContextRE := regexp.MustCompile(`(?m)^\s*context:\s*['"]?\.(?:/[^\s'"]*)?['"]?\s*(?:#.*)?$`)
+	unanchoredBindMountRE := regexp.MustCompile(`(?m)^\s*(?:-\s*|source:\s*)['"]?\./`)
 	requiredEnvVarRE := regexp.MustCompile(`\$\{[^}]*:\?`)
 
 	demoFiles := []string{
