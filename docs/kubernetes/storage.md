@@ -53,7 +53,8 @@ neo4j:
 
 The chart retains an opt-in `nornicdb.enabled` flag for disposable,
 non-production chart experiments only. Always store credentials in a Kubernetes
-Secret (`neo4j.auth.secretName`), never inline passwords:
+Secret (`neo4j.auth.secretName` — for example `eshu-neo4j`), never inline
+passwords:
 
 ```yaml
 nornicdb:
@@ -68,7 +69,7 @@ nornicdb:
 neo4j:
   uri: bolt://eshu-nornicdb:7687
   auth:
-    secretName: eshu-nornicdb
+    secretName: eshu-neo4j
 
 schemaBootstrap:
   useHelmHooks: false

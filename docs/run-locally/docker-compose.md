@@ -449,18 +449,21 @@ sole supported deployed graph backend.
 ## Telemetry Overlay
 
 The telemetry overlay layers tracing and metrics export onto the default or
-Neo4j stack.
+Neo4j stack. From the root of this repository:
 
 Default stack with telemetry:
 
 ```bash
-docker compose -f docker-compose.yaml -f docker-compose.telemetry.yml up --build
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml up --build
 ```
 
 Neo4j stack with telemetry:
 
 ```bash
-docker compose -f docker-compose.neo4j.yml -f docker-compose.telemetry.yml up --build
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose --project-directory "$ESHU_REPO_ROOT" \
+  -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml up --build
 ```
 
 The overlay adds Jaeger on `http://localhost:16686`, an OpenTelemetry collector
@@ -581,18 +584,20 @@ fixtures and cassette families in `specs/demo-first-answers.v1.yaml` — so the
 five demo-first-answers questions answer correctly over HTTP with zero
 credential environment variables.
 
-```bash
-export ESHU_REPO_ROOT="/path/to/eshu"
-docker compose --project-directory "$ESHU_REPO_ROOT" \
-  -p eshu-demo -f compose/docker-compose.demo.yaml up --build -d --wait
-```
+Start the demo stack via the `eshu demo up` workflow documented in
+[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md)
+rather than invoking `compose/docker-compose.demo.yaml` directly with
+`--project-directory`: its top-level `include:` entries resolve relative to the
+Compose project directory, while its build contexts and test fixtures live in
+the `eshu` checkout. Standalone `eshu-deploy` demo resolution (including
+`ESHU_DEMO_COMPOSE_FILE` handling) is tracked in
+[`eshu-hq/eshu#13283`](https://github.com/eshu-hq/eshu/issues/13283).
 
-Export `ESHU_REPO_ROOT` pointing at your checkout of `eshu` (required because
-the demo runtime builds from that checkout and mounts its test fixtures and
-cassettes). The stack is standalone and defaults the Compose project to
-`eshu-demo`. The root file is the operator entrypoint; it includes a corpus
-fragment (`compose/docker-compose.demo.corpus.yaml`) and a runtime fragment
-(`compose/docker-compose.demo.runtime.yaml`) that own the service groups.
+The stack is standalone and defaults the Compose project to `eshu-demo`. The
+root file (`compose/docker-compose.demo.yaml`) is the operator entrypoint; it
+includes a corpus fragment (`compose/docker-compose.demo.corpus.yaml`) and a
+runtime fragment (`compose/docker-compose.demo.runtime.yaml`) that own the
+service groups.
 
 | Service | Responsibility |
 | --- | --- |
@@ -669,7 +674,7 @@ identities.
 
 ```bash
 export ESHU_DEPLOY_CHECKOUT="$(git rev-parse --show-toplevel)"
-export ESHU_REPO_ROOT="$HOME/personal-repos/eshu"
+export ESHU_REPO_ROOT="$HOME/src/eshu"
 docker compose -f compose/docker-compose.e2e.yaml up -d --build --wait
 ```
 

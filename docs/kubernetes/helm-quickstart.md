@@ -161,7 +161,10 @@ repoSync:
 For SSO-first clusters that do not want local admin seeding, you can set
 `env.ESHU_AUTH_BOOTSTRAP_MODE: sso-only` instead of generating a local admin
 credential (keep the `ESHU_AUTH_SECRET_ENC_KEY_FILE` mount if you serve
-scoped-token pagination). [`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)
+scoped-token pagination). `defaultMode: 0400` is readable by the Eshu
+containers because the chart sets `podSecurityContext.fsGroup: 10001` (matching
+the non-root `runAsUser`/`runAsGroup: 10001`).
+[`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)
 tracks replacing these `extraVolumes`/`extraVolumeMounts` blocks with a
 dedicated chart value.
 
