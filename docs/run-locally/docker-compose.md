@@ -46,6 +46,14 @@ docker compose --project-directory "$ESHU_REPO_ROOT" \
   -f compose/docker-compose.neo4j.yml up --build
 ```
 
+> **Known issue:** Relative host bind-mount paths in
+> `compose/docker-compose.neo4j.yml` (`../helm/eshu/files/api-role-grants`)
+> and `compose/docker-compose.telemetry.yml`
+> (`./deploy/observability/otel-collector-config.yaml`) can fail to resolve
+> when run with `--project-directory "$ESHU_REPO_ROOT"` or from the repo root;
+> fixing those bind-mount paths is tracked in
+> [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
+
 Compose reads `.env` from the project directory: `compose/` by default, or
 your `eshu` checkout when you pass `--project-directory`. It does not read a
 `.env` at the root of this repository. Keep your copy of `.env.example`
@@ -438,6 +446,12 @@ docker compose --project-directory "$ESHU_REPO_ROOT" \
   -f compose/docker-compose.neo4j.yml up --build
 ```
 
+> **Known issue:** `compose/docker-compose.neo4j.yml` mounts
+> `../helm/eshu/files/api-role-grants`, which resolves relative to
+> `--project-directory "$ESHU_REPO_ROOT"` rather than `eshu-deploy`. Fixing
+> this bind-mount path is tracked in
+> [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
+
 Service shape and host ports match the default stack except the graph service
 is `neo4j`, `ESHU_GRAPH_BACKEND=neo4j`, and the database is `neo4j`. It adds the
 `workflow-coordinator` profile, omits `webhook`, and forwards
@@ -465,6 +479,14 @@ export ESHU_REPO_ROOT="/path/to/eshu"
 docker compose --project-directory "$ESHU_REPO_ROOT" \
   -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml up --build
 ```
+
+> **Known issue:** `compose/docker-compose.telemetry.yml` currently references
+> `./deploy/observability/otel-collector-config.yaml` (the file lives at
+> `observability/otel-collector-config.yaml` in this repository), and the
+> Neo4j overlay's `../helm/eshu/files/api-role-grants` mount does not resolve
+> under `--project-directory "$ESHU_REPO_ROOT"`. Both bind-mount paths are
+> tracked in
+> [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
 
 The overlay adds Jaeger on `http://localhost:16686`, an OpenTelemetry collector
 on `4317`, `4318`, and `9464`, and OTLP env overrides for API, MCP, ingester,

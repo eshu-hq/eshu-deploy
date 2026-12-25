@@ -165,8 +165,12 @@ networkPolicy:
                 egress.eshu.io/class: extension
 ```
 
-The example uses label selectors only. Keep concrete provider, gateway, and
-database destination details in private operator values.
+The example uses label selectors only. Note that a bare `podSelector` (such as
+`app.kubernetes.io/component: neo4j` under `networkPolicy.egress.graph.to`)
+matches pods only in the same namespace; for an external or cross-namespace
+Neo4j deployment, pair it with `namespaceSelector` or specify an `ipBlock`
+(CIDR) matching your platform Neo4j endpoint instead. Keep concrete provider,
+gateway, and database destination details in private operator values.
 
 Restricted egress fails closed. A provider class with no `to` destinations
 renders no outbound rule for that class, so missing policy denies provider
