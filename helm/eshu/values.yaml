@@ -193,6 +193,19 @@ apiAuth:
   secretName: eshu-api-auth
   key: api-key
 
+# Data-encryption key (ESHU_AUTH_SECRET_ENC_KEY) mounted via
+# valueFrom.secretKeyRef identically on api, extractedApi, and mcpServer.
+# Used by api under default ESHU_AUTH_BOOTSTRAP_MODE=generated to seal the
+# initial admin credential, and shared across api, extractedApi, and mcpServer
+# to seal and verify scoped-token continuation cursors. Set secretName to ""
+# when ESHU_AUTH_BOOTSTRAP_MODE is disabled or sso-only (without scoped-token
+# cursor paging), or when supplying ESHU_AUTH_SECRET_ENC_KEY_FILE or extraEnv
+# manually.
+auth:
+  secretEncKey:
+    secretName: eshu-auth-secret-enc-key
+    key: key
+
 api:
   # Headless core-api mode (Refs eshu-hq/eshu#13260, eshu-hq/eshu-deploy#88).
   # Default true runs /usr/local/bin/eshu-core-api with Postgres and telemetry
@@ -220,14 +233,13 @@ api:
   # API-only Kubernetes EnvVar entries; use valueFrom.secretKeyRef for ESHU_POSTGRES_READ_DSN.
   extraEnv: []
   # extraVolumes / extraVolumeMounts let an operator mount additional read-only
-  # material (for example an ESHU_SCOPED_TOKENS_FILE registry Secret) into the
-  # API container without forking the chart. Pair them with api.env to point
-  # ESHU_SCOPED_TOKENS_FILE at the mounted path. The same convention covers
-  # bootstrap identity seeding's ESHU_AUTH_SECRET_ENC_KEY_FILE and
-  # ESHU_ADMIN_USERNAME/ESHU_ADMIN_PASSWORD_FILE (epic #4962/#4963,
-  # eshu-initial-admin Secret) — see README.md. The same DEK also seals the
-  # tag-history continuation cursor (#6564), so mount it on mcpServer too when
-  # scoped tokens page that route.
+  # material (for example an ESHU_SCOPED_TOKENS_FILE registry Secret or
+  # ESHU_ADMIN_USERNAME/ESHU_ADMIN_PASSWORD_FILE eshu-initial-admin Secret) into
+  # the API container without forking the chart. Pair them with api.env to point
+  # ESHU_SCOPED_TOKENS_FILE at the mounted path. For the data-encryption key
+  # (ESHU_AUTH_SECRET_ENC_KEY), prefer the top-level auth.secretEncKey value
+  # above so api, extractedApi, and mcpServer share the same Secret reference
+  # identically — see README.md.
   extraVolumes: []
   extraVolumeMounts: []
   connectionTuning:
@@ -301,10 +313,10 @@ mcpServer:
   # MCP-only Kubernetes EnvVar entries; use valueFrom.secretKeyRef for ESHU_POSTGRES_READ_DSN.
   extraEnv: []
   # extraVolumes / extraVolumeMounts mirror the API hooks so the MCP server can
-  # mount the same operator-managed scoped-token registry Secret read-only —
-  # and, since #6564, the same ESHU_AUTH_SECRET_ENC_KEY(_FILE) DEK Secret the
-  # API holds: this process seals the tag-history continuation cursor with it,
-  # so a scoped caller cannot page that route here without it. See README.md.
+  # mount the same operator-managed scoped-token registry Secret read-only. For
+  # the data-encryption key (ESHU_AUTH_SECRET_ENC_KEY) that seals the
+  # tag-history continuation cursor (#6564), use the top-level auth.secretEncKey
+  # value so api, extractedApi, and mcpServer hold the same key. See README.md.
   extraVolumes: []
   extraVolumeMounts: []
   connectionTuning:

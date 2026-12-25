@@ -183,35 +183,39 @@ guidance belong in the public Kubernetes docs.
   upgrade requires `--reset-then-reuse-values` so the chart defaults for the
   `webhookSatellite` block are merged. The legacy in-tree webhook intake has
   been retired and removed from the chart (`eshu-hq/eshu-deploy#36`).
-- Bootstrap identity seeding (epic #4962/#4963) reuses the same
-  `api.extraVolumes`/`api.extraVolumeMounts` + `api.env` convention above —
-  there is no dedicated chart value for it. Two operator-managed Secrets are
-  relevant, both referenced the same way:
-  - The data-encryption key (`ESHU_AUTH_SECRET_ENC_KEY`/`_FILE`/`_ID`, epic
-    #4962 PR-1): mount an operator-managed Secret (for example
-    `eshu-auth-secret-enc-key`) read-only via `extraVolumes`/
-    `extraVolumeMounts` and point `ESHU_AUTH_SECRET_ENC_KEY_FILE` at the
-    mounted path via `api.env`. Required when
-    `ESHU_AUTH_BOOTSTRAP_MODE=generated` (the default); `sso-only` and
-    `disabled` never need it for bootstrap, and neither does an
-    `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD`-seeded deployment unless a
-    later reset needs it.
-    **Also required by `mcpServer` (#6564), on any deployment serving scoped
-    tokens.** The same DEK seals the `GET /api/v0/images/tag-history`
-    continuation cursor, and the standalone MCP server dispatches
-    `list_container_image_tag_history` in-process, so mount the same Secret on
-    `mcpServer.extraVolumes`/`extraVolumeMounts` and set the same
-    `ESHU_AUTH_SECRET_ENC_KEY_FILE` via `mcpServer.env`. Every replica of both
-    services must hold the SAME key, or a cursor one issued will not open on
-    another. Without it that route still serves correct pages to every caller,
-    but a grant-filtered caller cannot page: `next_cursor` is omitted from a
-    truncated page (`truth.reason` says so) and a request carrying a cursor is
-    refused with a 503. Unscoped and all-scope callers are unaffected.
+- Bootstrap identity seeding (epic #4962/#4963) and scoped-token continuation
+  cursor sealing (#6564):
+  - The data-encryption key (`ESHU_AUTH_SECRET_ENC_KEY`, epic #4962 PR-1;
+    `eshu-deploy#93`): configured via top-level `auth.secretEncKey` (defaults
+    `secretName: eshu-auth-secret-enc-key`, `key: key`), which injects
+    `ESHU_AUTH_SECRET_ENC_KEY` via `valueFrom.secretKeyRef` identically on
+    `api`, `extractedApi`, and `mcpServer` so every replica shares the same
+    key. Required when `ESHU_AUTH_BOOTSTRAP_MODE=generated` (the default); the
+    chart fails fast at render time if `auth.secretEncKey.secretName` is
+    cleared under `generated` mode without an explicit `extraEnv`
+    `secretKeyRef` or `ESHU_AUTH_SECRET_ENC_KEY_FILE` override. Clusters using
+    `ESHU_AUTH_BOOTSTRAP_MODE=sso-only` or `disabled` (without scoped-token
+    cursor paging) must clear `auth.secretEncKey.secretName: ""` unless the
+    `eshu-auth-secret-enc-key` Secret exists, and an
+    `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD(_FILE)`-seeded deployment does
+    not need it for bootstrap unless a later reset needs it (when upgrading
+    from chart `< 0.2.0` without an `eshu-auth-secret-enc-key` Secret, or when
+    retaining a manual `ESHU_AUTH_SECRET_ENC_KEY_FILE` mount, set
+    `auth.secretEncKey.secretName: ""` explicitly).
+    **Shared with `extractedApi` and `mcpServer` (#6564) on any deployment
+    serving scoped tokens.** The same DEK seals the
+    `GET /api/v0/images/tag-history` continuation cursor, and every replica of
+    `api`, `extractedApi`, and `mcpServer` must hold the SAME key or a cursor
+    one issued will not open on another. Without it that route still serves
+    correct pages to every caller, but a grant-filtered caller cannot page:
+    `next_cursor` is omitted from a truncated page (`truth.reason` says so) and
+    a request carrying a cursor is refused with a 503. Unscoped and all-scope
+    callers are unaffected.
   - The bootstrap admin's own credential: for
     `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD` env-seeding, create a Secret
     named `eshu-initial-admin` holding the username and password, mount it
-    read-only the same way, and point `ESHU_ADMIN_USERNAME`/
-    `ESHU_ADMIN_PASSWORD_FILE` at it via `api.env`. For
+    read-only via `api.extraVolumes`/`api.extraVolumeMounts`, and point
+    `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD_FILE` at it via `api.env`. For
     `ESHU_AUTH_BOOTSTRAP_MODE=generated`, the credential is instead generated
     at startup and sealed into Postgres; retrieve it with
     `eshu admin initial-credential` (or `eshu admin reset-initial-credential`

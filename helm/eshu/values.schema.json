@@ -363,6 +363,21 @@
         "key": { "type": "string" }
       }
     },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Authentication data-encryption key (ESHU_AUTH_SECRET_ENC_KEY) mounted via valueFrom.secretKeyRef identically on api, extractedApi, and mcpServer.",
+      "properties": {
+        "secretEncKey": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secretName": { "type": "string" },
+            "key": { "type": "string" }
+          }
+        }
+      }
+    },
     "resolutionEngine": {
       "type": "object",
       "properties": {
