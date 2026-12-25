@@ -25,10 +25,10 @@ fast rebuilds without containers.
 
 ## Where To Run These Commands
 
-The Compose files live in `compose/` in this repository. Many commands on
-this page were written for the older layout and name a file without the
-`compose/` prefix. From the root of this repository, add the prefix and point
-the build at your `eshu` checkout:
+The Compose files live in `compose/` in this repository. Run commands from the
+root of this repository with `-f compose/<file>` and point `ESHU_REPO_ROOT` at
+your `eshu` checkout (if any lower-level reference example below omits the
+`-f compose/...` flag, include it when running from the repository root):
 
 ```bash
 export ESHU_REPO_ROOT="/path/to/eshu"
@@ -82,7 +82,8 @@ The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 Start the default stack from the repository root:
 
 ```bash
-docker compose up --build
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose -f compose/docker-compose.yaml up --build
 ```
 
 The default stack uses NornicDB for graph storage and Postgres for relational
@@ -190,7 +191,7 @@ or provider response in the environment:
 ```bash
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"semantic-local-ollama","provider_kind":"ollama","credential_source":{"kind":"local_dev_profile","handle":"ollama-local"},"model_id":"llama3.1:8b","source_classes":["documentation"],"source_policy_configured":true}]}'
 export ESHU_SEMANTIC_EXTRACTION_POLICY_JSON='{"policy_id":"semantic-local-docs","enabled":true,"rules":[{"rule_id":"docs-local","provider_profile_id":"semantic-local-ollama","source_classes":["documentation"],"scopes":[{"kind":"repository","id":"local"}],"source_allowlist":[{"kind":"all","value":"*"}],"settings":{"limits":{"max_chunk_bytes":8192,"max_tokens_per_chunk":2048,"max_daily_tokens":50000},"redaction":{"mode":"strict","policy_ref":"semantic-redaction-v1"},"retention":{"posture":"metadata_only","prompt":"none","response":"hash_only"}}}]}'
-docker compose up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
 ```
 
 For a secret-backed development profile, keep the provider key in the
@@ -201,7 +202,7 @@ metadata:
 # Load DEEPSEEK_API_KEY from a private env file or shell secret manager first.
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"semantic-docs-deepseek","provider_kind":"deepseek","credential_source":{"kind":"environment_variable","handle":"DEEPSEEK_API_KEY"},"model_id":"deepseek-chat","source_classes":["documentation"],"source_policy_configured":true}]}'
 export ESHU_SEMANTIC_EXTRACTION_POLICY_JSON='{"policy_id":"semantic-local-docs","enabled":true,"rules":[{"rule_id":"docs-local","provider_profile_id":"semantic-docs-deepseek","source_classes":["documentation"],"scopes":[{"kind":"repository","id":"local"}],"source_allowlist":[{"kind":"path_prefix","value":"docs/"}],"settings":{"limits":{"max_chunk_bytes":8192,"max_tokens_per_chunk":2048,"max_daily_tokens":100000,"max_daily_cost_micros":2500000},"redaction":{"mode":"strict","policy_ref":"semantic-redaction-v1"},"retention":{"posture":"metadata_only","prompt":"none","response":"hash_only"}}}]}'
-docker compose up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
 ```
 
 The examples above configure semantic extraction for documentation source
@@ -244,20 +245,20 @@ stanza; build a local comparison image separately, then select it with
 The default pins `NORNICDB_PLATFORM=linux/amd64`, the only platform with live
 v1.5.2-hotfix proof. Use a separate Compose project and fresh graph volume for unsupported arm64 experiments.
 
-Normal `docker compose up --build` builds the Eshu services and pulls NornicDB
+Normal `docker compose -f compose/docker-compose.yaml up --build` builds the Eshu services and pulls NornicDB
 only when its immutable image is absent. To cache the backend before starting:
 
 ```bash
-docker compose pull nornicdb
-docker compose up -d --build
+docker compose -f compose/docker-compose.yaml pull nornicdb
+docker compose -f compose/docker-compose.yaml up -d --build
 ```
 
 Confirm the configured digest and the backend's reported version before treating
 the stack as evidence:
 
 ```bash
-docker compose config --images | rg 'nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de'
-docker compose exec nornicdb /app/nornicdb version
+docker compose -f compose/docker-compose.yaml config --images | rg 'nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de'
+docker compose -f compose/docker-compose.yaml exec nornicdb /app/nornicdb version
 ```
 
 The version command reports `NornicDB v1.5.2-hotfix`. Verify the v1.5.2-hotfix tag and immutable
@@ -326,7 +327,7 @@ export DEEPSEEK_API_KEY=<your-key>
 export ESHU_ASK_ENABLED=true
 export ESHU_ASK_NARRATION_ENABLED=true
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"ask-deepseek","provider_kind":"deepseek","credential_source":{"kind":"environment_variable","handle":"DEEPSEEK_API_KEY"},"model_id":"deepseek-chat","source_classes":["agent_reasoning"]}]}'
-docker compose up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
 ```
 
 Verify the posture after the stack is healthy:
@@ -371,7 +372,7 @@ publish port.
 Start the workflow coordinator in its default dark mode:
 
 ```bash
-docker compose --profile workflow-coordinator up --build workflow-coordinator
+docker compose -f compose/docker-compose.yaml --profile workflow-coordinator up --build workflow-coordinator
 ```
 
 The default Compose coordinator mounts the shared Eshu data volume at `/data`
@@ -401,7 +402,7 @@ and enabling a trusted process-adapter component. It reads the same shared
 registry path as the coordinator:
 
 ```bash
-docker compose --profile component-extension-collector up --build component-extension-collector
+docker compose -f compose/docker-compose.yaml --profile component-extension-collector up --build component-extension-collector
 ```
 
 For the PagerDuty reference component parity proof, use the dedicated overlay.
@@ -600,7 +601,7 @@ collector proof.
 ## Demo Stack
 
 Use `docker-compose.demo.yaml` for a working, credential-free correlated-graph
-demo. It boots the same corpus family the B-7 golden-corpus gate proves
+demo. It boots the same corpus family the golden-corpus gate proves
 (`scripts/verify-golden-corpus-gate.sh`) — the manifest-declared subset of
 fixtures and cassette families in `specs/demo-first-answers.v1.yaml` — so the
 five demo-first-answers questions answer correctly over HTTP with zero
@@ -624,7 +625,7 @@ service groups.
 | Service | Responsibility |
 | --- | --- |
 | `demo-corpus-staging` | One-shot: copies (not symlinks) each manifest-declared repo fixture into the shared source corpus dir `/data/corpus` (`ESHU_FILESYSTEM_ROOT`). bootstrap-index syncs from there into `/data/repos` (`ESHU_REPOS_DIR`); the two must differ because the non-direct filesystem mode cleans the repos dir before copying. The filesystem discovery walker does not follow symlinks, so a symlinked fixture collapses to a single scope and breaks cross-repo edges. |
-| `collector-kubernetes-live`, `collector-oci-registry`, `collector-gcp-cloud`, `collector-package-registry`, `collector-pagerduty`, `collector-tempo`, `collector-prometheus-mimir`, `collector-grafana` | `-mode=cassette` replays of `testdata/cassettes/<family>/supply-chain-demo.json`. Each replays its recorded fixture, commits its facts, then keeps its status server up (cassette collectors run as a hosted service, not a one-shot). The orchestrator gates on `service_healthy` and then verifies every collector's facts landed in `ingestion_scopes` before running bootstrap, so a collector that is up but has not yet committed cannot advance the pipeline on a partial corpus. Loki instead runs the host-image-plus-seed lane (#9202, see `docker-compose.demo.corpus.yaml`): the `collector-loki-seed` one-shot runs the satellite `collector seed` into a named component volume, the `collector-loki-reconcile` one-shot grants/installs/enables the allowlisted component, and `collector-loki` runs the component-extension worker. The credential-free demo ships no live Loki target so the worker idles healthy until live QA supplies targets; the `testdata/cassettes/loki` bind is retained for the follow-up replay wiring. |
+| `collector-kubernetes-live`, `collector-oci-registry`, `collector-gcp-cloud`, `collector-package-registry`, `collector-pagerduty`, `collector-tempo`, `collector-prometheus-mimir`, `collector-grafana` | `-mode=cassette` replays of `testdata/cassettes/<family>/supply-chain-demo.json`. Each replays its recorded fixture, commits its facts, then keeps its status server up (cassette collectors run as a hosted service, not a one-shot). The orchestrator gates on `service_healthy` and then verifies every collector's facts landed in `ingestion_scopes` before running bootstrap, so a collector that is up but has not yet committed cannot advance the pipeline on a partial corpus. Loki instead runs the host-image-plus-seed lane (#9202, see `docker-compose.demo.corpus.yaml`): the `collector-loki-seed` one-shot runs the satellite `collector seed` into a named component volume, the `collector-loki-reconcile` one-shot grants/installs/enables the allowlisted component, and `collector-loki` runs the component-extension worker. The credential-free demo ships no live Loki target so the worker idles healthy until an operator supplies live targets; the `testdata/cassettes/loki` bind is retained for the follow-up replay wiring. |
 | `demo-corpus-orchestrator` | One-shot: `bootstrap-index` -> drain -> deferred-relationship maintenance pass x2 (`bootstrap-index` rerun + drain each), mirroring the golden-corpus gate's approximation of the ingester's continuous `RunDeferredRelationshipMaintenance` loop. Required for the cross-repo `DEPENDS_ON` (rc-3) and `RUNS_IMAGE` (rc-4) correlations Q2 and Q4 depend on to converge; a single bootstrap+reducer pass is not sufficient. |
 | `eshu` | HTTP API, gated on `demo-corpus-orchestrator` completion. |
 | `mcp-server` | MCP HTTP runtime, gated on `demo-corpus-orchestrator` completion. |
@@ -771,7 +772,7 @@ contract.
 ## MCP-Identity Auth E2E Stack
 
 The same `docker-compose.e2e.yaml` additionally defines an `mcp-server` and a
-`mock-github` service that a SIBLING suite (F-9, issue #5170) uses to prove the
+`mock-github` service that a sibling suite (issue #5170) uses to prove the
 auth-identity story on the **MCP HTTP transport** (`GET /sse`,
 `POST /mcp/message`, `/.well-known/oauth-protected-resource`). These services
 are additive: the #4971 SSO suite above never starts them, so both suites can
@@ -792,8 +793,8 @@ org-shape phases plus a negative-leakage module:
 | --- | --- |
 | Shape A (token-only) | Zero-provider login page and 404 discovery; a personal API token minted through the console UI; an authenticated MCP `tools/call`; the async allowed-read governance-audit event; the bare (non-OAuth) 401 challenge. |
 | Shape C (GitHub, stubbed) | Admin-drawer GitHub provider CRUD against `mock-github`; login DENIED before a team-role mapping, then allowed after; discovery still 404 (GitHub is never a bearer issuer); MCP still works via the personal token; `eshu mcp setup` resolves token posture. |
-| Shape B (OIDC via mock IdP) | Provider CRUD; the live discovery flip to 200; a scripted RFC 9728 + PKCE OAuth chain minting a JWT bearer; the F-2 challenge-precedence regression (valid token → 200 no challenge; expired/wrong-aud → bare `Bearer`; unknown-issuer → `resource_metadata`); the `require_sso` flip keeping tokens and break-glass working. |
-| Negative-leakage | Credential-less probes → 401 with no tool/server/protocol leakage; distinct bad-credential denials (via the oidcbearer resolver's structured-log `outcome` and the F-2 challenge shape); a non-vacuous cross-scope repository row filter; a raw-token-absence scan across logs, audit rows, and the DOM. |
+| Shape B (OIDC via mock IdP) | Provider CRUD; the live discovery flip to 200; a scripted RFC 9728 + PKCE OAuth chain minting a JWT bearer; the challenge-precedence regression (valid token → 200 no challenge; expired/wrong-aud → bare `Bearer`; unknown-issuer → `resource_metadata`); the `require_sso` flip keeping tokens and break-glass working. |
+| Negative-leakage | Credential-less probes → 401 with no tool/server/protocol leakage; distinct bad-credential denials (via the oidcbearer resolver's structured-log `outcome` and the RFC 9728 challenge shape); a non-vacuous cross-scope repository row filter; a raw-token-absence scan across logs, audit rows, and the DOM. |
 
 > Satellite static-discovery note: `mcp-server` sets
 > `ESHU_AUTH_AUTHORIZATION_SERVERS` from boot (defaulting to the in-network mock IdP issuer),

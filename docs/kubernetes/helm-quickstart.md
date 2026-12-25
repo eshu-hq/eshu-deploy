@@ -237,16 +237,37 @@ prove indexing is complete.
 
 ## 6. Claim the Bootstrap Admin
 
-With the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`, the API generates a
-one-time admin credential on first boot and seals it in Postgres using
-`ESHU_AUTH_SECRET_ENC_KEY_FILE`. After rollout succeeds:
+With the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`, `deploy/eshu-api`
+generates a one-time admin credential on first boot and seals it in Postgres
+using `ESHU_AUTH_SECRET_ENC_KEY_FILE`. After rollout succeeds:
 
-1. Confirm the cluster is awaiting initial setup by calling
-   `GET /api/v0/auth/setup-state` (`needs_setup: true`).
-2. Retrieve the one-time credential from inside the cluster (or with Postgres +
-   DEK access) using `eshu admin initial-credential` (or rotate it with
-   `eshu admin reset-initial-credential`).
-3. Sign in with that bootstrap credential to complete initial admin setup and
+1. Confirm the cluster is awaiting initial setup (`needs_setup: true`) via your
+   ingress or a local port-forward to the API service:
+
+   ```bash
+   kubectl -n eshu port-forward svc/eshu-extracted-api 8080:8080
+   curl -fsS http://127.0.0.1:8080/api/v0/auth/setup-state
+   ```
+
+2. Retrieve the one-time credential either from the one-time startup banner in
+   API logs or by running `eshu admin initial-credential` inside the API pod:
+
+   ```bash
+   # Option A: read the one-time startup banner from API logs
+   kubectl logs -n eshu deploy/eshu-api | grep -A 6 "BOOTSTRAP ADMIN CREDENTIAL"
+
+   # Option B: read the sealed credential directly from the API pod
+   kubectl exec -n eshu deploy/eshu-api -- eshu admin initial-credential
+   ```
+
+   If the credential needs to be rotated before completion, run
+   `kubectl exec -n eshu deploy/eshu-api -- eshu admin reset-initial-credential`.
+
+3. Complete initial admin claim and setup either through the Console UI (built
+   from [`eshu`](https://github.com/eshu-hq/eshu) `apps/console` and deployed
+   separately from `helm/eshu`) or directly via the REST API setup flow
+   (`GET /api/v0/auth/setup-state`, `POST /api/v0/auth/setup/claim`,
+   `POST /api/v0/auth/setup/admin`, and `POST /api/v0/auth/setup/mfa`), then
    configure SSO or operator accounts. If you set
    `ESHU_AUTH_BOOTSTRAP_MODE=sso-only`, skip this step and sign in through your
    configured OIDC provider.
