@@ -34,8 +34,9 @@
 #   findings could never fire; the reusable call also `needs` it. Schedule
 #   and dispatch runs now execute every lane, as documented.
 # - `lanes` carries no timeout-minutes (the schema forbids it on reusable
-#   calls); each inner lane keeps the retired timeout (lint/compose/
-#   manifests/role-grants-live 15, charts/go 10).
+#   calls, so queueing/wrapper overhead outside inner lanes falls back to
+#   GitHub's 6h default); each inner lane keeps the retired timeout
+#   (lint/compose/manifests/role-grants-live 15, charts/go 10).
 # - The lint provision curls with -sSL (the reusable surfaces curl errors)
 #   instead of -sL; same tarball, same sha256 check, same versions file.
 # - role-grants-live gains a schema-ref guard that fails fast unless the
@@ -44,10 +45,13 @@
 #   lane-results job; scheduled-findings keeps its current generic body.
 #
 # Pinned actions (re-verify with git ls-remote when auditing; Dependabot
-# github-actions proposes bumps, weekly grouped):
+# github-actions proposes bumps for registry actions, weekly grouped,
+# but no .github/dependabot.yml exists here so the deploy-ci SHA below
+# is re-pinned manually):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   eshu-hq/.github deploy-ci            b50ea60e13ea3714eee23518b924b89858f4ca4e
+#   eshu-hq/.github deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
+#                                        b50ea60e13ea3714eee23518b924b89858f4ca4e
 # (actions/setup-python v6.3.0 ece7cb06caefa5fff74198d8649806c4678c61a1,
 # actions/setup-go v7.1.0 d8cbb8045d7f43706b9177cceb36c1f91a6644d5, and
 # azure/setup-helm v5.0.0 dda3372f752e03dde6b3237bc9431cdc2f7a02a2 now pin
@@ -61,8 +65,10 @@
 # contents:read explicitly (the reusable declares contents:read, which the
 # empty caller top-level would otherwise starve), PR lanes use a read-only
 # token and no secrets, actions pin by SHA, per-PR runs cancel superseded
-# runs, and every runnable job sets a timeout (`lanes` is bounded by the
-# inner lane timeouts instead).
+# runs, and every runnable job sets a timeout except the `lanes` reusable
+# call (the schema forbids timeout-minutes there, so queueing/wrapper
+# overhead outside inner lanes falls back to GitHub's 6h default; inner
+# lanes keep their 10/15-minute timeouts).
 name: ci
 
 "on":
@@ -172,9 +178,10 @@ jobs:
 
   lanes:
     needs: [changes]
-    # No timeout-minutes: the schema forbids it on reusable-call jobs. Each
-    # inner lane carries its own timeout, which bounds this job.
-    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@b50ea60e13ea3714eee23518b924b89858f4ca4e  # deploy-ci
+    # No timeout-minutes: the schema forbids it on reusable-call jobs, so
+    # queueing/wrapper overhead outside inner lanes falls back to GitHub's
+    # 6h default. Each inner lane keeps its own 10/15-minute timeout.
+    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@b50ea60e13ea3714eee23518b924b89858f4ca4e  # deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
     # Explicit: the caller top-level permissions are empty, so the reusable
     # (which declares contents:read) gets nothing unless this job grants it.
     permissions:
@@ -264,6 +271,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: file or update the weekly findings issue
         run: |
