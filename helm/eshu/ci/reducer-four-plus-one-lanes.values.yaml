@@ -14,8 +14,9 @@
 # `kubernetes_topology_materialization` #12231,
 # `cloud_resource_ownership_correlation` #12462,
 # `gcp_iam_binding_read_model` and `work_item_read_model` #12262) —
-# the chart's default `0.1.0` image predates them and cannot
-# claim those domains.
+# the chart's default `0.1.0` image includes all nine additive
+# domains and can claim them; only pre-`0.1.0` images such as
+# `0.0.3-pre-release-18` predated them.
 #
 # Cross-repo sync contract: eshu-hq/eshu owns the authoritative domain list in
 # go/internal/reducer/contract/domain.go (KnownDomains()) and pins this repo via

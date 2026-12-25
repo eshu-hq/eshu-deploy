@@ -179,7 +179,7 @@ services:
     image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1
     restart: "no"
     user: "0:0"
-    command: ["/usr/local/bin/collector", "seed", "--dest", "/components/runtime/tempo-primary", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1"]
+    command: ["seed", "--dest", "/components/runtime/tempo-primary", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1"]
     volumes:
       - tempo_component_home:/components
 
@@ -350,7 +350,7 @@ services:
     # --dest must stay ${component home}/runtime/${instance} for the
     # ESHU_COMPONENT_HOME / ESHU_COMPONENT_COLLECTOR_INSTANCE_ID pair the
     # reconcile step and the worker share below.
-    command: ["/usr/local/bin/collector", "seed", "--dest", "/data/.eshu/components/runtime/collector-loki-demo", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/collector-loki-demo", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e"]
     volumes:
       - type: volume
         source: eshu_demo_loki_components

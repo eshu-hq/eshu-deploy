@@ -166,7 +166,9 @@ activation host scope is absent. A vulnerability-intelligence rendering
 additionally fails on those same seed, allowlist, and host-scope conditions, when
 `componentExtensionCollector.trustMode` is not `allowlist`, when
 `allowPublishers` omits `eshu-hq`, when `componentExtensionCollector.coreVersion`
-is empty, when `config.targets` or the derive sections in `config` do not cover
+is empty while `image.tag` is not an in-range core release (`>=0.0.5 <0.2.0`,
+such as `0.1.0`) — it can be left empty when `image.tag` is such an in-range
+release, when `config.targets` or the derive sections in `config` do not cover
 what the coordinator plans, when the coordinator's instance plans a scope the
 satellite cannot resolve (`slot_scopes`, `derive_from_findings` against a
 pre-v0.1.5 worker pin or without the worker findings section, or rolling

@@ -1652,7 +1652,7 @@
             "digest": {
               "type": "string",
               "pattern": "^(sha256:[a-f0-9]{64})?$",
-              "description": "Digest pin (sha256:<64 hex>), appended as @digest when set. Empty (the default) means no digest; any non-empty value must match the strict form, mirroring the seed.image precedent. Carries the staged QA pin (Refs eshu-hq/eshu#9633)."
+              "description": "Digest pin (sha256:<64 hex>), appended as @digest when set. The default pins the published eshu-api 0.7.0 release image (sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1); empty means no digest pin. Any non-empty value must match the strict form, mirroring the seed.image precedent."
             }
           }
         },
