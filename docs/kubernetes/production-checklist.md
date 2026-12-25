@@ -25,10 +25,12 @@ Use this list before a team relies on a Kubernetes deployment.
 - `env.ESHU_GRAPH_BACKEND`, `env.DEFAULT_DATABASE`, and `env.NEO4J_DATABASE`
   are set to `neo4j` (the chart default).
 - `apiAuth.secretName` exists and contains the configured key.
-- The auth data-encryption key Secret (`eshu-auth-secret-enc-key`, wired via
-  `ESHU_AUTH_SECRET_ENC_KEY_FILE`) is mounted consistently across API and MCP
-  workloads unless `ESHU_AUTH_BOOTSTRAP_MODE=sso-only` (and scoped-token
-  cursor pagination is not required).
+- The auth data-encryption key Secret (`auth.secretEncKey`, defaulting to
+  `eshu-auth-secret-enc-key`/`key` and injected via `secretKeyRef` as
+  `ESHU_AUTH_SECRET_ENC_KEY`) is mounted identically across `api`,
+  `extractedApi`, and `mcpServer` unless `ESHU_AUTH_BOOTSTRAP_MODE` is
+  `sso-only`/`disabled` (without scoped-token cursor pagination) and
+  `auth.secretEncKey.secretName: ""` is explicitly cleared.
 - Repository sync rules are narrow enough for the intended team.
 - Public API docs stay disabled unless you intentionally enable them in the
   chart environment map.

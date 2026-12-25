@@ -456,6 +456,19 @@ app.kubernetes.io/component: vault-live-collector
 {{ toYaml . }}
 {{- end }}
 {{- end -}}
+{{- define "eshu.renderAuthSecretEncKeyEnv" -}}
+{{- $auth := default dict .Values.auth -}}
+{{- $dek := default dict $auth.secretEncKey -}}
+{{- $secretName := trim (toString (default "" $dek.secretName)) -}}
+{{- if ne $secretName "" -}}
+- name: ESHU_AUTH_SECRET_ENC_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secretName | quote }}
+      key: {{ trim (toString (default "" $dek.key)) | quote }}
+{{- end -}}
+{{- end -}}
+
 {{- define "eshu.exposureBackendServiceName" -}}
 {{- if eq .backend "mcp" -}}
 {{- include "eshu.mcpServerFullname" .root -}}
