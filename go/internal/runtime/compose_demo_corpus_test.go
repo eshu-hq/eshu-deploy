@@ -286,9 +286,7 @@ func renderDemoComposeConfig(
 ) demoComposeConfigDoc {
 	t.Helper()
 
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Fatalf("docker is required on PATH: %v", err)
-	}
+	requireDockerOnPATH(t)
 
 	drop := make(map[string]bool, len(unsetKeys)+len(extraEnv))
 	for _, key := range unsetKeys {

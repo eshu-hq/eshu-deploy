@@ -29,12 +29,18 @@ type composeConfigDoc struct {
 	} `yaml:"services"`
 }
 
-func renderComposeConfig(t *testing.T, args ...string) composeConfigDoc {
+func requireDockerOnPATH(t *testing.T) {
 	t.Helper()
 
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker not installed on PATH")
 	}
+}
+
+func renderComposeConfig(t *testing.T, args ...string) composeConfigDoc {
+	t.Helper()
+
+	requireDockerOnPATH(t)
 
 	root := deployRepositoryRoot(t)
 	cmdArgs := append([]string{"compose"}, args...)
