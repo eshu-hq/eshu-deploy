@@ -18,7 +18,7 @@ flowchart LR
   MCP --> PG
   Ingester["Ingester StatefulSet"] --> PG
   Reducer["Resolution Engine"] --> PG
-  Reducer --> Graph[("External Neo4j default / verified NornicDB selected")]
+  Reducer --> Graph[("External Neo4j")]
   Ingester --> PVC[("Workspace PVC")]
   ESO["External Secrets"] --> K8sSecrets["Kubernetes Secrets"]
   IRSA["IRSA roles"] --> Collectors["Optional AWS collectors"]
@@ -29,12 +29,11 @@ flowchart LR
 You need:
 
 - `kubectl` pointed at the target EKS cluster.
-- Helm 3.
+- Helm 3.8+ (OCI chart support; the chart release workflow uses Helm v4.2.3).
 - an `eshu` namespace.
 - a Postgres database reachable from the cluster with `pg_trgm` enabled.
-- a Bolt-compatible graph endpoint. The chart's render-safe values select
-  external Neo4j; production NornicDB requires an explicitly selected and
-  verified immutable build.
+- an external Neo4j Bolt endpoint. **Neo4j is the sole supported deployed graph
+  backend** (and the chart default). NornicDB is not supported for deployment.
 - an ingester workspace storage class and enough capacity for indexed repos.
 - an API bearer token stored as a Kubernetes Secret or ExternalSecret.
 - Git credentials for repository sync.
@@ -57,9 +56,12 @@ For a direct Kubernetes Secret setup:
 kubectl -n eshu create secret generic eshu-api-auth \
   --from-literal=api-key="$ESHU_API_KEY"
 
+kubectl -n eshu create secret generic eshu-postgres \
+  --from-literal=dsn="$ESHU_POSTGRES_DSN"
+
 kubectl -n eshu create secret generic eshu-neo4j \
-  --from-literal=username="$NORNICDB_USERNAME" \
-  --from-literal=password="$NORNICDB_PASSWORD"
+  --from-literal=username="$NEO4J_USERNAME" \
+  --from-literal=password="$NEO4J_PASSWORD"
 
 kubectl -n eshu create secret generic github-app-credentials \
   --from-literal=app-id="$GITHUB_APP_ID" \
@@ -77,19 +79,16 @@ Create `values.eks.yaml`:
 
 ```yaml
 contentStore:
-  dsn: postgresql://eshu:<postgres-password>@postgres.platform.svc.cluster.local:5432/eshu
+  secretName: eshu-postgres
+  dsnKey: dsn
 
 env:
-  ESHU_GRAPH_BACKEND: nornicdb
-  DEFAULT_DATABASE: nornic
-  NEO4J_DATABASE: nornic
-
-nornicdb:
-  capabilities:
-    relationshipMergePropertyIdentity: true
+  ESHU_GRAPH_BACKEND: neo4j
+  DEFAULT_DATABASE: neo4j
+  NEO4J_DATABASE: neo4j
 
 neo4j:
-  uri: bolt://nornicdb.platform.svc.cluster.local:7687
+  uri: bolt://neo4j.platform.svc.cluster.local:7687
   auth:
     secretName: eshu-neo4j
 
@@ -128,16 +127,12 @@ exposure:
             pathType: Prefix
 ```
 
-Set the NornicDB capability acknowledgement only after verifying that the
-immutable endpoint build preserves relationship MERGE identity properties.
-
 Replace placeholder values before rendering. Helm does not expand shell
-variables inside `values.eks.yaml` by itself.
-
-For bundled chart-managed NornicDB, read
-[Kubernetes Storage](../kubernetes/storage.md) first and set
-`schemaBootstrap.useHelmHooks=false`. Helm hooks run before chart-managed
-NornicDB exists.
+variables inside `values.eks.yaml` by itself. See
+[Kubernetes Storage](../kubernetes/storage.md) for Postgres and Neo4j details,
+and [Helm Quickstart](../kubernetes/helm-quickstart.md#2-create-required-secrets)
+for mounting the auth data-encryption key Secret (`eshu-auth-secret-enc-key`)
+when using the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`.
 
 ## 4. Render Before Installing
 
@@ -164,6 +159,7 @@ helm upgrade --install eshu ./helm/eshu \
 ```bash
 kubectl -n eshu get pods
 kubectl -n eshu rollout status deployment/eshu-api
+kubectl -n eshu rollout status deployment/eshu-extracted-api
 kubectl -n eshu rollout status deployment/eshu-mcp-server
 kubectl -n eshu rollout status statefulset/eshu
 kubectl -n eshu rollout status deployment/eshu-resolution-engine

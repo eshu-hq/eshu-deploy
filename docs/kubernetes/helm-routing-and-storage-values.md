@@ -13,7 +13,7 @@ Eshu needs Postgres plus a Bolt-compatible graph backend.
 | `contentStore.dsn` | empty | Renders `ESHU_CONTENT_STORE_DSN` and `ESHU_POSTGRES_DSN`. |
 | `env.ESHU_GRAPH_BACKEND` | `neo4j` | Runtime graph adapter. |
 | `env.DEFAULT_DATABASE`, `env.NEO4J_DATABASE` | `neo4j` | Bolt database name. |
-| `neo4j.uri` | `bolt://neo4j:7687` | Bolt endpoint for NornicDB or Neo4j. |
+| `neo4j.uri` | `bolt://neo4j:7687` | Bolt endpoint for Neo4j (the sole supported deployed graph backend). |
 | `neo4j.auth.secretName` | `eshu-neo4j` | Secret for Bolt username/password keys. |
 | `ingester.persistence.*` | enabled, `ReadWriteOnce`, `100Gi` | Repository workspace PVC. |
 
@@ -32,11 +32,15 @@ includes orneryd/NornicDB#290 or a later compatible implementation.
 
 ## Bundled NornicDB
 
-`nornicdb.enabled=false` by default. When enabled, the chart renders one
-NornicDB Deployment, Service, and optional PVC. Use the verified default digest
-or independently prove an immutable override, select
-`ESHU_GRAPH_BACKEND=nornicdb`, and enable the capability acknowledgement before
-routing workloads to it.
+> **Not supported for deployment.** Neo4j is the sole supported deployed graph
+> backend. `nornicdb.enabled=true` is retained for disposable, non-production
+> chart experiments only.
+
+`nornicdb.enabled=false` by default. When enabled for non-production
+experiments, the chart renders one NornicDB Deployment, Service, and optional
+PVC. Use the verified default digest or independently prove an immutable
+override, select `ESHU_GRAPH_BACKEND=nornicdb`, and enable the capability
+acknowledgement before routing workloads to it.
 
 Key defaults: image repository `ghcr.io/eshu-hq/nornicdb-amd64-cpu`, image tag
 `v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5` (built from upstream main at the v1.5.2-hotfix release commit; self-reports 1.5.2-hotfix),
@@ -74,10 +78,13 @@ proofs. The acknowledgement remains explicit because it also covers external
 endpoints selected outside the chart. Verify that the effective endpoint uses
 this digest, or prove an override independently, before acknowledging the flag.
 
-The bundled NornicDB deployment is the canonical graph lane. Search index
-persistence is off because BM25/vector indexing is disabled for the graph lane.
-Do not enable BM25/vector indexing unless a deployment proof records startup,
-memory, index-size, document-count, vector-count, and failure-mode evidence.
+Neo4j is the sole supported deployed graph backend; bundled NornicDB
+(`nornicdb.enabled=true`) is for disposable, non-production experiments only
+and is not supported for deployment. When bundled NornicDB is enabled for
+experiments, search index persistence stays off because BM25/vector indexing is
+disabled for the graph lane. Do not enable BM25/vector indexing unless a
+non-production proof records startup, memory, index-size, document-count,
+vector-count, and failure-mode evidence.
 
 Do not combine `nornicdb.enabled=true` with
 `schemaBootstrap.useHelmHooks=true`; the chart rejects that render because the
@@ -139,7 +146,7 @@ networkPolicy:
       to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/component: nornicdb
+              app.kubernetes.io/component: neo4j
     classes:
       collectorProviders:
         to:
@@ -158,8 +165,12 @@ networkPolicy:
                 egress.eshu.io/class: extension
 ```
 
-The example uses label selectors only. Keep concrete provider, gateway, and
-database destination details in private operator values.
+The example uses label selectors only. Note that a bare `podSelector` (such as
+`app.kubernetes.io/component: neo4j` under `networkPolicy.egress.graph.to`)
+matches pods only in the same namespace; for an external or cross-namespace
+Neo4j deployment, pair it with `namespaceSelector` or specify an `ipBlock`
+(CIDR) matching your platform Neo4j endpoint instead. Keep concrete provider,
+gateway, and database destination details in private operator values.
 
 Restricted egress fails closed. A provider class with no `to` destinations
 renders no outbound rule for that class, so missing policy denies provider

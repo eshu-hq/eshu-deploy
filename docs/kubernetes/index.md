@@ -33,32 +33,28 @@ facts, and which workflow-coordinator proof gates still apply.
 | Resolution engine | `Deployment` | Drains queued projection work and writes canonical graph state. |
 | Schema bootstrap | `Job` | Applies Postgres and graph schema DDL before workload rollout. |
 
-The chart does not install Postgres. By default it also expects an existing
-Bolt-compatible graph backend, but it can render a single chart-managed
-NornicDB deployment when `nornicdb.enabled=true`. Use that bundled NornicDB
-path only when your rollout ordering handles schema bootstrap correctly; Helm
-pre-install hooks run before normal chart resources exist.
+The chart does not install Postgres or Neo4j; both are provisioned outside the
+chart.
 
 ## Graph backend selection
 
-The chart's render-safe defaults select an external Neo4j endpoint. NornicDB is
-the canonical production graph lane after the operator selects it and
-acknowledges a verified immutable build. The chart value names still use
-`neo4j.*` for the Bolt connection because both supported backends use the
-Neo4j driver shape.
+**Neo4j is the sole supported deployed graph backend**
+(`env.ESHU_GRAPH_BACKEND=neo4j`, `env.DEFAULT_DATABASE=neo4j`, and
+`env.NEO4J_DATABASE=neo4j` are the chart defaults). Point `neo4j.uri` at your
+external Neo4j Bolt endpoint and supply credentials via `neo4j.auth.secretName`.
 
-Chart default selection is not the same as backend promotion. NornicDB has
-latest-main full-corpus evidence, and
-[Backend Conformance](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/backend-conformance.md) records the
-schema-first proof path for the official alternative. The remaining promotional
-work is install-trust policy and broader host coverage.
+**NornicDB is not supported for deployment.** It is for local development (such
+as the default Docker Compose stack) and disposable non-production chart
+experiments only. See
+[Backend Conformance](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/backend-conformance.md)
+for backend verification details.
 
 Unsupported graph backends are not official.
 
 ## Read next
 
 1. [Prerequisites](prerequisites.md) for cluster, secret, and tool requirements.
-2. [Storage](storage.md) for Postgres, NornicDB, and Neo4j requirements.
+2. [Storage](storage.md) for Postgres and Neo4j requirements.
 3. [Helm Quickstart](helm-quickstart.md) for the install flow.
 4. [Helm Rollout Proof](helm-rollout-proof.md) for install, upgrade, rollback,
    API/MCP readback, queue-state, and first-query evidence.
