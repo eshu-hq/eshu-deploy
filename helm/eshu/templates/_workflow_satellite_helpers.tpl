@@ -189,9 +189,15 @@ app.kubernetes.io/component: derived-planner
 {{- if hasKey $dpEnv "ESHU_WORKFLOW_CLAIM_PLANE_URL" -}}
 {{- fail "ESHU_WORKFLOW_CLAIM_PLANE_URL is managed by derivedPlanner.claimPlaneURL / workflowCoordinator.claimPlaneURL; remove it from derivedPlanner.env" -}}
 {{- end -}}
+{{- if eq (lower (trim (toString (get $dpEnv "ESHU_GRAPH_BACKEND")))) "nornicdb" -}}
+{{- fail "derivedPlanner does not connect to a graph backend; remove ESHU_GRAPH_BACKEND=nornicdb from derivedPlanner.env" -}}
+{{- end -}}
 {{- range $entry := default (list) $dp.extraEnv -}}
 {{- if eq (toString (get (default dict $entry) "name")) "ESHU_WORKFLOW_CLAIM_PLANE_URL" -}}
 {{- fail "ESHU_WORKFLOW_CLAIM_PLANE_URL is managed by derivedPlanner.claimPlaneURL / workflowCoordinator.claimPlaneURL; remove it from derivedPlanner.extraEnv" -}}
+{{- end -}}
+{{- if and (eq (toString (get (default dict $entry) "name")) "ESHU_GRAPH_BACKEND") (eq (lower (trim (toString (get (default dict $entry) "value")))) "nornicdb") -}}
+{{- fail "derivedPlanner does not connect to a graph backend; remove ESHU_GRAPH_BACKEND=nornicdb from derivedPlanner.extraEnv" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

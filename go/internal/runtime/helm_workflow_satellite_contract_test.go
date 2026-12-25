@@ -354,6 +354,20 @@ ociRegistryCollector:
 		t.Fatalf("claim-plane NetworkPolicy egress ports = %v, want core commit port 8089", egressPorts)
 	}
 
+	// Derived planner rejects ESHU_GRAPH_BACKEND=nornicdb (it reads core Postgres only, NetworkPolicy skipGraph=true).
+	nornicErr := renderHelmChartFailure(t, "-f", writeComponentActivationValues(t, `
+workflowCoordinator:
+  enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
+derivedPlanner:
+  enabled: true
+  env:
+    ESHU_GRAPH_BACKEND: nornicdb
+`))
+	if !strings.Contains(nornicErr, "derivedPlanner does not connect to a graph backend") {
+		t.Fatalf("missing derivedPlanner nornicdb rejection error, got: %s", nornicErr)
+	}
+
 	// Per-activation workers receive claim-plane URL and cutover producer pin.
 	manifests := renderComponentActivations(t, componentActivationsValues(pagerDutyActivationValues))
 	worker := requireHelmManifest(t, manifests, "Deployment", "eshu-cx-pagerduty-a")

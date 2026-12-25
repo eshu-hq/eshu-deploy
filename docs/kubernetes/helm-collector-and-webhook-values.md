@@ -54,10 +54,14 @@ The coordinator runs the extracted `eshu-workflow` satellite image
 in static mode, or exported by `eshu component export-instances` during init in
 component-extension mode). It speaks exclusively over HTTP to
 `WORKFLOW_COORDINATOR_CLAIM_PLANE_URL` (defaulting to the in-chart
-`workflowClaimPlane` Service) with no direct Postgres handle. Each claim-driven
-collector receives `ESHU_WORKFLOW_CLAIM_PLANE_URL` pointing to the same claim
-plane, plus its own `ESHU_COLLECTOR_INSTANCES_JSON`; keep the selected
-`instanceId` aligned with that list.
+`workflowClaimPlane` Service when `workflowClaimPlane.enabled=true`) with no
+direct Postgres or Neo4j handle, so `workflowCoordinator.connectionTuning` is
+removed and the satellite intentionally scopes its environment to
+`WORKFLOW_COORDINATOR_CLAIM_PLANE_URL`, `workflowCoordinator.env`, and
+`workflowCoordinator.extraEnv` rather than inheriting global `.Values.env`.
+Each claim-driven collector receives `ESHU_WORKFLOW_CLAIM_PLANE_URL` pointing
+to the same claim plane, plus its own `ESHU_COLLECTOR_INSTANCES_JSON`; keep the
+selected `instanceId` aligned with that list.
 
 `componentExtensionCollector` is also claim-driven, but its instance source is
 the trusted component registry mounted at `componentHome`, not a static

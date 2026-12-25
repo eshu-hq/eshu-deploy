@@ -551,23 +551,13 @@ workflowCoordinator:
   collectorInstances: []
   replicas: 1
   revisionHistoryLimit: 3
+  # Coordinator-only environment overrides. The extracted eshu-workflow
+  # satellite is HTTP-only (no core Postgres or Neo4j client) and intentionally
+  # does not inherit global .Values.env.
   env: {}
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []
-  connectionTuning:
-    postgres:
-      maxOpenConns: ""
-      maxIdleConns: ""
-      connMaxLifetime: ""
-      connMaxIdleTime: ""
-      pingTimeout: ""
-    neo4j:
-      maxConnectionPoolSize: ""
-      maxConnectionLifetime: ""
-      connectionAcquisitionTimeout: ""
-      socketConnectTimeout: ""
-      verifyTimeout: ""
   resources:
     requests:
       cpu: 100m
