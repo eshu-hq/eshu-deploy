@@ -23,20 +23,23 @@ x-observability-runtime-env: &observability_runtime_env
   ESHU_CANONICAL_WRITE_TIMEOUT: ${ESHU_CANONICAL_WRITE_TIMEOUT:-120s}
 
 services:
-  workflow-coordinator:
+  workflow-coordinator-config:
     environment:
       ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON: |
         [{"instance_id":"remote-e2e-grafana","collector_kind":"grafana","mode":"continuous","enabled":${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"provider":"grafana","scope_id":"grafana://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_GRAFANA_BASE_URL:-}","token_env":"GRAFANA_TOKEN","resource_limit":${ESHU_GRAFANA_RESOURCE_LIMIT:-25},"stale_after":"${ESHU_GRAFANA_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-prometheus-mimir","collector_kind":"prometheus_mimir","mode":"continuous","enabled":${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"provider":"${ESHU_PROMETHEUS_MIMIR_PROVIDER:-prometheus}","scope_id":"prometheus-mimir://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_PROMETHEUS_MIMIR_BASE_URL:-}","path_prefix":"${ESHU_PROMETHEUS_MIMIR_PATH_PREFIX:-}","token_env":"${ESHU_PROMETHEUS_MIMIR_TOKEN_ENV:-}","tenant_id_env":"${ESHU_PROMETHEUS_MIMIR_TENANT_ID_ENV:-}","resource_limit":${ESHU_PROMETHEUS_MIMIR_RESOURCE_LIMIT:-25},"stale_after":"${ESHU_PROMETHEUS_MIMIR_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-loki","collector_kind":"loki","mode":"continuous","enabled":${ESHU_REMOTE_E2E_LOKI_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"scope_id":"loki://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_LOKI_BASE_URL:-}","path_prefix":"${ESHU_LOKI_PATH_PREFIX:-}","token_env":"${ESHU_LOKI_TOKEN_ENV:-}","tenant_id_env":"${ESHU_LOKI_TENANT_ID_ENV:-}","resource_limit":${ESHU_LOKI_RESOURCE_LIMIT:-25},"label_value_names":${ESHU_LOKI_LABEL_VALUE_NAMES_JSON:-[]},"max_label_values_per_label":${ESHU_LOKI_MAX_LABEL_VALUES_PER_LABEL:-5},"series_matchers":${ESHU_LOKI_SERIES_MATCHERS_JSON:-[]},"stale_after":"${ESHU_LOKI_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_LOKI_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-tempo","collector_kind":"tempo","mode":"continuous","enabled":${ESHU_REMOTE_E2E_TEMPO_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"scope_id":"tempo://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_TEMPO_BASE_URL:-}","path_prefix":"${ESHU_TEMPO_PATH_PREFIX:-}","token_env":"${ESHU_TEMPO_TOKEN_ENV:-}","tenant_id_env":"${ESHU_TEMPO_TENANT_ID_ENV:-}","resource_limit":${ESHU_TEMPO_RESOURCE_LIMIT:-25},"tag_value_names":${ESHU_TEMPO_TAG_VALUE_NAMES_JSON:-[]},"max_tag_values_per_tag":${ESHU_TEMPO_MAX_TAG_VALUES_PER_TAG:-5},"stale_after":"${ESHU_TEMPO_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_TEMPO_ENABLED:-false},"observed_only_hint":true,"freshness_probe_enabled":${ESHU_TEMPO_FRESHNESS_PROBE_ENABLED:-true},"lookback":"${ESHU_TEMPO_LOOKBACK:-2h}"}]}}]
-    command:
-      - /bin/sh
-      - -ec
+    entrypoint:
+      - python3
+      - -c
       - |
-        base="$$(printf '%s' "$${ESHU_COLLECTOR_INSTANCES_JSON:?missing base collector instances}" | tr -d '\n')"
-        extra="$$(printf '%s' "$${ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON:?missing observability collector instances}" | tr -d '\n')"
-        base="$${base%]}"
-        extra="$${extra#\[}"
-        export ESHU_COLLECTOR_INSTANCES_JSON="$${base},$${extra}"
-        exec /usr/local/bin/eshu-workflow-coordinator
+        import json, os, pathlib
+        items = json.loads(os.environ["ESHU_COLLECTOR_INSTANCES_JSON"]) + json.loads(os.environ["ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON"])
+        for item in items:
+            cfg = item.get("configuration")
+            if cfg is not None and not isinstance(cfg, str):
+                item["configuration"] = json.dumps(cfg, separators=(",", ":"))
+        out = pathlib.Path("/config/instances.json")
+        out.write_text(json.dumps(items, separators=(",", ":")) + "\n", encoding="utf-8")
+        out.chmod(0o644)
 
   collector-grafana:
     build:
@@ -69,7 +72,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-grafana-preflight:
     image: alpine:3.21
@@ -122,7 +125,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-prometheus-mimir-preflight:
     image: alpine:3.21
@@ -322,7 +325,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-loki-preflight:
     image: alpine:3.21
@@ -530,7 +533,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-tempo-preflight:
     image: alpine:3.21

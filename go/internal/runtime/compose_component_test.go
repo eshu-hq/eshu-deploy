@@ -10,21 +10,6 @@ import (
 	"testing"
 )
 
-func TestDefaultComposeWiresComponentRegistryToWorkflowCoordinator(t *testing.T) {
-	t.Parallel()
-
-	doc := readComposeDocument(t, "docker-compose.yaml")
-	service := requireComposeService(t, doc, "workflow-coordinator")
-	assertComposeNamedVolume(t, service, "eshu_data", "/data")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_HOME", "/data/.eshu/components")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_TRUST_MODE", "${ESHU_COMPONENT_TRUST_MODE:-disabled}")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_ALLOW_IDS", "${ESHU_COMPONENT_ALLOW_IDS:-}")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_ALLOW_PUBLISHERS", "${ESHU_COMPONENT_ALLOW_PUBLISHERS:-}")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_REVOKE_IDS", "${ESHU_COMPONENT_REVOKE_IDS:-}")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_REVOKE_PUBLISHERS", "${ESHU_COMPONENT_REVOKE_PUBLISHERS:-}")
-	assertComposeEnv(t, service, "ESHU_COMPONENT_CORE_VERSION", "${ESHU_COMPONENT_CORE_VERSION:-}")
-}
-
 func TestDefaultComposeWiresComponentExtensionCollector(t *testing.T) {
 	t.Parallel()
 

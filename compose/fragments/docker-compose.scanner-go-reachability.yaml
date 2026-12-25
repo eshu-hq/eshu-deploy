@@ -120,7 +120,7 @@ services:
 
   # Extension-host worker: the Eshu image stays the host and runs the
   # seeded component over the component home the one-shots fill first. The
-  # #10031 driver adds the runtime dependencies (projector,
+  # #10031 driver adds the runtime dependencies (projector, claim-plane,
   # workflow-coordinator) when it includes this fragment beside the root
   # remote-e2e stack.
   collector-go-reachability:

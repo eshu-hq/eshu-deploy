@@ -56,6 +56,17 @@ for compose_file in "${repo}/compose/docker-compose.yaml" \
         || { printf 'expected webhook-satellite in %s\n' "${compose_file}" >&2; exit 1; }
     rg --quiet '^[[:space:]]*webhook-intake:' "${compose_file}" \
         || { printf 'expected webhook-intake in %s\n' "${compose_file}" >&2; exit 1; }
+    rg --quiet '^[[:space:]]*claim-plane:' "${compose_file}" \
+        || { printf 'expected claim-plane in %s\n' "${compose_file}" >&2; exit 1; }
+done
+for compose_file in "${repo}/compose/docker-compose.yaml" \
+    "${repo}/compose/docker-compose.remote-e2e.runtime.yaml"; do
+    rg --quiet '^[[:space:]]*workflow-coordinator:' "${compose_file}" \
+        || { printf 'expected workflow-coordinator in %s\n' "${compose_file}" >&2; exit 1; }
+    if rg --quiet '/usr/local/bin/eshu-workflow-coordinator' "${compose_file}"; then
+        printf 'unexpected retired core binary reference in %s\n' "${compose_file}" >&2
+        exit 1
+    fi
 done
 
 if ! PATH="${repo}/_bin:${PATH}" "${gate}" --repo-root "${repo}" >"${repo}/pass.out" 2>"${repo}/pass.err"; then

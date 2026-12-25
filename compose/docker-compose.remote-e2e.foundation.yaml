@@ -162,8 +162,52 @@ services:
       db-migrate:
         condition: service_completed_successfully
 
+  # One-shot database setup for the extracted eshu-workflow satellite
+  # (eshu-hq/eshu-deploy#98). Per ADR-0001, claim-plane owns its own Postgres
+  # database with zero shared tables against core eshu.
+  workflow-db-init:
+    image: postgres:18-alpine
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: eshu
+      PGUSER: eshu
+      PGPASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
+      ESHU_WORKFLOW_POSTGRES_DB: ${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        printf "SELECT format('CREATE DATABASE %%I', :'db') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db') \\gexec\n" \
+          | psql -v ON_ERROR_STOP=1 -v db="$$ESHU_WORKFLOW_POSTGRES_DB"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Workflow claim plane (eshu-hq/eshu-deploy#98): pinned eshu-workflow
+  # satellite serving /workflow.v1/* over its own Postgres database. Default
+  # ENTRYPOINT is /claim-plane. Distroless (no shell/curl); observe /readyz
+  # externally on :8081.
+  claim-plane:
+    image: ${ESHU_WORKFLOW_IMAGE:-ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8}
+    restart: on-failure
+    ports:
+      - "${ESHU_CLAIM_PLANE_HTTP_PORT:-18085}:8080"
+      - "${ESHU_CLAIM_PLANE_ADMIN_PORT:-18086}:8081"
+    environment:
+      CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu_workflow?sslmode=disable}
+      CLAIMPLANE_CORE_COMMIT_URL: ${CLAIMPLANE_CORE_COMMIT_URL:-}
+    depends_on:
+      workflow-db-init:
+        condition: service_completed_successfully
+
 
 volumes:
   nornicdb_v132_data:
   postgres_data:
   eshu_data:
+  workflow_coordinator_config:

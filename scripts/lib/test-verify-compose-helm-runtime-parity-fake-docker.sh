@@ -17,6 +17,7 @@ mcp-server
 ingester
 projector
 resolution-engine
+claim-plane
 workflow-coordinator
 webhook-satellite
 webhook-intake

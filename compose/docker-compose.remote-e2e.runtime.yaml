@@ -29,8 +29,8 @@ x-aws-env: &remote_e2e_aws_env
   AWS_REGION: ${ESHU_AWS_E2E_REGION:?set ESHU_AWS_E2E_REGION}
   AWS_DEFAULT_REGION: ${ESHU_AWS_E2E_REGION:?set ESHU_AWS_E2E_REGION}
   AWS_EC2_METADATA_DISABLED: ${AWS_EC2_METADATA_DISABLED:-false}
-  NO_PROXY: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,webhook-satellite,webhook-intake
-  no_proxy: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,webhook-satellite,webhook-intake
+  NO_PROXY: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,claim-plane,webhook-satellite,webhook-intake
+  no_proxy: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,claim-plane,webhook-satellite,webhook-intake
 
 services:
   bootstrap-index:
@@ -90,34 +90,42 @@ services:
       ESHU_SECURITY_ALERT_COLLECTOR_INSTANCE_ID: remote-e2e-security-alert
       GITHUB_TOKEN: ${ESHU_SECURITY_ALERT_GITHUB_TOKEN:?set ESHU_SECURITY_ALERT_GITHUB_TOKEN}
 
-  workflow-coordinator:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
-    restart: on-failure
-    command: ["/usr/local/bin/eshu-workflow-coordinator"]
-    ports:
-      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8080"
-      - "${ESHU_WORKFLOW_COORDINATOR_METRICS_PORT:-19469}:9464"
+  workflow-coordinator-config:
+    image: python:3.13-alpine
+    restart: "no"
+    healthcheck: {disable: true}
     environment:
-      <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
-      ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE: active
-      ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED: "true"
-      ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL: ${ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL:-30s}
-      ESHU_WORKFLOW_COORDINATOR_RUN_RECONCILE_INTERVAL: ${ESHU_WORKFLOW_COORDINATOR_RUN_RECONCILE_INTERVAL:-30s}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+      <<: *remote_e2e_collector_env
+    volumes:
+      - workflow_coordinator_config:/config
+    entrypoint:
+      - python3
+      - -c
+      - 'import json, os, pathlib; items = [{**i, "configuration": json.dumps(i["configuration"], separators=(",", ":"))} if i.get("configuration") is not None and not isinstance(i.get("configuration"), str) else i for i in json.loads(os.environ["ESHU_COLLECTOR_INSTANCES_JSON"])]; p = pathlib.Path("/config/instances.json"); p.write_text(json.dumps(items, separators=(",", ":")) + "\n", encoding="utf-8"); p.chmod(0o644)'
+
+  # Extracted eshu-workflow coordinator (eshu-hq/eshu-deploy#98): distroless
+  # (no healthcheck; observe /readyz externally on :8082).
+  workflow-coordinator:
+    image: ${ESHU_WORKFLOW_IMAGE:-ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8}
+    restart: on-failure
+    entrypoint: ["/workflow-coordinator"]
+    command: ["--admin-listen", ":8082", "--deployment-mode", "active", "--claims-enabled=true", "--reconcile-interval", "${ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL:-30s}", "--run-reconcile-interval", "${ESHU_WORKFLOW_COORDINATOR_RUN_RECONCILE_INTERVAL:-30s}", "--instances-file", "/config/instances.json"]
+    ports:
+      - "${ESHU_WORKFLOW_COORDINATOR_HTTP_PORT:-18082}:8082"
+    environment:
+      WORKFLOW_COORDINATOR_CLAIM_PLANE_URL: ${WORKFLOW_COORDINATOR_CLAIM_PLANE_URL:-http://claim-plane:8080}
+    volumes:
+      - workflow_coordinator_config:/config:ro
     depends_on:
+      claim-plane:
+        condition: service_started
+      workflow-coordinator-config:
+        condition: service_completed_successfully
       remote-e2e-corpus-preflight:
         condition: service_completed_successfully
       remote-e2e-scanner-sbom-preflight:
         condition: service_completed_successfully
       collector-security-alerts-preflight:
-        condition: service_completed_successfully
-      db-migrate:
         condition: service_completed_successfully
       bootstrap-index:
         condition: service_completed_successfully
@@ -150,7 +158,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-oci-registry:
     build:
@@ -176,7 +184,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-package-registry:
     build:
@@ -202,7 +210,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-vulnerability-intelligence:
     # Extracted satellite (eshu-hq/eshu#9999): the in-tree producer is deleted.
@@ -249,7 +257,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-sbom-attestation:
     build:
@@ -275,7 +283,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
       sbom-attestation-fixture:
         condition: service_healthy
 
@@ -304,7 +312,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   scanner-worker:
     build:
@@ -339,7 +347,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-aws-cloud:
     build:
@@ -368,7 +376,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-pagerduty:
     build:
@@ -397,7 +405,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-jira:
     build:
@@ -430,7 +438,7 @@ services:
       projector:
         condition: service_healthy
       workflow-coordinator:
-        condition: service_healthy
+        condition: service_started
 
   collector-confluence-preflight:
     image: alpine:3.21

@@ -30,11 +30,9 @@ services:
     ports:
       - "127.0.0.1:19662:6060"
 
-  workflow-coordinator:
-    environment:
-      ESHU_PPROF_ADDR: 0.0.0.0:6060
-    ports:
-      - "127.0.0.1:19663:6060"
+  # workflow-coordinator (port 19663) is omitted after migrating to the
+  # distroless eshu-workflow satellite (eshu-hq/eshu-deploy#98), which does not
+  # expose ESHU_PPROF_ADDR.
 
   collector-terraform-state:
     environment:
