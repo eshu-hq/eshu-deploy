@@ -1,0 +1,23 @@
+{{- $cp := default dict .Values.workflowClaimPlane }}
+{{- if $cp.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "eshu.workflowClaimPlaneFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workflow-claim-plane
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "eshu.workflowClaimPlaneSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: protocol
+      port: {{ int (default 8080 $cp.port) }}
+      targetPort: protocol
+      protocol: TCP
+    - name: admin
+      port: {{ int (default 8081 $cp.adminPort) }}
+      targetPort: admin
+      protocol: TCP
+{{- end }}

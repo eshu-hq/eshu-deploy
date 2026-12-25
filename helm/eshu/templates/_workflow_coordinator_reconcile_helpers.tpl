@@ -186,6 +186,13 @@ run_grant {{ $grant.instanceId | squote }} {{ $activation.componentId | squote }
 {{- end }}
 reconcile_activation {{ $activation.instanceId | squote }} {{ $activation.componentId | squote }} {{ $activation.componentVersion | squote }} {{ default "scheduled" $activation.mode | squote }} {{ include "eshu.componentActivationConfigPath" $ctx | squote }}
 {{- end }}
+
+status=0
+eshu component export-instances --component-home "${ESHU_COMPONENT_HOME}" --static-instances-env ESHU_COLLECTOR_INSTANCES_JSON --out /config/instances.json --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"} || status=$?
+if [ "${status}" -ne 0 ]; then
+  printf '[reconcile-activations] eshu component export-instances failed (exit %s)\n' "${status}" >&2
+  exit "${status}"
+fi
 {{- end -}}
 
 {{- define "eshu.workflowCoordinatorReconcileChecksum" -}}
@@ -231,6 +238,8 @@ reconcile_activation {{ $activation.instanceId | squote }} {{ $activation.compon
       value: /tmp
     - name: ESHU_COMPONENT_HOME
       value: {{ $root.Values.componentExtensionCollector.componentHome | quote }}
+    - name: ESHU_COLLECTOR_INSTANCES_JSON
+      value: {{ toJson $root.Values.workflowCoordinator.collectorInstances | quote }}
     - name: ALLOW_IDS
       value: {{ include "eshu.componentCSVList" $root.Values.componentExtensionCollector.allowIds | quote }}
     - name: ALLOW_PUBLISHERS
@@ -250,6 +259,8 @@ reconcile_activation {{ $activation.instanceId | squote }} {{ $activation.compon
   volumeMounts:
     - name: tmp
       mountPath: /tmp
+    - name: workflow-coordinator-config
+      mountPath: /config
     - name: component-home
       mountPath: {{ $root.Values.componentExtensionCollector.componentHome | quote }}
     - name: component-activations

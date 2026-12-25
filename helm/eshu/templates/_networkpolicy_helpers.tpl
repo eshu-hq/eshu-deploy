@@ -86,8 +86,20 @@
 {{- end -}}
 {{- if $enabled -}}
 {{- $defaultPeers := list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" (include "eshu.name" $root) "app.kubernetes.io/instance" $root.Release.Name))) -}}
-{{- $defaultPorts := list (dict "protocol" "TCP" "port" 8080) -}}
-{{- include "eshu.networkPolicy.peerRule" (dict "peers" (default $defaultPeers $internal.to) "ports" (default $defaultPorts $internal.ports)) -}}
+{{- $ports := list -}}
+{{- $seenPorts := dict -}}
+{{- range $p := (default (list (dict "protocol" "TCP" "port" 8080)) $internal.ports) -}}
+{{- $ports = append $ports $p -}}
+{{- $_ := set $seenPorts (printf "%s:%d" (default "TCP" $p.protocol) (int $p.port)) true -}}
+{{- end -}}
+{{- range $extraPort := default list .extraInternalPorts -}}
+{{- $key := printf "TCP:%d" (int $extraPort) -}}
+{{- if not (hasKey $seenPorts $key) -}}
+{{- $ports = append $ports (dict "protocol" "TCP" "port" (int $extraPort)) -}}
+{{- $_ := set $seenPorts $key true -}}
+{{- end -}}
+{{- end -}}
+{{- include "eshu.networkPolicy.peerRule" (dict "peers" (default $defaultPeers $internal.to) "ports" $ports) -}}
 {{- end -}}
 {{- end -}}
 
@@ -99,7 +111,7 @@
 {{- if not (default false .skipGraph) }}
 {{ include "eshu.networkPolicy.graphRule" (dict "root" $root) }}
 {{- end }}
-{{ include "eshu.networkPolicy.internalRule" (dict "root" $root) }}
+{{ include "eshu.networkPolicy.internalRule" (dict "root" $root "extraInternalPorts" .extraInternalPorts) }}
 {{- $classes := default dict $egress.classes -}}
 {{- range .classes }}
 {{ include "eshu.networkPolicy.configuredRule" (dict "cfg" (index $classes .) "defaultPorts" (list (dict "protocol" "TCP" "port" 443))) }}
@@ -141,6 +153,9 @@
 {{- with .port -}}
 {{- $ports = append $ports (dict "protocol" "TCP" "port" .) -}}
 {{- end -}}
+{{- range $extraPort := default list .extraIngressPorts -}}
+{{- $ports = append $ports (dict "protocol" "TCP" "port" $extraPort) -}}
+{{- end -}}
 {{- if and .metrics $root.Values.observability.prometheus.enabled -}}
 {{- $ports = append $ports (dict "protocol" "TCP" "port" $root.Values.observability.prometheus.port) -}}
 {{- end -}}
@@ -170,8 +185,8 @@ spec:
     - Ingress
     - Egress
   ingress:
-    {{- include "eshu.networkPolicy.ingress" (dict "root" .root "port" .port "metrics" .metrics) | nindent 4 }}
+    {{- include "eshu.networkPolicy.ingress" (dict "root" .root "port" .port "extraIngressPorts" .extraIngressPorts "metrics" .metrics) | nindent 4 }}
   egress:
-    {{- include "eshu.networkPolicy.egress" (dict "root" .root "classes" .classes "skipGraph" .skipGraph) | nindent 4 }}
+    {{- include "eshu.networkPolicy.egress" (dict "root" .root "classes" .classes "skipGraph" .skipGraph "extraInternalPorts" .extraInternalPorts) | nindent 4 }}
 {{- end }}
 {{- end -}}

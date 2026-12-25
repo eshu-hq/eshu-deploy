@@ -49,6 +49,7 @@ observability:
       enabled: true
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:
@@ -366,6 +367,7 @@ neo4j:
     password: example-pass
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:

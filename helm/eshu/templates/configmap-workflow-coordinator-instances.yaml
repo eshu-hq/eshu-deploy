@@ -1,0 +1,12 @@
+{{- if and .Values.workflowCoordinator.enabled (not (include "eshu.componentActivationsMode" .)) (not .Values.componentExtensionCollector.enabled) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "eshu.workflowCoordinatorInstancesConfigMapName" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workflow-coordinator
+data:
+  instances.json: |
+    {{ include "eshu.workflowCoordinatorInstancesJSON" . }}
+{{- end }}

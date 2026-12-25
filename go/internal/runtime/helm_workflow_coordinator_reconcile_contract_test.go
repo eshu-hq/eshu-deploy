@@ -107,12 +107,8 @@ func assertWorkflowCoordinatorReconcileWiring(t *testing.T, manifests []helmMani
 	if got := helmString(reconcile["name"]); got != "reconcile-activations" {
 		t.Fatalf("final init container = %q, want reconcile-activations", got)
 	}
-	wantImage := helmString(coordContainer["image"])
-	if wantImage == "" {
-		t.Fatal("workflow-coordinator container image is empty")
-	}
-	if got := helmString(reconcile["image"]); got != wantImage {
-		t.Fatalf("reconcile-activations image = %q, want coordinator image %q", got, wantImage)
+	if got := helmString(reconcile["image"]); !strings.Contains(got, "ghcr.io/eshu-hq/eshu:") {
+		t.Fatalf("reconcile-activations image = %q, want core eshu image", got)
 	}
 	wantPullPolicy := helmString(coordContainer["imagePullPolicy"])
 	if wantPullPolicy == "" {
@@ -131,10 +127,11 @@ func assertWorkflowCoordinatorReconcileWiring(t *testing.T, manifests []helmMani
 	assertHelmLiteralEnv(t, reconcileEnv, "ESHU_HOME", "/tmp/.eshu")
 	assertHelmLiteralEnv(t, reconcileEnv, "HOME", "/tmp")
 
-	if mounts := helmMapSlice(reconcile["volumeMounts"]); len(mounts) != 4 {
-		t.Fatalf("reconcile-activations volumeMounts count = %d, want 4 (%#v)", len(mounts), mounts)
+	if mounts := helmMapSlice(reconcile["volumeMounts"]); len(mounts) != 5 {
+		t.Fatalf("reconcile-activations volumeMounts count = %d, want 5 (%#v)", len(mounts), mounts)
 	}
 	assertHelmWritableVolumeMount(t, reconcile, "tmp", "/tmp")
+	assertHelmWritableVolumeMount(t, reconcile, "workflow-coordinator-config", "/config")
 	assertHelmWritableVolumeMount(t, reconcile, "component-home", componentHome)
 	assertHelmReadOnlyVolumeMount(t, reconcile, "component-activations", "/etc/eshu/component-activations")
 	assertHelmReadOnlyVolumeMount(t, reconcile, "workflow-coordinator-reconcile", "/etc/eshu/workflow-coordinator-reconcile")
@@ -143,7 +140,7 @@ func assertWorkflowCoordinatorReconcileWiring(t *testing.T, manifests []helmMani
 	if got := helmString(helmMap(reconcileVol["configMap"])["name"]); got != cmName {
 		t.Fatalf("volume workflow-coordinator-reconcile configMap.name = %q, want %q", got, cmName)
 	}
-	for _, emptyDirName := range []string{"component-home", "tmp"} {
+	for _, emptyDirName := range []string{"component-home", "tmp", "workflow-coordinator-config"} {
 		vol := requireHelmNamedVolume(t, podSpec, emptyDirName)
 		if _, ok := vol["emptyDir"]; !ok {
 			t.Fatalf("coordinator volume %s = %#v, want emptyDir", emptyDirName, vol)

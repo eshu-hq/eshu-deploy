@@ -1,0 +1,127 @@
+{{- $cp := default dict .Values.workflowClaimPlane }}
+{{- if $cp.enabled }}
+{{- $protocolPort := int (default 8080 $cp.port) }}
+{{- $adminPort := int (default 8081 $cp.adminPort) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "eshu.workflowClaimPlaneFullname" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workflow-claim-plane
+spec:
+  replicas: {{ $cp.replicas }}
+  revisionHistoryLimit: {{ $cp.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "eshu.workflowClaimPlaneSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "eshu.workflowClaimPlaneSelectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "eshu.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: workflow-claim-plane
+          image: "{{ include "eshu.workflowClaimPlaneImage" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/claim-plane"]
+          args:
+            - {{ printf "--listen=:%d" $protocolPort | quote }}
+            - {{ printf "--admin-listen=:%d" $adminPort | quote }}
+            {{- with $cp.quotas }}
+            - {{ printf "--quotas=%s" . | quote }}
+            {{- end }}
+            {{- with $cp.reapInterval }}
+            - {{ printf "--reap-interval=%s" . | quote }}
+            {{- end }}
+            {{- if gt (int (default 0 $cp.reapLimit)) 0 }}
+            - {{ printf "--reap-limit=%d" (int $cp.reapLimit) | quote }}
+            {{- end }}
+            {{- with $cp.requeueDelay }}
+            - {{ printf "--requeue-delay=%s" . | quote }}
+            {{- end }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            {{- if $cp.secretName }}
+            - name: CLAIMPLANE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $cp.secretName | quote }}
+                  key: {{ default "database-url" $cp.secretKey | quote }}
+            {{- else }}
+            - name: CLAIMPLANE_DATABASE_URL
+              value: {{ $cp.databaseURL | quote }}
+            {{- end }}
+            {{- with $cp.coreCommitURL }}
+            - name: CLAIMPLANE_CORE_COMMIT_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- include "eshu.renderEnvMap" (default dict $cp.env) | nindent 12 }}
+            {{- with $cp.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: protocol
+              containerPort: {{ $protocolPort }}
+              protocol: TCP
+            - name: admin
+              containerPort: {{ $adminPort }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: admin
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: admin
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            {{- toYaml $cp.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

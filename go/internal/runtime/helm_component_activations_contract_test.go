@@ -30,6 +30,7 @@ observability:
       enabled: true
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
 componentExtensionCollector:
@@ -337,10 +338,9 @@ func TestHelmComponentActivationsGiveCoordinatorTheSameRegistry(t *testing.T) {
 		}
 	}
 	container := requireHelmContainer(t, coordinator, "workflow-coordinator")
-	assertHelmLiteralEnv(t, helmEnvByName(container), "ESHU_COMPONENT_HOME", "/data/.eshu/components")
-	assertHelmReadOnlyVolumeMount(t, container, "component-activations", "/etc/eshu/component-activations")
-	assertHelmReadOnlyVolumeMount(t, container, "component-home", "/data/.eshu/components")
+	assertHelmReadOnlyVolumeMount(t, container, "workflow-coordinator-config", "/config")
 	requireHelmNamedVolume(t, podSpec, "component-activations")
+	requireHelmNamedVolume(t, podSpec, "workflow-coordinator-config")
 	assertWorkflowCoordinatorReconcileWiring(t, manifests, "/data/.eshu/components")
 
 	// A ConfigMap edit must roll the coordinator and every worker together.

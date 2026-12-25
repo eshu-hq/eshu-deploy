@@ -65,6 +65,7 @@ injects `ESHU_AWS_REDACTION_KEY` via `secretKeyRef`.
 ```yaml
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   # collectorInstances: [...]  # required when claimsEnabled: true

@@ -532,12 +532,85 @@ workflowCoordinator:
   enabled: false
   deploymentMode: dark
   claimsEnabled: false
+  # Extracted eshu-workflow satellite image (Refs eshu-hq/eshu-deploy#98,
+  # eshu-hq/eshu#13287). Runs /workflow-coordinator with no direct database
+  # handle; all coordination goes over HTTP to workflowClaimPlane.
+  image:
+    repository: ghcr.io/eshu-hq/eshu-workflow
+    tag: v0.3.0
+    digest: "sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8"
+  # Explicit claim-plane base URL override. When empty, requires
+  # workflowClaimPlane.enabled=true and defaults to the in-chart
+  # workflowClaimPlane Service (http://<fullname>-workflow-claim-plane:8080).
+  claimPlaneURL: ""
+  adminPort: 8082
+  reconcileInterval: ""
+  runReconcileInterval: ""
+  reapInterval: ""
+  scanInterval: ""
   collectorInstances: []
   replicas: 1
   revisionHistoryLimit: 3
+  # Coordinator-only environment overrides. The extracted eshu-workflow
+  # satellite is HTTP-only (no core Postgres or Neo4j client) and intentionally
+  # does not inherit global .Values.env.
   env: {}
+  extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+workflowClaimPlane:
+  # Extracted eshu-workflow claim-plane server (Refs eshu-hq/eshu-deploy#98).
+  # Serves /workflow.v1/* over its own dedicated Postgres database (ADR-0001).
+  enabled: false
+  replicas: 1
+  revisionHistoryLimit: 3
+  port: 8080
+  adminPort: 8081
+  image:
+    repository: ghcr.io/eshu-hq/eshu-workflow
+    tag: v0.3.0
+    digest: "sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8"
+  # Dedicated workflow Postgres DSN (set either databaseURL or secretName).
+  databaseURL: ""
+  secretName: ""
+  secretKey: database-url
+  coreCommitURL: ""
+  quotas: ""
+  reapInterval: ""
+  reapLimit: 0
+  requeueDelay: ""
+  env: {}
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+derivedPlanner:
+  # Core derived-target planner (/usr/local/bin/eshu-derived-planner,
+  # Refs eshu-hq/eshu#13294). Reads core Postgres only (no graph client) and
+  # admits derived work through workflow.v1 to workflowClaimPlane. Intentionally
+  # scopes env to derivedPlanner.env / derivedPlanner.extraEnv (does not inherit
+  # global .Values.env) so graph-backend or hosted globals never leak onto it.
+  enabled: false
+  replicas: 1
+  revisionHistoryLimit: 3
+  claimPlaneURL: ""
+  reconcileInterval: ""
+  enableSecurityAlertOrg: false
+  env: {}
+  extraEnv: []
   connectionTuning:
     postgres:
       maxOpenConns: ""
@@ -545,19 +618,13 @@ workflowCoordinator:
       connMaxLifetime: ""
       connMaxIdleTime: ""
       pingTimeout: ""
-    neo4j:
-      maxConnectionPoolSize: ""
-      maxConnectionLifetime: ""
-      connectionAcquisitionTimeout: ""
-      socketConnectTimeout: ""
-      verifyTimeout: ""
   resources:
     requests:
-      cpu: 500m
-      memory: 2Gi
+      cpu: 100m
+      memory: 256Mi
     limits:
-      cpu: 2000m
-      memory: 8Gi
+      cpu: 500m
+      memory: 1Gi
 
 webhookSatellite:
   # Extracted eshu-webhook provider edge (Refs eshu-hq/eshu-deploy#35,
@@ -1081,6 +1148,13 @@ componentExtensionCollector:
   pollInterval: 1s
   claimLeaseTTL: ""
   heartbeatInterval: ""
+  # Optional claim-plane cutover pin for the legacy single-worker Deployment
+  # (when activations is empty). Per-activation workers derive producerId and
+  # producerVersion automatically from each activation entry.
+  cutover:
+    enabled: false
+    producerId: ""
+    producerVersion: ""
   env: {}
   extraEnv: []
   extraVolumes: []

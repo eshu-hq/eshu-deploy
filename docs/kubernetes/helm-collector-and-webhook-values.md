@@ -8,7 +8,9 @@ intake. Runtime ownership lives in
 
 | Block | Runtime | Work source | Default |
 | --- | --- | --- | --- |
-| `workflowCoordinator` | Workflow coordinator | collector instance config and claim scheduling | disabled |
+| `workflowClaimPlane` | Extracted `eshu-workflow` claim plane (`/claim-plane`) | `/workflow.v1/*` claim-plane API over its own dedicated Postgres database (ADR-0001) | disabled |
+| `workflowCoordinator` | Extracted `eshu-workflow` workflow coordinator (`/workflow-coordinator`) | collector instance config and claim scheduling over HTTP to `workflowClaimPlane` | disabled |
+| `derivedPlanner` | Core derived-target planner (`/usr/local/bin/eshu-derived-planner`) | core-Postgres derived planning (vulnerability, reachability, package registry, tfstate, security alerts, extension activations) admitted via `workflow.v1` | disabled |
 | `webhookSatellite` | Extracted `eshu-webhook` provider edge | GitHub, GitLab, Bitbucket, AWS, GCP, PagerDuty, and Jira webhook deliveries forwarded to core intake; see [Webhook Satellite](helm-runtime-values.md#webhook-satellite) | disabled |
 | `confluenceCollector` | Confluence collector | direct Confluence crawl scope | disabled |
 | `ociRegistryCollector` | OCI registry collector | direct target list | disabled |
@@ -46,9 +48,20 @@ require:
 - `<collector>.collectorInstances` with at least one instance
 - non-empty `<collector>.instanceId`
 
-The coordinator receives its instance list as `ESHU_COLLECTOR_INSTANCES_JSON`.
-Each claim-driven collector also receives its own `ESHU_COLLECTOR_INSTANCES_JSON`;
-keep the selected `instanceId` aligned with that list.
+The coordinator runs the extracted `eshu-workflow` satellite image
+(`/workflow-coordinator`) and receives its normalized instance list at
+`/config/instances.json` (rendered from `workflowCoordinator.collectorInstances`
+in static mode, or exported by `eshu component export-instances` during init in
+component-extension mode). It speaks exclusively over HTTP to
+`WORKFLOW_COORDINATOR_CLAIM_PLANE_URL` (defaulting to the in-chart
+`workflowClaimPlane` Service when `workflowClaimPlane.enabled=true`) with no
+direct Postgres or Neo4j handle, so `workflowCoordinator.connectionTuning` is
+removed and the satellite intentionally scopes its environment to
+`WORKFLOW_COORDINATOR_CLAIM_PLANE_URL`, `workflowCoordinator.env`, and
+`workflowCoordinator.extraEnv` rather than inheriting global `.Values.env`.
+Each claim-driven collector receives `ESHU_WORKFLOW_CLAIM_PLANE_URL` pointing
+to the same claim plane, plus its own `ESHU_COLLECTOR_INSTANCES_JSON`; keep the
+selected `instanceId` aligned with that list.
 
 `componentExtensionCollector` is also claim-driven, but its instance source is
 the trusted component registry mounted at `componentHome`, not a static

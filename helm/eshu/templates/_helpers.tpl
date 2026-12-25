@@ -440,6 +440,7 @@ app.kubernetes.io/component: vault-live-collector
 {{- end -}}
 
 {{- define "eshu.renderOCIRegistryCollectorEnv" -}}
+{{- include "eshu.renderClaimPlaneURLEnv" . }}
 - name: ESHU_OCI_REGISTRY_COLLECTOR_INSTANCE_ID
   value: {{ .Values.ociRegistryCollector.instanceId | quote }}
 - name: ESHU_OCI_REGISTRY_POLL_INTERVAL

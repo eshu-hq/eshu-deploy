@@ -33,6 +33,7 @@ observability:
       enabled: true
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   extraVolumes:
@@ -54,6 +55,10 @@ componentExtensionCollector:
   pollInterval: 13s
   claimLeaseTTL: 90s
   heartbeatInterval: 35s
+  cutover:
+    enabled: true
+    producerId: dev.eshu.examples.pagerduty
+    producerVersion: 0.1.0
   extraVolumes:
     - name: component-registry
       persistentVolumeClaim:
@@ -73,8 +78,11 @@ componentExtensionCollector:
 	}
 
 	manifests := renderHelmChart(t, "-f", valuesPath)
-	coordinatorContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator"), "workflow-coordinator")
-	coordinatorEnv := helmEnvByName(coordinatorContainer)
+	coordinatorManifest := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
+	coordinatorContainer := requireHelmContainer(t, coordinatorManifest, "workflow-coordinator")
+	assertHelmReadOnlyVolumeMount(t, coordinatorContainer, "workflow-coordinator-config", "/config")
+	exportInit := requireHelmInitContainer(t, coordinatorManifest, "export-instances")
+	coordinatorEnv := helmEnvByName(exportInit)
 	assertHelmLiteralEnv(t, coordinatorEnv, "ESHU_COMPONENT_HOME", "/data/.eshu/components")
 	assertHelmLiteralEnv(t, coordinatorEnv, "ESHU_COMPONENT_TRUST_MODE", "allowlist")
 	assertHelmLiteralEnv(t, coordinatorEnv, "ESHU_COMPONENT_ALLOW_IDS", "dev.eshu.examples.pagerduty")
@@ -228,6 +236,7 @@ neo4j:
     secretName: ""
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
   extraVolumes:
@@ -242,6 +251,10 @@ workflowCoordinator:
   allowIds: ` + strconv.Quote(allowIDs) + `
   allowPublishers: ` + strconv.Quote(allowPublishers) + `
   extensionEgressPolicyJSON: '{"mode":"restricted","extensions":[{"component_id":"dev.eshu.examples.pagerduty","decision":"allow"}]}'
+  cutover:
+    enabled: true
+    producerId: dev.eshu.examples.pagerduty
+    producerVersion: 0.1.0
   extraVolumes:
     - name: component-registry
       persistentVolumeClaim:

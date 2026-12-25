@@ -68,7 +68,7 @@ func TestHelmComponentTrustListsRenderWithoutWhitespace(t *testing.T) {
 			policy := []string{"ESHU_COMPONENT_ALLOW_IDS", "ESHU_COMPONENT_ALLOW_PUBLISHERS", "ESHU_COMPONENT_REVOKE_IDS", "ESHU_COMPONENT_REVOKE_PUBLISHERS"}
 			assertCSVListEnv(t, helmEnvByName(requireHelmContainer(t, deployment, "component-extension-collector")), policy...)
 			coordinator := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
-			assertCSVListEnv(t, helmEnvByName(requireHelmContainer(t, coordinator, "workflow-coordinator")), policy...)
+			assertCSVListEnv(t, helmEnvByName(requireHelmInitContainer(t, coordinator, "reconcile-activations")), "ALLOW_IDS", "ALLOW_PUBLISHERS", "REVOKE_IDS", "REVOKE_PUBLISHERS")
 		})
 
 		t.Run("legacy "+variant.name, func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestHelmComponentTrustListsRenderWithoutWhitespace(t *testing.T) {
 			worker := requireHelmManifest(t, manifests, "Deployment", "eshu-component-extension-collector")
 			assertCSVListEnv(t, helmEnvByName(requireHelmContainer(t, worker, "component-extension-collector")), policy...)
 			coordinator := requireHelmManifest(t, manifests, "Deployment", "eshu-workflow-coordinator")
-			assertCSVListEnv(t, helmEnvByName(requireHelmContainer(t, coordinator, "workflow-coordinator")), policy...)
+			assertCSVListEnv(t, helmEnvByName(requireHelmInitContainer(t, coordinator, "export-instances")), policy...)
 		})
 	}
 }

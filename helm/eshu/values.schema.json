@@ -447,6 +447,24 @@
           "enum": ["dark", "active"]
         },
         "claimsEnabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "claimPlaneURL": { "type": "string" },
+        "adminPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "reconcileInterval": { "type": "string" },
+        "runReconcileInterval": { "type": "string" },
+        "reapInterval": { "type": "string" },
+        "scanInterval": { "type": "string" },
         "collectorInstances": {
           "type": "array",
           "items": {
@@ -471,11 +489,67 @@
           "type": "object",
           "additionalProperties": { "type": "string" }
         },
+        "extraEnv": { "$ref": "#/definitions/secretEnv" },
         "extraVolumes": { "type": "array", "items": { "type": "object" } },
         "extraVolumeMounts": { "type": "array", "items": { "type": "object" } },
-        "connectionTuning": { "$ref": "#/definitions/connectionTuning" },
         "resources": { "type": "object" }
       }
+    },
+    "workflowClaimPlane": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "adminPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "databaseURL": { "type": "string" },
+        "secretName": { "type": "string" },
+        "secretKey": { "type": "string" },
+        "coreCommitURL": { "type": "string" },
+        "quotas": { "type": "string" },
+        "reapInterval": { "type": "string" },
+        "reapLimit": { "type": "integer", "minimum": 0 },
+        "requeueDelay": { "type": "string" },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "extraEnv": { "$ref": "#/definitions/secretEnv" },
+        "resources": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "derivedPlanner": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "claimPlaneURL": { "type": "string" },
+        "reconcileInterval": { "type": "string" },
+        "enableSecurityAlertOrg": { "type": "boolean" },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "extraEnv": { "$ref": "#/definitions/secretEnv" },
+        "connectionTuning": { "$ref": "#/definitions/connectionTuning" },
+        "resources": { "type": "object" }
+      },
+      "additionalProperties": false
     },
     "webhookSatellite": {
       "type": "object",
@@ -1224,6 +1298,15 @@
         "pollInterval": { "type": "string" },
         "claimLeaseTTL": { "type": "string" },
         "heartbeatInterval": { "type": "string" },
+        "cutover": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "producerId": { "type": "string" },
+            "producerVersion": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
         "env": {
           "type": "object",
           "additionalProperties": { "type": "string" }

@@ -61,6 +61,10 @@ lists must go through this helper. Spaceless input comes back unchanged.
 
 {{- define "eshu.renderComponentExtensionCollectorEnv" -}}
 {{- include "eshu.renderComponentExtensionPolicyEnv" . }}
+{{- $cutover := default dict .Values.componentExtensionCollector.cutover }}
+{{- if $cutover.enabled }}
+{{- include "eshu.renderComponentExtensionCutoverEnv" (dict "root" . "componentId" $cutover.producerId "componentVersion" $cutover.producerVersion) }}
+{{- end }}
 {{- with .Values.componentExtensionCollector.instanceId }}
 - name: ESHU_COMPONENT_COLLECTOR_INSTANCE_ID
   value: {{ . | quote }}
