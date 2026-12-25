@@ -63,6 +63,8 @@ wherever you like and pass it explicitly with `--env-file`, for example
 The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 `eshu demo up` from
 [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+Currently available only in the pinned `v0.0.3-pre-release-21` core binary
+(not in core `v0.1.0`, tracked in `eshu-hq/eshu#13290`).
 
 ## Choose A Compose File
 
