@@ -49,7 +49,7 @@ database, or secrets. For code changes, head to
 | --- | --- | --- | --- |
 | Helm, published chart | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | None. The chart comes from `oci://ghcr.io/eshu-hq/charts/eshu` and runs the pre-built `ghcr.io/eshu-hq/eshu` image. |
 | Helm, from this repo | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | A clone of this repo (`./helm/eshu`). No `eshu` checkout. |
-| Docker Compose | Docker with Compose | Started for you as containers (PostgreSQL and Neo4j; local development only) | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). The Eshu services build from its `Dockerfile`; there is no pre-built-image Compose path. |
+| Docker Compose | Docker with Compose | Started for you as containers: default stack runs PostgreSQL + bundled NornicDB for laptop convenience (use `compose/docker-compose.neo4j.yml` for Neo4j); **Neo4j is the sole supported deployed graph backend** (Helm default) | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). The Eshu services build from its `Dockerfile`; there is no pre-built-image Compose path. |
 | Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. See [Local binaries](docs/run-locally/local-binaries.md). |
 
 Satellite repositories, such as extracted collectors, are never required for
@@ -108,11 +108,18 @@ curl -sS http://localhost:8080/healthz
 ```
 
 You're up when the API on port 8080 and the MCP server on port 8081 answer.
-Copy what you need from [`.env.example`](.env.example) into a `.env` file,
-and change every `change-me` password before you expose the stack. Compose
-does not read a `.env` at the root of this repo on its own, so pass it with
-`--env-file .env`. The
-[Docker Compose guide](docs/run-locally/docker-compose.md) takes you the
+Copy what you need from [`.env.example`](.env.example) into a `.env` file and
+pass it with `--env-file .env` (Compose does not read a `.env` at the root of
+this repo on its own).
+
+> **Local development only:** The Compose stacks ship default `change-me`
+> passwords, a publicly known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY`
+> placeholder ([`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)),
+> and published host ports for workstation convenience. Never expose the
+> Compose stack on a shared or untrusted network — use the Helm chart on
+> Kubernetes for shared deployments.
+
+The [Docker Compose guide](docs/run-locally/docker-compose.md) takes you the
 rest of the way, including the other Compose files and how to tell whether
 indexing finished.
 
