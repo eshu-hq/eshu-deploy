@@ -191,7 +191,7 @@ or provider response in the environment:
 ```bash
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"semantic-local-ollama","provider_kind":"ollama","credential_source":{"kind":"local_dev_profile","handle":"ollama-local"},"model_id":"llama3.1:8b","source_classes":["documentation"],"source_policy_configured":true}]}'
 export ESHU_SEMANTIC_EXTRACTION_POLICY_JSON='{"policy_id":"semantic-local-docs","enabled":true,"rules":[{"rule_id":"docs-local","provider_profile_id":"semantic-local-ollama","source_classes":["documentation"],"scopes":[{"kind":"repository","id":"local"}],"source_allowlist":[{"kind":"all","value":"*"}],"settings":{"limits":{"max_chunk_bytes":8192,"max_tokens_per_chunk":2048,"max_daily_tokens":50000},"redaction":{"mode":"strict","policy_ref":"semantic-redaction-v1"},"retention":{"posture":"metadata_only","prompt":"none","response":"hash_only"}}}]}'
-docker compose up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
 ```
 
 For a secret-backed development profile, keep the provider key in the
@@ -202,7 +202,7 @@ metadata:
 # Load DEEPSEEK_API_KEY from a private env file or shell secret manager first.
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"semantic-docs-deepseek","provider_kind":"deepseek","credential_source":{"kind":"environment_variable","handle":"DEEPSEEK_API_KEY"},"model_id":"deepseek-chat","source_classes":["documentation"],"source_policy_configured":true}]}'
 export ESHU_SEMANTIC_EXTRACTION_POLICY_JSON='{"policy_id":"semantic-local-docs","enabled":true,"rules":[{"rule_id":"docs-local","provider_profile_id":"semantic-docs-deepseek","source_classes":["documentation"],"scopes":[{"kind":"repository","id":"local"}],"source_allowlist":[{"kind":"path_prefix","value":"docs/"}],"settings":{"limits":{"max_chunk_bytes":8192,"max_tokens_per_chunk":2048,"max_daily_tokens":100000,"max_daily_cost_micros":2500000},"redaction":{"mode":"strict","policy_ref":"semantic-redaction-v1"},"retention":{"posture":"metadata_only","prompt":"none","response":"hash_only"}}}]}'
-docker compose up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
 ```
 
 The examples above configure semantic extraction for documentation source
@@ -245,20 +245,20 @@ stanza; build a local comparison image separately, then select it with
 The default pins `NORNICDB_PLATFORM=linux/amd64`, the only platform with live
 v1.5.2-hotfix proof. Use a separate Compose project and fresh graph volume for unsupported arm64 experiments.
 
-Normal `docker compose up --build` builds the Eshu services and pulls NornicDB
+Normal `docker compose -f compose/docker-compose.yaml up --build` builds the Eshu services and pulls NornicDB
 only when its immutable image is absent. To cache the backend before starting:
 
 ```bash
-docker compose pull nornicdb
-docker compose up -d --build
+docker compose -f compose/docker-compose.yaml pull nornicdb
+docker compose -f compose/docker-compose.yaml up -d --build
 ```
 
 Confirm the configured digest and the backend's reported version before treating
 the stack as evidence:
 
 ```bash
-docker compose config --images | rg 'nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de'
-docker compose exec nornicdb /app/nornicdb version
+docker compose -f compose/docker-compose.yaml config --images | rg 'nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de'
+docker compose -f compose/docker-compose.yaml exec nornicdb /app/nornicdb version
 ```
 
 The version command reports `NornicDB v1.5.2-hotfix`. Verify the v1.5.2-hotfix tag and immutable
@@ -327,7 +327,7 @@ export DEEPSEEK_API_KEY=<your-key>
 export ESHU_ASK_ENABLED=true
 export ESHU_ASK_NARRATION_ENABLED=true
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"ask-deepseek","provider_kind":"deepseek","credential_source":{"kind":"environment_variable","handle":"DEEPSEEK_API_KEY"},"model_id":"deepseek-chat","source_classes":["agent_reasoning"]}]}'
-docker compose up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
 ```
 
 Verify the posture after the stack is healthy:
@@ -372,7 +372,7 @@ publish port.
 Start the workflow coordinator in its default dark mode:
 
 ```bash
-docker compose --profile workflow-coordinator up --build workflow-coordinator
+docker compose -f compose/docker-compose.yaml --profile workflow-coordinator up --build workflow-coordinator
 ```
 
 The default Compose coordinator mounts the shared Eshu data volume at `/data`
@@ -402,7 +402,7 @@ and enabling a trusted process-adapter component. It reads the same shared
 registry path as the coordinator:
 
 ```bash
-docker compose --profile component-extension-collector up --build component-extension-collector
+docker compose -f compose/docker-compose.yaml --profile component-extension-collector up --build component-extension-collector
 ```
 
 For the PagerDuty reference component parity proof, use the dedicated overlay.

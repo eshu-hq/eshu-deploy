@@ -41,6 +41,6 @@ Set only what your path needs. The full list lives in
 | `neo4j.uri` | Helm | The Bolt address of your graph backend. The name is historical. Both graph options use this shape. |
 | `ESHU_GRAPH_BACKEND` | Helm, in `env` | Picks your graph backend. Set it with the matching database names from the quickstart. |
 | `ESHU_REPO_ROOT` | Compose builds | Points at your `eshu` checkout and its `Dockerfile`. |
-| `ESHU_POSTGRES_PASSWORD`, `ESHU_NEO4J_PASSWORD` | Compose | Local database passwords. They ship as `change-me`, so change them before any non-local use. |
+| `ESHU_POSTGRES_PASSWORD`, `ESHU_NEO4J_PASSWORD` | Compose | Local database passwords (default `change-me`). **Local development only:** Compose also ships a publicly known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY` placeholder ([`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)); never expose Compose on a shared network — use Helm with real Kubernetes Secrets instead. |
 | `ESHU_API_KEY` | API auth | An optional explicit key for the API and MCP server. |
 | `ESHU_HTTP_PORT` | If you want | Moves the local API port. It defaults to `8080`. |
