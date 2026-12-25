@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/eshu-hq/eshu
-  tag: "v0.0.2"
+  tag: "0.1.0"
 
 neo4j:
   uri: bolt://neo4j.platform.svc.cluster.local:7687

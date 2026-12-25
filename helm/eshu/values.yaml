@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/eshu-hq/eshu
-  tag: "0.0.3-pre-release-18"
+  tag: "0.1.0"
   pullPolicy: IfNotPresent
 
 serviceAccount:
@@ -343,10 +343,10 @@ extractedApi:
     annotations: {}
   image:
     repository: ghcr.io/eshu-hq/eshu-api
-    tag: 0.2.0
+    tag: "0.7.0"
     # Digest pin (sha256:<64 hex>). Appended as @digest when set; the
-    # staged QA pin lives in extractedApi.image.digest.
-    digest: ""
+    # default below pins the published eshu-api 0.7.0 release image.
+    digest: "sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1"
   # Enable unified auth (ESHU_API_UNIFIED_AUTH=true). Requires the authWrite
   # Postgres pool (ESHU_API_AUTH_WRITE_DSN; audit appends ride authWrite or the
   # optional auditWrite pool) plus an enforcement source (ESHU_API_KEY,
@@ -557,13 +557,12 @@ webhookSatellite:
   port: 8080
   image:
     repository: ghcr.io/eshu-hq/eshu-webhook
-    # v0.1.0 is the published baseline pin. /metrics scraping
-    # (eshu-webhook#37) and gcpFreshness.oidc (eshu-webhook#51) require
-    # overriding webhookSatellite.image.{tag,digest} to a post-v0.1.0 image
-    # build (or the next tagged release).
-    tag: v0.1.0
+    # v0.2.0 is the published launch pin. It includes /metrics scraping
+    # (eshu-webhook#37) and gcpFreshness.oidc (eshu-webhook#51), which
+    # postdated the v0.1.0 baseline pin.
+    tag: v0.2.0
     # Digest pin (sha256:<64 hex>). Appended as @digest when set.
-    digest: "sha256:7d03c22715183021cf0d0a4b50a1021f006f960d6860d8dcdf9b28c1b04d8786"
+    digest: "sha256:63d7ffdea4af7dece9a4a124d7904de764adda5e5dcc63e560e4f2015d0efb53"
   # Dedicated ServiceAccount (eshu-hq/eshu-deploy#35): defaults to creating a
   # dedicated SA with automountServiceAccountToken: false on both the
   # ServiceAccount and the Pod spec.
@@ -1249,10 +1248,10 @@ lokiCollector:
   # init container grants, installs, and enables the component in a
   # pod-local registry. This mirrors the live QA loki worker.
   componentId: dev.eshu.collector.loki
-  componentVersion: "0.1.2"
+  componentVersion: "0.2.0"
   mode: scheduled
   seed:
-    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
     pullPolicy: IfNotPresent
     # Satellite entrypoint: the image ships only /usr/local/bin/collector.
     command: ["/usr/local/bin/collector", "seed"]
@@ -1283,8 +1282,8 @@ lokiCollector:
         base_url: ""
         resource_limit: 50
         stale_after: 24h
-  # Producer grants for the four emitted kinds the seeded manifest declares,
-  # in manifest emission order.
+  # Producer grants for the five emitted kinds the seeded v0.2.0 manifest
+  # declares, in manifest emission order.
   grants:
     - kind: observability.source_instance
       schemaVersions: ["1.0.0"]
@@ -1293,6 +1292,9 @@ lokiCollector:
       schemaVersions: ["1.0.0"]
       scope: loki
     - kind: observability.observed_rule
+      schemaVersions: ["1.0.0"]
+      scope: loki
+    - kind: observability.active_alert
       schemaVersions: ["1.0.0"]
       scope: loki
     - kind: observability.coverage_warning
@@ -1331,10 +1333,10 @@ tempoCollector:
   # init container grants, installs, and enables the component in a
   # pod-local registry. This mirrors the live QA tempo worker.
   componentId: dev.eshu.collector.tempo
-  componentVersion: "0.1.3"
+  componentVersion: "0.2.0"
   mode: scheduled
   seed:
-    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac
+    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1
     pullPolicy: IfNotPresent
     # Satellite entrypoint: the image ships only /usr/local/bin/collector.
     command: ["/usr/local/bin/collector", "seed"]
@@ -1368,7 +1370,8 @@ tempoCollector:
         base_url: ""
         resource_limit: 50
         stale_after: 24h
-  # Producer grants for the core fact kinds the seeded manifest declares.
+  # Producer grants for the core fact kinds the seeded v0.2.0 manifest
+  # declares, in manifest emission order.
   grants:
     - kind: observability.source_instance
       schemaVersions: ["1.0.0"]
@@ -1377,6 +1380,9 @@ tempoCollector:
       schemaVersions: ["1.0.0"]
       scope: tempo
     - kind: observability.coverage_warning
+      schemaVersions: ["1.0.0"]
+      scope: tempo
+    - kind: observability.service_graph_edge
       schemaVersions: ["1.0.0"]
       scope: tempo
   instanceId: tempo-primary
@@ -1437,16 +1443,18 @@ vulnerabilityIntelligenceCollector:
   # init container grants, installs, and enables the component in a pod-local
   # registry. Enabling this also needs componentExtensionCollector.trustMode:
   # allowlist, this componentId in allowIds, and eshu-hq in allowPublishers.
-  # The v0.1.4 manifest declares compatibleCore ">=0.0.5 <0.2.0", and the default
-  # image.tag above is outside it, so the chart refuses a render with an empty
-  # componentExtensionCollector.coreVersion. Set a version in range when image.tag
-  # is a release in range, or "dev", which skips the range check and nothing else.
+  # The v0.1.15 manifest declares compatibleCore ">=0.0.5 <0.2.0". The default
+  # image.tag above (0.1.0) is a release inside it, so the chart renders with
+  # an empty componentExtensionCollector.coreVersion and the reconcile init
+  # container checks the image's own version (eshu-hq/eshu#9268). When
+  # image.tag is a commit SHA or a release outside that range, set a version
+  # in range, or "dev", which skips the range check and nothing else.
   componentId: dev.eshu.collector.vulnerability_intelligence
-  componentVersion: "0.1.4"
+  componentVersion: "0.1.15"
   mode: scheduled
   seed:
-    # eshu-collector-vulnerability-intelligence v0.1.4 (linux/amd64).
-    image: ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence@sha256:9807247fc195caec413c2a908d2afb3ffc6b54430bf9bb4e79c170fdde12d0b7
+    # eshu-collector-vulnerability-intelligence v0.1.15 (linux/amd64).
+    image: ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence@sha256:645c897aa4da450a8eb7650ea3e1ddd39528a111f157710b052676ccd73847be
     pullPolicy: IfNotPresent
     # Satellite entrypoint: the image ships only /usr/local/bin/collector.
     command: ["/usr/local/bin/collector", "seed"]
@@ -1473,9 +1481,9 @@ vulnerabilityIntelligenceCollector:
     targets:
       - source: cisa_kev
         scope_id: vuln-intel://cisa/kev
-  # Producer grants for the eleven emitted kinds the seeded manifest declares,
-  # in manifest emission order. The registry is pod-local, so expiresIn counts
-  # from each pod start.
+  # Producer grants for the eight emitted kinds the seeded v0.1.15 manifest
+  # declares, in manifest emission order. The registry is pod-local, so
+  # expiresIn counts from each pod start.
   grants:
     - kind: vulnerability.source_snapshot
       schemaVersions: ["1.0.0"]
@@ -1493,10 +1501,6 @@ vulnerabilityIntelligenceCollector:
       schemaVersions: ["1.0.0"]
       scope: vulnerability_intelligence
       expiresIn: 8760h
-    - kind: vulnerability.os_package
-      schemaVersions: ["1.0.0"]
-      scope: vulnerability_intelligence
-      expiresIn: 8760h
     - kind: vulnerability.epss_score
       schemaVersions: ["1.0.0"]
       scope: vulnerability_intelligence
@@ -1509,15 +1513,7 @@ vulnerabilityIntelligenceCollector:
       schemaVersions: ["1.0.0"]
       scope: vulnerability_intelligence
       expiresIn: 8760h
-    - kind: vulnerability.warning
-      schemaVersions: ["1.0.0"]
-      scope: vulnerability_intelligence
-      expiresIn: 8760h
-    - kind: vulnerability.go_module_evidence
-      schemaVersions: ["1.0.0"]
-      scope: vulnerability_intelligence
-      expiresIn: 8760h
-    - kind: vulnerability.go_call_reachability
+    - kind: vulnerability.changed_name
       schemaVersions: ["1.0.0"]
       scope: vulnerability_intelligence
       expiresIn: 8760h

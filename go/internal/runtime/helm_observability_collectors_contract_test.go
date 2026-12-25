@@ -169,9 +169,9 @@ lokiCollector:
   claimLeaseTTL: 2m
   heartbeatInterval: 40s
   componentId: dev.eshu.collector.loki
-  componentVersion: "0.1.2"
+  componentVersion: "0.2.0"
   seed:
-    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
   host:
     sourceSystem: loki
     scope:
@@ -212,9 +212,9 @@ tempoCollector:
   claimLeaseTTL: 3m
   heartbeatInterval: 50s
   componentId: dev.eshu.collector.tempo
-  componentVersion: "0.1.3"
+  componentVersion: "0.2.0"
   seed:
-    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac
+    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1
   host:
     sourceSystem: tempo
     scope:
@@ -332,9 +332,9 @@ lokiCollector:
   enabled: true
   instanceId: loki-primary
   componentId: dev.eshu.collector.loki
-  componentVersion: "0.1.2"
+  componentVersion: "0.2.0"
   seed:
-    image: ghcr.io/eshu-hq/eshu-collector-loki:v0.1.2
+    image: ghcr.io/eshu-hq/eshu-collector-loki:v0.2.0
   host:
     sourceSystem: loki
     scope:

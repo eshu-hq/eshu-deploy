@@ -91,11 +91,11 @@ services:
         condition: service_started
 
   # One-shot: copy the collector binary and manifest out of the digest-pinned
-  # satellite image (v0.1.4) into the shared component home. Runs as root so the
+  # satellite image (v0.1.15) into the shared component home. Runs as root so the
   # seeded files land in the fresh root-owned named volume; the reconcile step
   # hands ownership to the runtime uid when the registry is ready.
   collector-vulnerability-intelligence-seed:
-    image: ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence@sha256:9807247fc195caec413c2a908d2afb3ffc6b54430bf9bb4e79c170fdde12d0b7
+    image: ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence@sha256:645c897aa4da450a8eb7650ea3e1ddd39528a111f157710b052676ccd73847be
     restart: "no"
     user: "0:0"
     # NOTE: no binary path here — the image ENTRYPOINT already is the
@@ -103,7 +103,7 @@ services:
     # Repeating the binary path makes it argv[1] and the binary falls
     # through to Runner mode, failing on empty stdin (same shape as the
     # go-reachability seed pre-fix).
-    command: ["seed", "--dest", "/components/runtime/remote-e2e-vulnerability-intelligence", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence@sha256:9807247fc195caec413c2a908d2afb3ffc6b54430bf9bb4e79c170fdde12d0b7"]
+    command: ["seed", "--dest", "/components/runtime/remote-e2e-vulnerability-intelligence", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence@sha256:645c897aa4da450a8eb7650ea3e1ddd39528a111f157710b052676ccd73847be"]
     volumes:
       - vulnerability_intelligence_component_home:/components
 
@@ -121,7 +121,7 @@ services:
     environment:
       ESHU_COMPONENT_HOME: /components
       COMPONENT_ID: dev.eshu.collector.vulnerability_intelligence
-      COMPONENT_VERSION: 0.1.4
+      COMPONENT_VERSION: 0.1.15
       INSTANCE_ID: remote-e2e-vulnerability-intelligence
       MODE: scheduled
       CONFIG_PATH: /components/activations/remote-e2e-vulnerability-intelligence.yaml
@@ -183,13 +183,10 @@ services:
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.cve' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.affected_product' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.affected_package' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
-        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.os_package' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.epss_score' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.known_exploited' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
         eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.reference' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
-        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.warning' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
-        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.go_module_evidence' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
-        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.go_call_reachability' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
+        eshu component grant "$${COMPONENT_ID}" --component-home "$${home}" --version "$${COMPONENT_VERSION}" --kind 'vulnerability.changed_name' --schema-version '1.0.0' --scope 'vulnerability_intelligence' --expires-in '8760h'
         eshu component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
         raw="$$(eshu component list --component-home "$${home}" --json)"
         listed="$$(printf '%s' "$${raw}" | tr -d ' \n')"

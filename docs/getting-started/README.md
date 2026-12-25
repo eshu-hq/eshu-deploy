@@ -25,12 +25,12 @@ and a Neo4j graph backend ready, because the chart installs neither for you.
 Then follow the [Helm Quickstart](../kubernetes/helm-quickstart.md), which
 covers the secrets and the `values.eshu.yaml` you'll write.
 
-With the published chart, no checkout is needed. Published versions are
-pre-releases, so always pass `--version`; the `version:` in
+With the published chart, no checkout is needed. Versions before `0.1.0`
+were pre-releases, so always pass `--version`; the `version:` in
 [`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.0.3-pre-release-58"
+export ESHU_CHART_VERSION="0.1.0"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \

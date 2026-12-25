@@ -50,7 +50,8 @@ guidance belong in the public Kubernetes docs.
   `kubernetes_topology_materialization`,
   `cloud_resource_ownership_correlation`,
   `gcp_iam_binding_read_model`, `work_item_read_model`); the chart's
-  default `0.0.3-pre-release-18` image predates them.
+  default `0.1.0` image includes all nine additive domains — only
+  pre-`0.1.0` images such as `0.0.3-pre-release-18` predated them.
 - `resolutionEngine.producerActivationConsumerEnabled` (default `false`, typed
   boolean) wires `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` onto the reducer
   Deployment (or solely onto `eshu-resolution-engine-maintenance` when
