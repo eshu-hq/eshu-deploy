@@ -152,11 +152,8 @@ verify_overlay_mounts \
   env -u ESHU_DEPLOY_CHECKOUT -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT \
   docker compose -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
 
-# Default stack is prebuilt and intended to run from eshu-deploy without
-# --project-directory; here we verify only the telemetry overlay mount
-# (docker-compose.yaml's db-api-roles mount is outside #95's overlay scope).
 verify_overlay_mounts \
-  "default+telemetry project-directory" "yes" "no" "" \
+  "default+telemetry project-directory" "yes" "yes" "" \
   env -u ESHU_REPO_ROOT -u ESHU_FILESYSTEM_HOST_ROOT ESHU_DEPLOY_CHECKOUT="${repo_root}" \
   docker compose --project-directory "${tmp_eshu_root}" \
   -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml

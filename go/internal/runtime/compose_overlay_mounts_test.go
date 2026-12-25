@@ -246,9 +246,8 @@ func TestComposeOverlayMountsResolveAcrossInvocationModes(t *testing.T) {
 			"-f", filepath.Join("compose", "docker-compose.yaml"),
 			"-f", filepath.Join("compose", "docker-compose.telemetry.yml"),
 		)
-		// Default stack is prebuilt and runs from eshu-deploy without
-		// --project-directory; assert only the telemetry overlay mount here.
 		assertOtelCollectorConfigMount(t, doc, deployRoot)
+		assertDBAPIRolesMount(t, doc, deployRoot)
 	})
 
 	t.Run("neo4j+telemetry from deploy root with ESHU_DEPLOY_CHECKOUT unset and ESHU_REPO_ROOT set", func(t *testing.T) {
