@@ -1,10 +1,13 @@
 # eshu-deploy
 
-Status: deployment assets for Eshu. You use this repo to run Eshu. The Eshu
-programs themselves live in [eshu](https://github.com/eshu-hq/eshu).
+> **New to Eshu?** Start at [eshu-hq/eshu](https://github.com/eshu-hq/eshu) ([Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md) · [Glossary](https://github.com/eshu-hq/eshu/blob/main/docs/public/glossary.md) · [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md)).
 
-Eshu links your code, dependencies, infrastructure, and runtime into one
-graph you can query, with evidence. This repo holds the files that start it:
+Status: pre-release deployment assets for Eshu. You use this repo to run Eshu.
+The Eshu programs themselves live in [eshu](https://github.com/eshu-hq/eshu).
+
+Eshu is a **self-hosted context graph** linking your code, dependencies,
+infrastructure, and runtime into one graph you can query, with evidence. This
+repo holds the files that start it:
 a Helm chart for Kubernetes, Compose files for your laptop, GitOps examples,
 and the guides in `docs/`. There's no Eshu application code here, and no
 secrets. Images and schema setup stay owned by `eshu`. Learn what Eshu does
@@ -44,9 +47,9 @@ database, or secrets. For code changes, head to
 
 | Path | Tools | Backing services | Source checkouts |
 | --- | --- | --- | --- |
-| Helm, published chart | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | None. The chart comes from `oci://ghcr.io/eshu-hq/charts/eshu` and runs the pre-built `ghcr.io/eshu-hq/eshu` image. |
-| Helm, from this repo | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | A clone of this repo (`./helm/eshu`). No `eshu` checkout. |
-| Docker Compose | Docker with Compose | Started for you as containers (Postgres plus NornicDB or Neo4j) | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). The Eshu services build from its `Dockerfile`; there is no pre-built-image Compose path. |
+| Helm, published chart | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | None. The chart comes from `oci://ghcr.io/eshu-hq/charts/eshu` and runs the pre-built `ghcr.io/eshu-hq/eshu` image. |
+| Helm, from this repo | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | A clone of this repo (`./helm/eshu`). No `eshu` checkout. |
+| Docker Compose | Docker with Compose | Started for you as containers (PostgreSQL and Neo4j; local development only) | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). The Eshu services build from its `Dockerfile`; there is no pre-built-image Compose path. |
 | Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. See [Local binaries](docs/run-locally/local-binaries.md). |
 
 Satellite repositories, such as extracted collectors, are never required for
@@ -61,17 +64,19 @@ Just evaluating Eshu on a laptop? The fastest zero-credential path is
 ### Shared service with the published Helm chart
 
 Read [Prerequisites](docs/kubernetes/prerequisites.md) and
-[Storage](docs/kubernetes/storage.md) first. You'll need a Postgres database
-and a Neo4j graph backend ready (Neo4j is the supported deployed graph
+[Storage](docs/kubernetes/storage.md) first. You'll need a PostgreSQL database
+and a Neo4j graph backend ready (Neo4j is the sole supported deployed graph
 backend), because the chart installs neither for you. The
 [Helm Quickstart](docs/kubernetes/helm-quickstart.md) covers the secrets and
 the `values.eshu.yaml` you'll write. Then render and install the published
-chart. Published chart versions are pre-releases, so always pass
-`--version`; the `version:` in [`helm/eshu/Chart.yaml`](helm/eshu/Chart.yaml)
-names the newest one:
+chart. Published chart versions are pre-releases (stability is pre-GA and
+breaking chart changes are tracked in [`helm/eshu/Chart.yaml`](helm/eshu/Chart.yaml)
+and Eshu's [`CHANGELOG.md`](https://github.com/eshu-hq/eshu/blob/main/CHANGELOG.md)),
+so always pass `--version`; the `version:` in
+[`helm/eshu/Chart.yaml`](helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.0.3-pre-release-57"
+export ESHU_CHART_VERSION="0.0.3-pre-release-58"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \
@@ -140,8 +145,9 @@ Compose and Kubernetes shapes in plain words,
 | Check tested version pairs | [Compatibility Matrix](docs/compatibility-matrix.md) |
 
 Once Eshu is running, head to
-[Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), browse the 31-repo
-[Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md), or check
+[Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md),
+read the [Glossary](https://github.com/eshu-hq/eshu/blob/main/docs/public/glossary.md),
+browse the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md), or check
 [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md) before enabling
 opt-in collectors.
 

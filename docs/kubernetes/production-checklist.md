@@ -9,8 +9,10 @@ Use this list before a team relies on a Kubernetes deployment.
 - Backups and restore tests exist for Postgres.
 - Hosted restore proof has a current public-safe summary from
   `scripts/verify-hosted-backup-restore-proof.sh`.
-- NornicDB is the graph backend unless you explicitly choose Neo4j.
-- Graph credentials are stored in a Secret, not inline values.
+- Neo4j is the graph backend (`env.ESHU_GRAPH_BACKEND=neo4j`, the chart
+  default). NornicDB is not supported for deployment.
+- Graph credentials are stored in a Secret (`neo4j.auth.secretName`), not
+  inline values.
 - The ingester workspace PVC has enough capacity for the repositories you
   index.
 
@@ -19,10 +21,14 @@ Use this list before a team relies on a Kubernetes deployment.
 - `contentStore.secretName` and `contentStore.dsnKey` point at the production
   Postgres DSN Secret; inline `contentStore.dsn` is not used for hosted
   production values.
-- `neo4j.uri` points at the chosen Bolt endpoint.
+- `neo4j.uri` points at your external Neo4j Bolt endpoint.
 - `env.ESHU_GRAPH_BACKEND`, `env.DEFAULT_DATABASE`, and `env.NEO4J_DATABASE`
-  match the chosen backend.
+  are set to `neo4j` (the chart default).
 - `apiAuth.secretName` exists and contains the configured key.
+- The auth data-encryption key Secret (`eshu-auth-secret-enc-key`, wired via
+  `ESHU_AUTH_SECRET_ENC_KEY_FILE`) is mounted consistently across API and MCP
+  workloads unless `ESHU_AUTH_BOOTSTRAP_MODE=sso-only` (and scoped-token
+  cursor pagination is not required).
 - Repository sync rules are narrow enough for the intended team.
 - Public API docs stay disabled unless you intentionally enable them in the
   chart environment map.

@@ -1,5 +1,13 @@
 # Docker Compose
 
+> **Local development only.** These Compose stacks ship default `change-me`
+> passwords, a publicly known all-zero `ESHU_AUTH_SECRET_ENC_KEY` placeholder,
+> and published host ports for workstation convenience. Do **not** expose them
+> on untrusted networks or use them for shared/production deployments — use
+> [Helm on Kubernetes](../kubernetes/helm-quickstart.md) with Neo4j instead.
+> Loopback-only default port binding for Compose is tracked in
+> [`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93).
+
 Use Docker Compose when you want the full local product stack: API, MCP,
 ingestion, reduction, Postgres, and a graph backend. Use
 [Local binaries](local-binaries.md) when you are editing source code and want
@@ -53,7 +61,7 @@ The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 | Compose file or profile | What it starts | Use it when |
 | --- | --- | --- |
 | `docker-compose.yaml` | Default stack: NornicDB, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, standalone `eshu` API (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`), headless `core-api`, MCP, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
-| `docker-compose.neo4j.yml` | Neo4j compatibility stack (also wires `ESHU_API_GRAPH_READ_*` on `eshu`, which is intentionally omitted on NornicDB stacks). Includes the workflow-coordinator profile but not the default webhook profile. | You need Neo4j compatibility checks. |
+| `docker-compose.neo4j.yml` | Neo4j stack (matches production; also wires `ESHU_API_GRAPH_READ_*` on `eshu`, which is intentionally omitted on NornicDB stacks). Includes the workflow-coordinator profile but not the default webhook profile. | You want your local stack to match the supported deployed Neo4j graph backend. |
 | `docker-compose.telemetry.yml` | Jaeger, OpenTelemetry collector, and OTLP export settings. | You need local traces or metrics export. |
 | `--profile workflow-coordinator` | Adds the workflow coordinator to the default or Neo4j stack. | You are testing collector claims, scheduling, or control-plane behavior. |
 | `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default NornicDB stack. | You are testing webhook-driven freshness or external event ingestion locally. |
@@ -274,7 +282,7 @@ Eshu Compose sets these NornicDB graph-lane controls:
 - `NORNICDB_PERSIST_SEARCH_INDEXES=false`
 
 These are graph-lane safeguards, not an Eshu semantic-search contract. BM25,
-vector indexing, and embedding generation stay off for the canonical graph
+vector indexing, and embedding generation stay off for the local graph
 database. Lazy warming remains the supported fallback if an operator enables a
 specific search index for a deliberate proof run.
 Optional semantic extraction is configured separately through provider profiles
@@ -420,12 +428,14 @@ counter, and metrics paths.
 No-Regression Evidence: component registry Compose wiring is covered by
 `go test ./internal/runtime -run 'TestDefaultComposeWiresComponent(RegistryToWorkflowCoordinator|ExtensionCollector)' -count=1`.
 
-## Neo4j Stack
+## Neo4j Stack (Matches Production)
 
-Start the Neo4j-backed stack with:
+Start the Neo4j-backed stack from the root of this repository:
 
 ```bash
-docker compose -f docker-compose.neo4j.yml up --build
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose --project-directory "$ESHU_REPO_ROOT" \
+  -f compose/docker-compose.neo4j.yml up --build
 ```
 
 Service shape and host ports match the default stack except the graph service
@@ -433,7 +443,8 @@ is `neo4j`, `ESHU_GRAPH_BACKEND=neo4j`, and the database is `neo4j`. It adds the
 `workflow-coordinator` profile, omits `webhook`, and forwards
 `ESHU_CANONICAL_WRITE_TIMEOUT` (the transaction timeout, `300s` default on Neo4j since #7471)
 and `ESHU_GRAPH_WRITE_MAX_IN_FLIGHT` (default 8, measured on NornicDB only) to
-every graph writer. Use it for Neo4j compatibility, not local evaluation.
+every graph writer. Use it when you want local development to match Neo4j, the
+sole supported deployed graph backend.
 
 ## Telemetry Overlay
 
@@ -507,7 +518,7 @@ proves file-scoped partition concurrency; tune those values in a private env
 file for larger hosts.
 It keeps `ESHU_REPO_DEPENDENCY_PROJECTION_WORKERS=4` for the retained
 full-corpus proof and the proven NornicDB Compose default. The Neo4j
-compatibility Compose file remains at `1` until that backend has equivalent
+Compose file (`compose/docker-compose.neo4j.yml`) remains at `1` until that backend has equivalent
 headroom proof. The dedicated lane accepts only `1`, `2`, or `4`, and
 unsupported values fall back to the backend default. Fixed
 source-repository acceptance-unit sharding keeps one repository's complete
@@ -571,13 +582,17 @@ five demo-first-answers questions answer correctly over HTTP with zero
 credential environment variables.
 
 ```bash
-docker compose -p eshu-demo -f docker-compose.demo.yaml up --build -d --wait
+export ESHU_REPO_ROOT="/path/to/eshu"
+docker compose --project-directory "$ESHU_REPO_ROOT" \
+  -p eshu-demo -f compose/docker-compose.demo.yaml up --build -d --wait
 ```
 
-The stack is standalone and defaults the Compose project to `eshu-demo`. The
-root file is the operator entrypoint; it includes a corpus fragment
-(`docker-compose.demo.corpus.yaml`) and a runtime fragment
-(`docker-compose.demo.runtime.yaml`) that own the service groups.
+Export `ESHU_REPO_ROOT` pointing at your checkout of `eshu` (required because
+the demo runtime builds from that checkout and mounts its test fixtures and
+cassettes). The stack is standalone and defaults the Compose project to
+`eshu-demo`. The root file is the operator entrypoint; it includes a corpus
+fragment (`compose/docker-compose.demo.corpus.yaml`) and a runtime fragment
+(`compose/docker-compose.demo.runtime.yaml`) that own the service groups.
 
 | Service | Responsibility |
 | --- | --- |
@@ -716,9 +731,8 @@ non-admin member and asserts `/admin` 403 gating; enables `require_sso` with
 local break-glass; and runs a negative-secret-leakage scan
 (`apps/console/e2e/authE2ELeakage.ts`). The `require_sso` guardrail-rejection
 assertion passes (its earlier failure caught a real, since-fixed gap — missing
-`GET`/`PATCH /api/v0/auth/admin/sign-in-policy` entries in
-`go/internal/query/auth_scoped_routes.go`'s browser-session allowlist, fixed
-in #5004/#5006). The gate also runs in CI as the `auth-sso-e2e` job in
+`GET`/`PATCH /api/v0/auth/admin/sign-in-policy` entries in the API
+browser-session allowlist, fixed in #5004/#5006). The gate also runs in CI as the `auth-sso-e2e` job in
 `.github/workflows/frontend.yml`. Its wrapper builds the exact-source `eshu`
 CLI once before launching the browser runner, then gives the direct credential
 read its own 15-second timeout; cold Go compilation is not charged to the

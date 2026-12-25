@@ -6,40 +6,30 @@ details live in [Routing and Storage Values](helm-routing-and-storage-values.md)
 ## Postgres
 
 Postgres is required. It stores facts, durable queues, status, content, and
-recovery data. Helm writes `contentStore.dsn` to both `ESHU_CONTENT_STORE_DSN`
-and `ESHU_POSTGRES_DSN`.
+recovery data. Helm maps `contentStore.secretName` and `contentStore.dsnKey`
+into `ESHU_CONTENT_STORE_DSN` and `ESHU_POSTGRES_DSN` without putting
+credentials inline in values files:
 
 ```yaml
 contentStore:
-  dsn: postgresql://eshu:secret@postgres.platform.svc.cluster.local:5432/eshu
+  secretName: eshu-postgres
+  dsnKey: dsn
 ```
+
+Create the referenced Secret before install (see
+[Helm Quickstart](helm-quickstart.md#2-create-required-secrets)). Do not place
+inline `contentStore.dsn` strings with plaintext passwords in hosted values
+files (see [Production checklist](production-checklist.md)).
 
 The database must support `pg_trgm`; Eshu creates trigram indexes for file and
 entity content search.
 
 ## Graph Backend
 
-The chart uses external Neo4j for its render-safe defaults. NornicDB remains the
-canonical production graph lane when an operator supplies a verified immutable
-build and existing Bolt endpoint:
-
-```yaml
-env:
-  ESHU_GRAPH_BACKEND: nornicdb
-  DEFAULT_DATABASE: nornic
-  NEO4J_DATABASE: nornic
-nornicdb:
-  capabilities:
-    relationshipMergePropertyIdentity: true
-neo4j:
-  uri: bolt://nornicdb.platform.svc.cluster.local:7687
-```
-
-The capability acknowledgement is required for external NornicDB endpoints as
-well as the bundled deployment. Set it only after verifying the immutable
-backend build preserves relationship MERGE identity properties.
-
-Neo4j is the explicit compatibility backend:
+**Neo4j is the sole supported deployed graph backend.** The chart defaults
+already select Neo4j (`env.ESHU_GRAPH_BACKEND: neo4j`, `DEFAULT_DATABASE: neo4j`,
+`NEO4J_DATABASE: neo4j`). Point `neo4j.uri` at your external Bolt endpoint and
+supply credentials through an existing Kubernetes Secret:
 
 ```yaml
 env:
@@ -48,15 +38,22 @@ env:
   NEO4J_DATABASE: neo4j
 neo4j:
   uri: bolt://neo4j.platform.svc.cluster.local:7687
+  auth:
+    secretName: eshu-neo4j
 ```
 
-The value key remains `neo4j.uri` for both backends because the runtime uses the
-Neo4j Bolt driver shape.
+**NornicDB is not supported for deployment.** It is only for local development
+(for example, the default Docker Compose stack on a laptop).
 
 ## Bundled NornicDB
 
-The chart can render one bundled NornicDB deployment for test or small
-single-cluster installs:
+> **Not supported for deployment.** NornicDB is for local development only and
+> is not supported for deployed Kubernetes environments. Use external Neo4j
+> (above) for every shared or production cluster.
+
+The chart retains an opt-in `nornicdb.enabled` flag for disposable,
+non-production chart experiments only. Always store credentials in a Kubernetes
+Secret (`neo4j.auth.secretName`), never inline passwords:
 
 ```yaml
 nornicdb:
@@ -71,47 +68,23 @@ nornicdb:
 neo4j:
   uri: bolt://eshu-nornicdb:7687
   auth:
-    secretName: ""
-    password: "NornicDbSecret1"
+    secretName: eshu-nornicdb
 
 schemaBootstrap:
   useHelmHooks: false
 ```
 
-The chart's default bundled image (`ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix`, pinned
-by digest, built from upstream main at the v1.5.2-hotfix release commit) is the verified default. The capability acknowledgement still stays
-explicit because it also covers operator-selected external endpoints the chart
-cannot identify. Confirm the selected endpoint uses the verified digest, or
-independently prove an override, before setting it to `true`.
+The capability acknowledgement (`relationshipMergePropertyIdentity: true`) is
+required by the chart guard whenever `nornicdb.enabled=true` or an external
+NornicDB endpoint is selected. Do not use Helm hooks for schema bootstrap when
+the graph pod is created by the same release, because hooks run before the
+Service exists.
 
-The bundled backend defaults to `kubernetes.io/arch: amd64`, the platform with
-live v1.3.3 proof. Global `nodeSelector` values are merged with
-`nornicdb.nodeSelector`, and the component value wins on duplicate keys. Do not
-select arm64 for production evidence until that image child passes the same
-live backend contract.
-
-Replace `password` with your own strong password (min 12 chars, mixed case +
-digit) or set `neo4j.auth.secretName` to an existing Kubernetes Secret instead;
-the chart requires one or the other and fails the render otherwise.
-
-Managed installs use the versioned
-`<release>-nornicdb-v132-data` PVC and annotate it for Helm retention. A live
-upgrade that finds the legacy `<release>-nornicdb-data` PVC fails closed until
-the operator stops graph writers, snapshots or backs up that PVC, and sets
-`nornicdb.persistence.allowFreshVolumeMigration=true`. The chart then keeps the
-legacy PVC while mounting fresh v1.3.3 storage. Use
-`nornicdb.persistence.existingClaim` only for an operator-provisioned,
-v1.3.3-compatible PVC; the chart rejects the legacy claim name.
-
-After the fresh volume is mounted, follow
-[Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md) from
-the preserved Postgres store. Cut over only after queues are terminal and
-required API/MCP graph truth passes. Roll back with the preserved old PVC or a
-fresh rebuild; never attach an older binary to a PVC modified by v1.3.3 without
-proof for that exact reverse transition.
-
-Do not use Helm hooks for schema bootstrap in this shape. Hooks run before the
-bundled NornicDB Service exists.
+If you are migrating an existing non-production cluster off a legacy
+`<release>-nornicdb-data` volume or rebuilding a graph on Neo4j, follow
+[Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md)
+from the preserved Postgres fact store and verify terminal queues and API/MCP
+graph truth before cutting traffic over.
 
 ## Workspace PVC
 
