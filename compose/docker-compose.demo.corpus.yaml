@@ -305,7 +305,7 @@ services:
       ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: trace_source
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
     volumes:
-      # The cassette mount stays: the seeded satellite v0.1.3 only collects
+      # The cassette mount stays: the seeded satellite v0.2.0 only collects
       # live over the SDK, so replay through the extension is not possible
       # yet and the demo tempo facts stay empty until a cassette-capable
       # satellite release lands. The cassette file remains the replay-coverage

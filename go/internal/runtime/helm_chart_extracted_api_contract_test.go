@@ -51,6 +51,10 @@ func TestHelmDefaultCoreImageTagHasNoLeadingV(t *testing.T) {
 	if !strings.Contains(output, "schema") {
 		t.Fatalf("expected schema rejection for leading-v image.tag, got:\n%s", output)
 	}
+	output = renderHelmChartFailure(t, "--set-string", "image.tag=v0.1.0")
+	if !strings.Contains(output, "schema") {
+		t.Fatalf("expected schema rejection for image.tag=v0.1.0, got:\n%s", output)
+	}
 }
 
 func requireExtractedAPIEnabled(t *testing.T, args ...string) []helmManifest {
