@@ -10,7 +10,17 @@ services:
     extends:
       file: docker-compose.yaml
       service: eshu
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    command: ["/usr/local/bin/eshu-api"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
@@ -79,7 +89,17 @@ services:
     extends:
       file: docker-compose.yaml
       service: mcp-server
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    command: ["/usr/local/bin/eshu-mcp-server", "-addr=:8080", "-core-base-url=http://eshu:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:

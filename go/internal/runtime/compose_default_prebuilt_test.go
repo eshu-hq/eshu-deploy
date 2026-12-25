@@ -5,6 +5,7 @@ package runtime
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -101,5 +102,86 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 		if fields, ok := rawDep.(map[string]any); ok && fields["condition"] == "service_healthy" {
 			t.Fatalf("service %s depends on eshu with service_healthy; the distroless API has no healthcheck", name)
 		}
+	}
+}
+
+// TestSourceBuiltStacksRestoreBuildContractOverPrebuiltDefault pins the
+// source-build contract of every stack that extends docker-compose.yaml.
+// The default stack is prebuilt (published images, distroless entrypoint
+// commands, no curl healthchecks on eshu/mcp-server), so each extending
+// source-built service must reset the inherited image, restore
+// build.context=${ESHU_REPO_ROOT:-.}, and (for eshu/mcp-server) restore the
+// /usr/local/bin command and curl healthcheck the source image provides.
+// Not parallel: it sets ESHU_REPO_ROOT to a sentinel via t.Setenv.
+func TestSourceBuiltStacksRestoreBuildContractOverPrebuiltDefault(t *testing.T) {
+	sentinel := filepath.Join(t.TempDir(), "sentinel-eshu")
+	if resolved, err := filepath.EvalSymlinks(filepath.Dir(sentinel)); err == nil {
+		sentinel = filepath.Join(resolved, filepath.Base(sentinel))
+	}
+	t.Setenv("ESHU_REPO_ROOT", sentinel)
+
+	cases := []struct {
+		name     string
+		args     []string
+		services []string
+	}{
+		{
+			name:     "e2e",
+			args:     []string{"-f", filepath.Join("compose", "docker-compose.e2e.yaml")},
+			services: []string{"db-migrate", "workspace-setup", "eshu", "mcp-server"},
+		},
+		{
+			name:     "demo",
+			args:     []string{"-f", filepath.Join("compose", "docker-compose.demo.yaml")},
+			services: []string{"db-migrate", "workspace-setup", "eshu", "mcp-server"},
+		},
+		{
+			name: "remote-e2e",
+			args: []string{
+				"--env-file", ".env.remote-e2e.example",
+				"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
+			},
+			services: []string{
+				"db-migrate", "workspace-setup", "resolution-engine",
+				"bootstrap-index", "eshu", "mcp-server", "ingester",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := renderComposeConfig(t, tc.args...)
+			for _, name := range tc.services {
+				service, ok := doc.Services[name]
+				if !ok {
+					t.Fatalf("missing service %q", name)
+				}
+				if service.Image != "" {
+					t.Fatalf("%s image = %q, want empty (source build must not tag the prebuilt default image)", name, service.Image)
+				}
+				if service.Build.Context != sentinel {
+					t.Fatalf("%s build.context = %q, want ESHU_REPO_ROOT sentinel %q", name, service.Build.Context, sentinel)
+				}
+				if service.Build.Dockerfile != "Dockerfile" {
+					t.Fatalf("%s build.dockerfile = %q, want Dockerfile", name, service.Build.Dockerfile)
+				}
+			}
+
+			api := doc.Services["eshu"]
+			if got := fmt.Sprint(api.Command); !strings.HasPrefix(got, "[/usr/local/bin/eshu-api") {
+				t.Fatalf("eshu command = %s, want /usr/local/bin/eshu-api (source image), not the distroless default", got)
+			}
+			if api.Healthcheck.Test == nil {
+				t.Fatal("eshu healthcheck missing, want the source image curl /health check")
+			}
+
+			mcp := doc.Services["mcp-server"]
+			if got := fmt.Sprint(mcp.Command); !strings.HasPrefix(got, "[/usr/local/bin/eshu-mcp-server") {
+				t.Fatalf("mcp-server command = %s, want /usr/local/bin/eshu-mcp-server (source image), not the distroless default", got)
+			}
+			if mcp.Healthcheck.Test == nil {
+				t.Fatal("mcp-server healthcheck missing, want the source image curl /healthz check")
+			}
+		})
 	}
 }

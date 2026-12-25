@@ -88,7 +88,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: db-migrate
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
@@ -134,7 +138,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: workspace-setup
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     volumes:

@@ -82,6 +82,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: db-migrate
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
     restart: on-failure
     environment:
       <<: *remote_e2e_runtime_env
@@ -101,6 +106,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: workspace-setup
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
 
   projector:
     build:
@@ -129,6 +139,11 @@ services:
     extends:
       file: docker-compose.yaml
       service: resolution-engine
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
     restart: on-failure
     environment:
       <<: *remote_e2e_runtime_env

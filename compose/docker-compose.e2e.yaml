@@ -22,11 +22,11 @@
 # 2026-09-25), so the neo4j service extends docker-compose.neo4j.yml's
 # digest-pinned neo4j:2026-community image, and the three graph-reading
 # services (db-migrate, eshu, mcp-server) get the backend env that file sets
-# plus both database-name aliases. The base docker-compose.yaml sets
-# ESHU_NEO4J_DATABASE / NEO4J_DATABASE to "nornic", and `extends` merges
-# environment per key, so leaving them unset would point the driver at a
-# database Neo4j does not have. db-migrate's depends_on is replaced with
-# !override so the stack never waits on the base file's nornicdb service.
+# plus both database-name aliases. `extends` merges environment per key, so
+# this file sets ESHU_NEO4J_DATABASE / NEO4J_DATABASE to "neo4j" explicitly
+# (the same Neo4j backend and database the base docker-compose.yaml now
+# defaults to). db-migrate's depends_on is replaced with !override so it
+# waits only on this stack's own neo4j and postgres services.
 #
 # Neo4j publishes no host ports: nothing on the host needs the graph. The
 # MCP-identity suite seeds its Repository nodes with `docker compose exec neo4j
@@ -87,7 +87,11 @@ services:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
       service: db-migrate
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     depends_on: !override
@@ -114,7 +118,11 @@ services:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
       service: workspace-setup
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     volumes:
@@ -133,7 +141,17 @@ services:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
       service: eshu
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    command: ["/usr/local/bin/eshu-api"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
@@ -349,7 +367,17 @@ services:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
       service: mcp-server
+    # Source-built stack: undo the default stack's prebuilt image.
+    image: !reset null
+    command: ["/usr/local/bin/eshu-mcp-server", "-addr=:8080", "-core-base-url=http://eshu:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     build:
+      context: ${ESHU_REPO_ROOT:-.}
+      dockerfile: Dockerfile
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:

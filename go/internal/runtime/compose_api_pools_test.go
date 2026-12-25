@@ -15,7 +15,12 @@ import (
 
 type composeConfigDoc struct {
 	Services map[string]struct {
-		Command     any               `yaml:"command"`
+		Command any    `yaml:"command"`
+		Image   string `yaml:"image"`
+		Build   struct {
+			Context    string `yaml:"context"`
+			Dockerfile string `yaml:"dockerfile"`
+		} `yaml:"build"`
 		Environment map[string]string `yaml:"environment"`
 		DependsOn   map[string]any    `yaml:"depends_on"`
 		Healthcheck struct {

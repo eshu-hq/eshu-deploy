@@ -670,8 +670,9 @@ services:
 
   # Provider edge (#9950): the extracted eshu-webhook satellite verifies
   # provider signatures and submits normalized triggers to the intake host
-  # below. The satellite is a pinned image; only the intake host builds from
-  # the eshu checkout.
+  # below. The satellite is a pinned image; the intake host also runs a
+  # published image (${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}), not a build
+  # from an eshu checkout.
   webhook-satellite:
     profiles:
       - webhook

@@ -72,21 +72,23 @@ fi
 if [[ "${args}" == *"docker-compose.yaml config"* ]]; then
     printf '%s\n' 'services:
   eshu:
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       ESHU_POSTGRES_DSN: postgresql://eshu:change-me@postgres:5432/eshu
       NEO4J_URI: bolt://neo4j:7687
       ESHU_PROMETHEUS_METRICS_PORT: "9464"
   mcp-server:
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
     environment:
       ESHU_GRAPH_BACKEND: neo4j
       ESHU_POSTGRES_DSN: postgresql://eshu:change-me@postgres:5432/eshu
       NEO4J_URI: bolt://neo4j:7687
-      ESHU_PROMETHEUS_METRICS_PORT: "9464"'
+      ESHU_PROMETHEUS_METRICS_PORT: "9464"
+  core-api:
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+  ingester:
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]'
     exit 0
 fi
 printf 'unexpected docker args: %s\n' "${args}" >&2
