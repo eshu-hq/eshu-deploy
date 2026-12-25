@@ -242,7 +242,7 @@ componentExtensionCollector:
 		t.Fatalf("missing legacy cutover validation error, got: %s", legacyErr)
 	}
 
-	// Derived planner rejects hosted tenant/egress env vars across global env, derivedPlanner.env, and extraEnv.
+	// Derived planner rejects hosted tenant/egress env vars in derivedPlanner.env and extraEnv.
 	for _, tc := range []struct {
 		name   string
 		values string
@@ -257,18 +257,6 @@ derivedPlanner:
   enabled: true
   env:
     ESHU_HOSTED_EXTENSION_EGRESS_POLICY_JSON: '{"mode":"restricted"}'
-`,
-		},
-		{
-			name: "global env",
-			values: `
-env:
-  ESHU_WORKFLOW_COORDINATOR_TENANT_BOUNDARY_JSON: '{"tenants":[]}'
-workflowCoordinator:
-  enabled: true
-  claimPlaneURL: http://eshu-workflow-claim-plane:8080
-derivedPlanner:
-  enabled: true
 `,
 		},
 		{
@@ -354,7 +342,8 @@ ociRegistryCollector:
 		t.Fatalf("claim-plane NetworkPolicy egress ports = %v, want core commit port 8089", egressPorts)
 	}
 
-	// Derived planner rejects ESHU_GRAPH_BACKEND=nornicdb (it reads core Postgres only, NetworkPolicy skipGraph=true).
+	// Derived planner rejects ESHU_GRAPH_BACKEND in derivedPlanner.env and extraEnv (including valueFrom),
+	// and does not inherit global .Values.env (so global ESHU_GRAPH_BACKEND=nornicdb never leaks onto it).
 	nornicErr := renderHelmChartFailure(t, "-f", writeComponentActivationValues(t, `
 workflowCoordinator:
   enabled: true
@@ -366,6 +355,38 @@ derivedPlanner:
 `))
 	if !strings.Contains(nornicErr, "derivedPlanner does not connect to a graph backend") {
 		t.Fatalf("missing derivedPlanner nornicdb rejection error, got: %s", nornicErr)
+	}
+	nornicExtraErr := renderHelmChartFailure(t, "-f", writeComponentActivationValues(t, `
+workflowCoordinator:
+  enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
+derivedPlanner:
+  enabled: true
+  extraEnv:
+    - name: ESHU_GRAPH_BACKEND
+      valueFrom:
+        configMapKeyRef:
+          name: graph-cfg
+          key: backend
+`))
+	if !strings.Contains(nornicExtraErr, "derivedPlanner does not connect to a graph backend") {
+		t.Fatalf("missing derivedPlanner extraEnv graph rejection error, got: %s", nornicExtraErr)
+	}
+	globalGraphManifests := renderHelmChart(t, "-f", writeComponentActivationValues(t, `
+env:
+  ESHU_GRAPH_BACKEND: nornicdb
+nornicdb:
+  capabilities:
+    relationshipMergePropertyIdentity: true
+workflowCoordinator:
+  enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
+derivedPlanner:
+  enabled: true
+`))
+	dpGlobal := requireHelmManifest(t, globalGraphManifests, "Deployment", "eshu-derived-planner")
+	if _, leaked := helmEnvByName(requireHelmContainer(t, dpGlobal, "derived-planner"))["ESHU_GRAPH_BACKEND"]; leaked {
+		t.Fatal("global ESHU_GRAPH_BACKEND leaked onto eshu-derived-planner")
 	}
 
 	// Per-activation workers receive claim-plane URL and cutover producer pin.

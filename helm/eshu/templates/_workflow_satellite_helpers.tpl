@@ -177,7 +177,7 @@ app.kubernetes.io/component: derived-planner
 {{- end -}}
 {{- $dpEnv := default dict $dp.env -}}
 {{- range $forbidden := list "ESHU_WORKFLOW_COORDINATOR_TENANT_BOUNDARY_JSON" "ESHU_HOSTED_COLLECTOR_EGRESS_POLICY_JSON" "ESHU_HOSTED_EXTENSION_EGRESS_POLICY_JSON" -}}
-{{- if or (and (hasKey $globalEnv $forbidden) (ne (trim (toString (get $globalEnv $forbidden))) "")) (and (hasKey $dpEnv $forbidden) (ne (trim (toString (get $dpEnv $forbidden))) "")) -}}
+{{- if and (hasKey $dpEnv $forbidden) (ne (trim (toString (get $dpEnv $forbidden))) "") -}}
 {{- fail (printf "%s is not supported on derivedPlanner (self-hosted Phase 1 fails closed on hosted tenant/egress env vars)" $forbidden) -}}
 {{- end -}}
 {{- range $entry := default (list) $dp.extraEnv -}}
@@ -189,15 +189,15 @@ app.kubernetes.io/component: derived-planner
 {{- if hasKey $dpEnv "ESHU_WORKFLOW_CLAIM_PLANE_URL" -}}
 {{- fail "ESHU_WORKFLOW_CLAIM_PLANE_URL is managed by derivedPlanner.claimPlaneURL / workflowCoordinator.claimPlaneURL; remove it from derivedPlanner.env" -}}
 {{- end -}}
-{{- if eq (lower (trim (toString (get $dpEnv "ESHU_GRAPH_BACKEND")))) "nornicdb" -}}
-{{- fail "derivedPlanner does not connect to a graph backend; remove ESHU_GRAPH_BACKEND=nornicdb from derivedPlanner.env" -}}
+{{- if hasKey $dpEnv "ESHU_GRAPH_BACKEND" -}}
+{{- fail "derivedPlanner does not connect to a graph backend; remove ESHU_GRAPH_BACKEND from derivedPlanner.env" -}}
 {{- end -}}
 {{- range $entry := default (list) $dp.extraEnv -}}
 {{- if eq (toString (get (default dict $entry) "name")) "ESHU_WORKFLOW_CLAIM_PLANE_URL" -}}
 {{- fail "ESHU_WORKFLOW_CLAIM_PLANE_URL is managed by derivedPlanner.claimPlaneURL / workflowCoordinator.claimPlaneURL; remove it from derivedPlanner.extraEnv" -}}
 {{- end -}}
-{{- if and (eq (toString (get (default dict $entry) "name")) "ESHU_GRAPH_BACKEND") (eq (lower (trim (toString (get (default dict $entry) "value")))) "nornicdb") -}}
-{{- fail "derivedPlanner does not connect to a graph backend; remove ESHU_GRAPH_BACKEND=nornicdb from derivedPlanner.extraEnv" -}}
+{{- if eq (toString (get (default dict $entry) "name")) "ESHU_GRAPH_BACKEND" -}}
+{{- fail "derivedPlanner does not connect to a graph backend; remove ESHU_GRAPH_BACKEND from derivedPlanner.extraEnv" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

@@ -599,9 +599,10 @@ workflowClaimPlane:
 
 derivedPlanner:
   # Core derived-target planner (/usr/local/bin/eshu-derived-planner,
-  # Refs eshu-hq/eshu#13294). Reads core Postgres only and admits derived work
-  # through workflow.v1 to workflowClaimPlane. Self-hosted Phase 1 fails closed
-  # if hosted tenant-boundary or egress policy env vars are set.
+  # Refs eshu-hq/eshu#13294). Reads core Postgres only (no graph client) and
+  # admits derived work through workflow.v1 to workflowClaimPlane. Intentionally
+  # scopes env to derivedPlanner.env / derivedPlanner.extraEnv (does not inherit
+  # global .Values.env) so graph-backend or hosted globals never leak onto it.
   enabled: false
   replicas: 1
   revisionHistoryLimit: 3

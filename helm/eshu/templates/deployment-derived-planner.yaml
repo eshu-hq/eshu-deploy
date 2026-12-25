@@ -66,7 +66,7 @@ spec:
             - name: ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL
               value: {{ . | quote }}
             {{- end }}
-            {{- include "eshu.renderEnvMaps" (list .Values.env (default dict $dp.env)) | nindent 12 }}
+            {{- include "eshu.renderEnvMap" (default dict $dp.env) | nindent 12 }}
             {{- with $dp.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

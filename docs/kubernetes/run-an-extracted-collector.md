@@ -48,6 +48,7 @@ digests are placeholders.
 ```yaml
 workflowCoordinator:
   enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
   deploymentMode: active
   claimsEnabled: true
 
