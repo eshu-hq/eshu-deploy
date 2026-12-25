@@ -32,7 +32,7 @@ on `main` names the newest published chart. Chart versions are immutable;
 see [Rollout and Recovery](../rollout-recovery.md).
 
 ```bash
-export ESHU_CHART_VERSION="0.1.0"  # version: in helm/eshu/Chart.yaml
+export ESHU_CHART_VERSION="0.1.1"  # version: in helm/eshu/Chart.yaml
 helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
 ```
 
@@ -54,13 +54,14 @@ The chart defaults expect:
 - `eshu-postgres` with key `dsn`
 - `eshu-neo4j` with keys `username` and `password`
 - `eshu-auth-secret-enc-key` with key `key` — a 32-byte random base64
-  data-encryption key required by the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`
+  data-encryption key injected via `auth.secretEncKey` (`secretKeyRef` as
+  `ESHU_AUTH_SECRET_ENC_KEY`) identically onto `api`, `extractedApi`, and
+  `mcpServer`. Required by the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`
   bootstrap flow (sealing the initial admin credential) and for scoped-token
   cursor pagination across API and MCP workloads. SSO-first clusters can set
-  `ESHU_AUTH_BOOTSTRAP_MODE=sso-only` instead to skip local admin seeding,
-  though API and MCP workloads still need the same key if serving scoped-token
-  pagination. ([`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)
-  tracks a dedicated chart value for this Secret.)
+  `env.ESHU_AUTH_BOOTSTRAP_MODE: sso-only` (and clear
+  `auth.secretEncKey.secretName: ""` if not serving scoped-token pagination) to
+  skip local admin seeding.
 - `github-app-credentials` when `repoSync.auth.method=githubApp`
 - optional collector credentials only for collectors you enable
 
@@ -96,10 +97,10 @@ kubectl -n eshu create secret generic confluence-collector-credentials \
 
 ## 3. Write Minimal Values
 
-Mount `eshu-auth-secret-enc-key` read-only and wire
-`ESHU_AUTH_SECRET_ENC_KEY_FILE` consistently across the API (`api`,
-`extractedApi`) and MCP (`mcpServer`) workloads so every replica shares the
-same key:
+The chart wires `auth.secretEncKey` (`secretName: eshu-auth-secret-enc-key`,
+`key: key` by default) via `valueFrom.secretKeyRef` identically across the API
+(`api`, `extractedApi`) and MCP (`mcpServer`) workloads so every replica shares
+the same `ESHU_AUTH_SECRET_ENC_KEY`:
 
 ```yaml
 contentStore:
@@ -109,44 +110,10 @@ contentStore:
 neo4j:
   uri: bolt://neo4j.platform.svc.cluster.local:7687
 
-api:
-  env:
-    ESHU_AUTH_SECRET_ENC_KEY_FILE: /etc/eshu/auth-enc-key/key
-  extraVolumes:
-    - name: auth-secret-enc-key
-      secret:
-        secretName: eshu-auth-secret-enc-key
-        defaultMode: 0400
-  extraVolumeMounts:
-    - name: auth-secret-enc-key
-      mountPath: /etc/eshu/auth-enc-key
-      readOnly: true
-
-extractedApi:
-  env:
-    ESHU_AUTH_SECRET_ENC_KEY_FILE: /etc/eshu/auth-enc-key/key
-  extraVolumes:
-    - name: auth-secret-enc-key
-      secret:
-        secretName: eshu-auth-secret-enc-key
-        defaultMode: 0400
-  extraVolumeMounts:
-    - name: auth-secret-enc-key
-      mountPath: /etc/eshu/auth-enc-key
-      readOnly: true
-
-mcpServer:
-  env:
-    ESHU_AUTH_SECRET_ENC_KEY_FILE: /etc/eshu/auth-enc-key/key
-  extraVolumes:
-    - name: auth-secret-enc-key
-      secret:
-        secretName: eshu-auth-secret-enc-key
-        defaultMode: 0400
-  extraVolumeMounts:
-    - name: auth-secret-enc-key
-      mountPath: /etc/eshu/auth-enc-key
-      readOnly: true
+auth:
+  secretEncKey:
+    secretName: eshu-auth-secret-enc-key
+    key: key
 
 repoSync:
   source:
@@ -157,15 +124,12 @@ repoSync:
         value: eshu-hq/eshu
 ```
 
-For SSO-first clusters that do not want local admin seeding, you can set
+For SSO-first clusters that do not want local admin seeding, set
 `env.ESHU_AUTH_BOOTSTRAP_MODE: sso-only` instead of generating a local admin
-credential (keep the `ESHU_AUTH_SECRET_ENC_KEY_FILE` mount if you serve
-scoped-token pagination). `defaultMode: 0400` is readable by the Eshu
-containers because the chart sets `podSecurityContext.fsGroup: 10001` (matching
-the non-root `runAsUser`/`runAsGroup: 10001`).
-[`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)
-tracks replacing these `extraVolumes`/`extraVolumeMounts` blocks with a
-dedicated chart value.
+credential (keep `auth.secretEncKey` set if you serve scoped-token pagination,
+or set `auth.secretEncKey.secretName: ""` if you do not). To use a different
+Secret name or key, override `auth.secretEncKey.secretName` and
+`auth.secretEncKey.key` once at the top level.
 
 The chart defaults already select Neo4j (`env.ESHU_GRAPH_BACKEND: neo4j`,
 `DEFAULT_DATABASE: neo4j`, `NEO4J_DATABASE: neo4j`), so the minimal values only
@@ -238,7 +202,8 @@ prove indexing is complete.
 
 With the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`, `deploy/eshu-api`
 generates a one-time admin credential on first boot and seals it in Postgres
-using `ESHU_AUTH_SECRET_ENC_KEY_FILE`. After rollout succeeds:
+using `ESHU_AUTH_SECRET_ENC_KEY` (mounted from `auth.secretEncKey`). After
+rollout succeeds:
 
 1. Confirm the cluster is awaiting initial setup (`needs_setup: true`) via your
    ingress or a local port-forward to the API service:
