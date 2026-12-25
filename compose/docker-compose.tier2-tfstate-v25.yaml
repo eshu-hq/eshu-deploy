@@ -159,7 +159,7 @@ x-collector-instances-v25: &tier2_v25_collector_instances
       }
     ]
 services:
-  # nornicdb pull policy comes from the base overlay
+  # neo4j image settings come from the base file
   # (docker-compose.yaml); intentionally not restated here.
   bootstrap-index:
     volumes:

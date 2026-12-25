@@ -32,11 +32,18 @@ x-aws-env: &remote_e2e_aws_env
   NO_PROXY: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,webhook-satellite,webhook-intake
   no_proxy: 169.254.169.254,localhost,127.0.0.1,nornicdb,postgres,webhook-satellite,webhook-intake
 
+# Source-build context shared by every service built from the eshu checkout.
+# Services extending the prebuilt default stack also reset its image per
+# service (`image: !reset null` does not survive a YAML merge into extends).
+x-source-build: &remote_source_build {context: "${ESHU_REPO_ROOT:-.}", dockerfile: Dockerfile}
+
 services:
   bootstrap-index:
     extends:
       file: docker-compose.yaml
       service: bootstrap-index
+    image: !reset null
+    build: *remote_source_build
     restart: on-failure
     environment:
       <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
@@ -51,9 +58,17 @@ services:
     extends:
       file: docker-compose.yaml
       service: eshu
+    image: !reset null
+    build: *remote_source_build
+    command: ["/usr/local/bin/eshu-api"]
+    healthcheck: {test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"], interval: 15s, timeout: 5s, retries: 10}
     restart: on-failure
     environment:
       <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
+      ESHU_API_GRAPH_READ_URI: !reset null
+      ESHU_API_GRAPH_READ_USERNAME: !reset null
+      ESHU_API_GRAPH_READ_PASSWORD: !reset null
+      ESHU_API_GRAPH_READ_DATABASE: !reset null
       ESHU_HOME: /data/.eshu
       ESHU_API_KEY: ${ESHU_API_KEY:-}
       ESHU_AUTO_GENERATE_API_KEY: "true"
@@ -62,6 +77,10 @@ services:
     extends:
       file: docker-compose.yaml
       service: mcp-server
+    image: !reset null
+    build: *remote_source_build
+    command: ["/usr/local/bin/eshu-mcp-server", "-addr=:8080", "-core-base-url=http://eshu:8080"]
+    healthcheck: {test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"], interval: 15s, timeout: 5s, retries: 10}
     restart: on-failure
     environment:
       <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
@@ -73,14 +92,14 @@ services:
     extends:
       file: docker-compose.yaml
       service: ingester
+    image: !reset null
+    build: *remote_source_build
     restart: on-failure
     environment:
       <<: [*remote_e2e_runtime_env, *remote_e2e_collector_env]
 
   collector-security-alerts-preflight:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: "no"
     command:
       - "/usr/local/bin/eshu-collector-security-alerts"
@@ -91,9 +110,7 @@ services:
       GITHUB_TOKEN: ${ESHU_SECURITY_ALERT_GITHUB_TOKEN:?set ESHU_SECURITY_ALERT_GITHUB_TOKEN}
 
   workflow-coordinator:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-workflow-coordinator"]
     ports:
@@ -123,9 +140,7 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     # The terraform-state binary ships in the eshu-collector-terraform-state satellite image, not the
     # in-tree product image: this service's image must provide it.
@@ -153,9 +168,7 @@ services:
         condition: service_healthy
 
   collector-oci-registry:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-collector-oci-registry"]
     ports:
@@ -179,9 +192,7 @@ services:
         condition: service_healthy
 
   collector-package-registry:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-collector-package-registry"]
     ports:
@@ -209,9 +220,7 @@ services:
     # The Eshu image stays the host and runs the component-extension worker;
     # the seed and reconcile one-shots in docker-compose.remote-e2e.seed.yaml
     # put the digest-pinned satellite in the component home first.
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     ports:
@@ -252,9 +261,7 @@ services:
         condition: service_healthy
 
   collector-sbom-attestation:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-collector-sbom-attestation"]
     ports:
@@ -280,9 +287,7 @@ services:
         condition: service_healthy
 
   collector-security-alerts:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-collector-security-alerts"]
     ports:
@@ -307,9 +312,7 @@ services:
         condition: service_healthy
 
   scanner-worker:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     command: ["/usr/local/bin/eshu-scanner-worker"]
     ports:
@@ -342,9 +345,7 @@ services:
         condition: service_healthy
 
   collector-aws-cloud:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     restart: on-failure
     # The aws-cloud binary ships in the eshu-collector-aws-cloud satellite image, not the
     # in-tree product image: this service's image must provide it.
@@ -371,9 +372,7 @@ services:
         condition: service_healthy
 
   collector-pagerduty:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     profiles:
       - pagerduty
     restart: on-failure
@@ -400,9 +399,7 @@ services:
         condition: service_healthy
 
   collector-jira:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     profiles:
       - jira
     restart: on-failure
@@ -452,9 +449,7 @@ services:
       - /bin/sh /usr/local/bin/remote-e2e-confluence-preflight.sh
 
   collector-confluence:
-    build:
-      context: ${ESHU_REPO_ROOT:-.}
-      dockerfile: Dockerfile
+    build: *remote_source_build
     profiles:
       - confluence
     restart: on-failure

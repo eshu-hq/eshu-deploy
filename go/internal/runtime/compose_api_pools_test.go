@@ -15,7 +15,12 @@ import (
 
 type composeConfigDoc struct {
 	Services map[string]struct {
-		Command     any               `yaml:"command"`
+		Command any    `yaml:"command"`
+		Image   string `yaml:"image"`
+		Build   struct {
+			Context    string `yaml:"context"`
+			Dockerfile string `yaml:"dockerfile"`
+		} `yaml:"build"`
 		Environment map[string]string `yaml:"environment"`
 		DependsOn   map[string]any    `yaml:"depends_on"`
 		Healthcheck struct {
@@ -73,9 +78,9 @@ func TestComposeStacksWireThreeCohesivePoolsAndRespectGraphReadGuard(t *testing.
 		wantUnifiedAuth bool
 	}{
 		{
-			name:          "default NornicDB compose",
+			name:          "default Neo4j compose",
 			args:          []string{"-f", filepath.Join("compose", "docker-compose.yaml")},
-			wantGraphRead: false,
+			wantGraphRead: true,
 			wantCoreAPI:   true,
 		},
 		{

@@ -49,7 +49,7 @@ database, or secrets. For code changes, head to
 | --- | --- | --- | --- |
 | Helm, published chart | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | None. The chart comes from `oci://ghcr.io/eshu-hq/charts/eshu` and runs the pre-built `ghcr.io/eshu-hq/eshu` image. |
 | Helm, from this repo | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | A clone of this repo (`./helm/eshu`). No `eshu` checkout. |
-| Docker Compose | Docker with Compose | Started for you as containers: default stack runs PostgreSQL + bundled NornicDB for laptop convenience (use `compose/docker-compose.neo4j.yml` for Neo4j); **Neo4j is the sole supported deployed graph backend** (Helm default) | A clone of this repo and a checkout of [eshu](https://github.com/eshu-hq/eshu). The Eshu services build from its `Dockerfile`; there is no pre-built-image Compose path. |
+| Docker Compose | Docker with Compose | Started for you as containers: default stack runs PostgreSQL + Neo4j (**Neo4j is the sole supported deployed graph backend**) | A clone of this repo only. The default stack runs the published pre-built images (`ghcr.io/eshu-hq/eshu`, `ghcr.io/eshu-hq/eshu-api`, `ghcr.io/eshu-hq/eshu-mcp`); no `eshu` checkout or source build is needed. |
 | Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. See [Local binaries](docs/run-locally/local-binaries.md). |
 
 Satellite repositories, such as extracted collectors, are never required for
@@ -100,17 +100,20 @@ rollout succeeds. On EKS, use the same install with the steps in
 
 ### Full stack on a laptop with Docker Compose
 
-You need Docker, a clone of this repo, and a checkout of `eshu`, because
-Compose builds the Eshu services from its `Dockerfile`. Run this from the
-root of this repo:
+You need Docker and a clone of this repo. The default stack pulls the
+published pre-built images, so there is nothing to compile and no second
+repository to clone. Point `ESHU_FILESYSTEM_HOST_ROOT` at a directory of
+repositories to index, then run this from the root of this repo:
 
 ```bash
-export ESHU_REPO_ROOT="/path/to/eshu"
-docker compose -f compose/docker-compose.yaml up --build
+export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
+docker compose -f compose/docker-compose.yaml up -d
 curl -sS http://localhost:8080/health
 ```
 
 You're up when the API on port 8080 and the MCP server on port 8081 answer.
+The MCP server speaks Streamable HTTP at `http://localhost:8081/mcp` (the
+legacy SSE transport remains available at `http://localhost:8081/sse`).
 Copy what you need from [`.env.example`](.env.example) into a `.env` file and
 pass it with `--env-file .env` (Compose does not read a `.env` at the root of
 this repo on its own).

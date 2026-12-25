@@ -16,27 +16,30 @@ fast rebuilds without containers.
 ## What You Need
 
 - Docker with the Compose plugin.
-- A checkout of [eshu](https://github.com/eshu-hq/eshu). There is no
-  pre-built-image path for Compose: the Eshu services in every stack build
-  from the `Dockerfile` in that checkout. Only the backing services
-  (NornicDB, Neo4j, Postgres) and a few satellites pull published images.
-- Postgres and the graph backend run as containers inside the stack, so you
-  do not provision them yourself.
+- For the default stack (`docker-compose.yaml`), nothing else: it pulls the
+  published pre-built images (`ghcr.io/eshu-hq/eshu`,
+  `ghcr.io/eshu-hq/eshu-api`, `ghcr.io/eshu-hq/eshu-mcp`), so there is no
+  source build and no [eshu](https://github.com/eshu-hq/eshu) checkout to
+  clone. The source-build stacks (`docker-compose.neo4j.yml`, the E2E and
+  remote-E2E stacks) still build from an `eshu` checkout, as noted below.
+- Postgres and Neo4j run as containers inside the stack, so you do not
+  provision them yourself.
 
 ## Where To Run These Commands
 
 The Compose files live in `compose/` in this repository. Run commands from the
-root of this repository with `-f compose/<file>` and point `ESHU_REPO_ROOT` at
-your `eshu` checkout (if any lower-level reference example below omits the
-`-f compose/...` flag, include it when running from the repository root):
+root of this repository with `-f compose/<file>` (if any lower-level reference
+example below omits the `-f compose/...` flag, include it when running from
+the repository root). The default stack needs only the directory of
+repositories to index:
 
 ```bash
-export ESHU_REPO_ROOT="/path/to/eshu"
-docker compose -f compose/docker-compose.yaml up --build
+export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
+docker compose -f compose/docker-compose.yaml up -d
 ```
 
-`docker-compose.yaml`, `docker-compose.e2e.yaml`, and
-`docker-compose.remote-e2e.runtime.yaml` build from `ESHU_REPO_ROOT`. Other
+`docker-compose.e2e.yaml` and `docker-compose.remote-e2e.runtime.yaml` build
+from `ESHU_REPO_ROOT` (your `eshu` checkout). Other
 files, such as `docker-compose.neo4j.yml`, use a build context of `.`, which
 Compose resolves against the project directory. Set the project directory to
 your `eshu` checkout for those:
@@ -58,7 +61,7 @@ Compose reads `.env` from the project directory: `compose/` by default, or
 your `eshu` checkout when you pass `--project-directory`. It does not read a
 `.env` at the root of this repository. Keep your copy of `.env.example`
 wherever you like and pass it explicitly with `--env-file`, for example
-`docker compose --env-file .env -f compose/docker-compose.yaml up --build`.
+`docker compose --env-file .env -f compose/docker-compose.yaml up -d`.
 
 The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 `eshu demo up` from
@@ -70,30 +73,37 @@ Currently available only in the pinned `v0.0.3-pre-release-21` core binary
 
 | Compose file or profile | What it starts | Use it when |
 | --- | --- | --- |
-| `docker-compose.yaml` | Default stack: NornicDB, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, standalone `eshu` API (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`), headless `core-api`, MCP, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
-| `docker-compose.neo4j.yml` | Neo4j stack (matches production; also wires `ESHU_API_GRAPH_READ_*` on `eshu`, which is intentionally omitted on NornicDB stacks). Includes the workflow-coordinator profile but not the default webhook profile. | You want your local stack to match the supported deployed Neo4j graph backend. |
+| `docker-compose.yaml` | Default stack (pre-built images, no source build): Neo4j, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, published `eshu-api` (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`, `ESHU_API_GRAPH_READ_*` graph reads), headless `core-api`, published `eshu-mcp`, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
+| `docker-compose.neo4j.yml` | Source-build Neo4j variant of the default stack (builds the Eshu services from an `eshu` checkout instead of pulling the published images). Includes the workflow-coordinator profile but not the default webhook profile. | You are developing Eshu itself and want your local changes in the stack. |
 | `docker-compose.telemetry.yml` | Jaeger, OpenTelemetry collector, and OTLP export settings. | You need local traces or metrics export. |
 | `--profile workflow-coordinator` | Adds the workflow coordinator to the default or Neo4j stack. | You are testing collector claims, scheduling, or control-plane behavior. |
-| `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default NornicDB stack. | You are testing webhook-driven freshness or external event ingestion locally. |
+| `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default stack. | You are testing webhook-driven freshness or external event ingestion locally. |
 | `docker-compose.remote-e2e.yaml` | Standalone remote proof stack with runtime services, preflight, workflow coordination, webhook satellite plus intake host, and cloud/package/registry collectors. | You are on an EC2 or VPN-attached host and need a full remote collector proof. |
 | `docker-compose.demo.yaml` | Standalone, credential-free demo stack: corpus staging, one-shot cassette collectors, a deferred-relationship maintenance orchestrator, API, and MCP. Answers the five `specs/demo-first-answers.v1.yaml` questions. | You want a working correlated-graph demo with zero credential env, or you are proving the first-five-minutes onboarding path. |
 | `docker-compose.e2e.yaml` | Standalone, minimal fresh-stack for the browser SSO auth E2E suite: Neo4j (the digest-pinned image from `docker-compose.neo4j.yml`), Postgres, migration, workspace setup, the API, and a synthetic mock OIDC IdP. No ingester, reducer, projector, or collectors, and zero seeded local identities. | You are proving the SSO login flow against a fresh, zero-corpus stack (issue #4971). |
 
 ## Default Stack
 
-Start the default stack from the repository root:
+Start the default stack from the repository root. It pulls the published
+pre-built images, so there is nothing to compile and no second repository to
+clone — just point `ESHU_FILESYSTEM_HOST_ROOT` at a directory of repositories
+to index:
 
 ```bash
-export ESHU_REPO_ROOT="/path/to/eshu"
-docker compose -f compose/docker-compose.yaml up --build
+export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
+docker compose -f compose/docker-compose.yaml up -d
+curl -sS http://localhost:8080/health
 ```
 
-The default stack uses NornicDB for graph storage and Postgres for relational
-state, facts, queues, status, content, and recovery data.
+The default stack uses Neo4j for graph storage (the sole supported deployed
+graph backend) and Postgres for relational state, facts, queues, status,
+content, and recovery data. The MCP server speaks Streamable HTTP at
+`http://localhost:8081/mcp`; the legacy SSE transport remains available at
+`http://localhost:8081/sse`.
 
 | Service | Responsibility |
 | --- | --- |
-| `nornicdb` | Default graph database. |
+| `neo4j` | Graph database. |
 | `postgres` | Facts, queues, status, content, recovery, and read-model state. |
 | `db-migrate` | One-shot Postgres and graph schema bootstrap. |
 | `workspace-setup` | One-shot `/data/.eshu`, `/data/repos`, and optional `.eshuignore` setup. |
@@ -193,7 +203,7 @@ or provider response in the environment:
 ```bash
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"semantic-local-ollama","provider_kind":"ollama","credential_source":{"kind":"local_dev_profile","handle":"ollama-local"},"model_id":"llama3.1:8b","source_classes":["documentation"],"source_policy_configured":true}]}'
 export ESHU_SEMANTIC_EXTRACTION_POLICY_JSON='{"policy_id":"semantic-local-docs","enabled":true,"rules":[{"rule_id":"docs-local","provider_profile_id":"semantic-local-ollama","source_classes":["documentation"],"scopes":[{"kind":"repository","id":"local"}],"source_allowlist":[{"kind":"all","value":"*"}],"settings":{"limits":{"max_chunk_bytes":8192,"max_tokens_per_chunk":2048,"max_daily_tokens":50000},"redaction":{"mode":"strict","policy_ref":"semantic-redaction-v1"},"retention":{"posture":"metadata_only","prompt":"none","response":"hash_only"}}}]}'
-docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up eshu mcp-server
 ```
 
 For a secret-backed development profile, keep the provider key in the
@@ -204,7 +214,7 @@ metadata:
 # Load DEEPSEEK_API_KEY from a private env file or shell secret manager first.
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"semantic-docs-deepseek","provider_kind":"deepseek","credential_source":{"kind":"environment_variable","handle":"DEEPSEEK_API_KEY"},"model_id":"deepseek-chat","source_classes":["documentation"],"source_policy_configured":true}]}'
 export ESHU_SEMANTIC_EXTRACTION_POLICY_JSON='{"policy_id":"semantic-local-docs","enabled":true,"rules":[{"rule_id":"docs-local","provider_profile_id":"semantic-docs-deepseek","source_classes":["documentation"],"scopes":[{"kind":"repository","id":"local"}],"source_allowlist":[{"kind":"path_prefix","value":"docs/"}],"settings":{"limits":{"max_chunk_bytes":8192,"max_tokens_per_chunk":2048,"max_daily_tokens":100000,"max_daily_cost_micros":2500000},"redaction":{"mode":"strict","policy_ref":"semantic-redaction-v1"},"retention":{"posture":"metadata_only","prompt":"none","response":"hash_only"}}}]}'
-docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up eshu mcp-server
 ```
 
 The examples above configure semantic extraction for documentation source
@@ -229,73 +239,38 @@ classes. Provider-backed profiles additionally report redacted provider profile
 status. Compose adds no raw prompt, credential, endpoint, provider body, path,
 or document id to logs or metric labels.
 
-### Immutable NornicDB default
+### Pinned Neo4j and pre-built images
 
-The default Compose NornicDB service uses the eshu-hq linux/amd64 image
-`ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5`.
-That exact artifact is upstream main at the v1.5.2-hotfix release commit. The
-default pull policy `missing` downloads the immutable artifact once and reuses
-it without requiring registry access on every start.
-
-Controlled backend comparisons retain the image override contract. Set
-`NORNICDB_IMAGE` and `NORNICDB_PULL_POLICY` together: use `always` when a run
-must contact the registry, `missing` for an immutable cached image, or `never`
-for a prebuilt local tag. Compose no longer contains a NornicDB source-build
-stanza; build a local comparison image separately, then select it with
-`NORNICDB_IMAGE=<local-tag> NORNICDB_PULL_POLICY=never`.
-
-The default pins `NORNICDB_PLATFORM=linux/amd64`, the only platform with live
-v1.5.2-hotfix proof. Use a separate Compose project and fresh graph volume for unsupported arm64 experiments.
-
-Normal `docker compose -f compose/docker-compose.yaml up --build` builds the Eshu services and pulls NornicDB
-only when its immutable image is absent. To cache the backend before starting:
+The default stack runs the digest-pinned Neo4j image
+`neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f`
+(override with `NEO4J_IMAGE`) and the published Eshu images
+`ghcr.io/eshu-hq/eshu:0.1.0` (core services; override with `ESHU_IMAGE`),
+`ghcr.io/eshu-hq/eshu-api:0.7.0` (HTTP API; override with `ESHU_API_IMAGE`),
+and `ghcr.io/eshu-hq/eshu-mcp:0.3.0` (MCP server; override with
+`ESHU_MCP_IMAGE`). Starting the stack is a pull, not a build:
 
 ```bash
-docker compose -f compose/docker-compose.yaml pull nornicdb
-docker compose -f compose/docker-compose.yaml up -d --build
+export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
+docker compose -f compose/docker-compose.yaml pull
+docker compose -f compose/docker-compose.yaml up -d
 ```
 
-Confirm the configured digest and the backend's reported version before treating
-the stack as evidence:
-
-```bash
-docker compose -f compose/docker-compose.yaml config --images | rg 'nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de'
-docker compose -f compose/docker-compose.yaml exec nornicdb /app/nornicdb version
-```
-
-The version command reports `NornicDB v1.5.2-hotfix`. Verify the v1.5.2-hotfix tag and immutable
-digest above; the binary string alone cannot identify this release. The pinned image likewise carries no OCI source-revision label, so the tag plus digest,
-selected platform child, and honest binary self-report form the provenance contract.
+The `eshu-api` and `eshu-mcp` images are distroless (no shell or `curl`), so
+those two services carry no Compose healthcheck; probe them from the host at
+`http://localhost:8080/health` and `http://localhost:8081/mcp` instead.
 
 ### Existing graph volumes
 
-Changing the default image does not make an existing graph volume safe to
-reuse automatically. For an upgrade, stop every Eshu graph writer, preserve a
-snapshot or copy of the old `nornicdb_data` volume; v1.3.2 created `nornicdb_v132_data`, which v1.3.3
-reuses with the legacy volume untouched (on-disk format unchanged: storage v2, no migration). Follow [Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md)
+Changing the graph image does not make an existing graph volume safe to
+reuse automatically. For an upgrade, stop every Eshu graph writer and
+preserve a snapshot or copy of the `neo4j_data` volume first. Follow
+[Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md)
 using the preserved Postgres fact store. Verify terminal queues and the
 required API/MCP graph truth before cutting traffic over.
 
-Roll back by restoring the preserved old volume or by rebuilding another fresh
-graph from Postgres facts. Never start an older NornicDB binary on a volume
-modified by v1.3.3 unless that exact reverse transition has separate storage
-compatibility proof. Operators that choose an in-place volume upgrade must
-first prove the exact old-image-to-v1.3.3 transition, restart/readback, and
-rollback against a disposable copy of their own volume.
+Roll back by restoring the preserved old volume or by rebuilding another
+fresh graph from Postgres facts.
 
-Eshu Compose sets these NornicDB graph-lane controls:
-
-- `NORNICDB_EMBEDDING_ENABLED=false`
-- `NORNICDB_SEARCH_BM25_ENABLED=false`
-- `NORNICDB_SEARCH_VECTOR_ENABLED=false`
-- `NORNICDB_SEARCH_BM25_WARMING=lazy`
-- `NORNICDB_SEARCH_VECTOR_WARMING=lazy`
-- `NORNICDB_PERSIST_SEARCH_INDEXES=false`
-
-These are graph-lane safeguards, not an Eshu semantic-search contract. BM25,
-vector indexing, and embedding generation stay off for the local graph
-database. Lazy warming remains the supported fallback if an operator enables a
-specific search index for a deliberate proof run.
 Optional semantic extraction is configured separately through provider profiles
 and source policy; see
 [Semantic Enrichment Posture](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/semantic-enrichment-posture.md).
@@ -329,7 +304,7 @@ export DEEPSEEK_API_KEY=<your-key>
 export ESHU_ASK_ENABLED=true
 export ESHU_ASK_NARRATION_ENABLED=true
 export ESHU_SEMANTIC_PROVIDER_PROFILES_JSON='{"profiles":[{"profile_id":"ask-deepseek","provider_kind":"deepseek","credential_source":{"kind":"environment_variable","handle":"DEEPSEEK_API_KEY"},"model_id":"deepseek-chat","source_classes":["agent_reasoning"]}]}'
-docker compose -f compose/docker-compose.yaml up --build eshu mcp-server
+docker compose -f compose/docker-compose.yaml up eshu mcp-server
 ```
 
 Verify the posture after the stack is healthy:
@@ -374,7 +349,7 @@ publish port.
 Start the workflow coordinator in its default dark mode:
 
 ```bash
-docker compose -f compose/docker-compose.yaml --profile workflow-coordinator up --build workflow-coordinator
+docker compose -f compose/docker-compose.yaml --profile workflow-coordinator up workflow-coordinator
 ```
 
 The default Compose coordinator mounts the shared Eshu data volume at `/data`
@@ -404,7 +379,7 @@ and enabling a trusted process-adapter component. It reads the same shared
 registry path as the coordinator:
 
 ```bash
-docker compose -f compose/docker-compose.yaml --profile component-extension-collector up --build component-extension-collector
+docker compose -f compose/docker-compose.yaml --profile component-extension-collector up component-extension-collector
 ```
 
 For the PagerDuty reference component parity proof, use the dedicated overlay.
@@ -455,8 +430,10 @@ docker compose --project-directory "$ESHU_REPO_ROOT" \
 > this bind-mount path is tracked in
 > [`eshu-hq/eshu-deploy#95`](https://github.com/eshu-hq/eshu-deploy/issues/95).
 
-Service shape and host ports match the default stack except the graph service
-is `neo4j`, `ESHU_GRAPH_BACKEND=neo4j`, and the database is `neo4j`. It adds the
+`docker-compose.neo4j.yml` is the source-build Neo4j stack: it builds from
+your `eshu` checkout while matching `docker-compose.yaml`'s Neo4j backend
+(the `neo4j` graph service, `ESHU_GRAPH_BACKEND=neo4j`, and the `neo4j`
+database). Service shape and host ports match the default stack. It adds the
 `workflow-coordinator` profile, omits `webhook`, and forwards
 `ESHU_CANONICAL_WRITE_TIMEOUT` (the transaction timeout, `300s` default on Neo4j since #7471)
 and `ESHU_GRAPH_WRITE_MAX_IN_FLIGHT` (default 8, measured on NornicDB only) to
@@ -471,8 +448,7 @@ Neo4j stack. From the root of this repository:
 Default stack with telemetry:
 
 ```bash
-export ESHU_REPO_ROOT="/path/to/eshu"
-docker compose -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml up --build
+docker compose -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml up
 ```
 
 Neo4j stack with telemetry:

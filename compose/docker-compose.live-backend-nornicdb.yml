@@ -3,11 +3,12 @@
 # One service, no eshu services: the CI live tests only speak Bolt and
 # several assert exact whole-graph counts against an empty database, so
 # each ledger file gets `up` on a fresh volume and `down -v` after.
-# The pinned image MUST match docker-compose.yaml (the canonical pin);
-# scripts/test-run-live-backend-tests.sh fails on drift.
+# This file also carries the canonical NornicDB pin for the demo and
+# remote-E2E stacks, which extend this service (the default stack in
+# docker-compose.yaml runs Neo4j instead).
 services:
   nornicdb:
-    # Immutable pinned NornicDB image, mirroring docker-compose.yaml.
+    # Immutable pinned NornicDB image (canonical pin for demo/remote-E2E).
     image: ${NORNICDB_IMAGE:-ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5}
     pull_policy: ${NORNICDB_PULL_POLICY:-missing}
     platform: ${NORNICDB_PLATFORM:-linux/amd64}
