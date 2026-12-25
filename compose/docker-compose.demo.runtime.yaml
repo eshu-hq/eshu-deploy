@@ -8,7 +8,7 @@
 services:
   eshu:
     extends:
-      file: docker-compose.yaml
+      file: ${ESHU_DEPLOY_CHECKOUT:-..}/compose/docker-compose.yaml
       service: eshu
     # Source-built stack: undo the default stack's prebuilt image.
     image: !reset null
@@ -75,7 +75,10 @@ services:
     # exposure; the default MUST stay 127.0.0.1.
     ports: !override
       - "${ESHU_DEMO_BIND_ADDR:-127.0.0.1}:${ESHU_DEMO_API_PORT:-18080}:8080"
-    volumes:
+    # Drop the base service's unused /fixtures bind mount: demo serves from
+    # /data/corpus on eshu_demo_data, and inheriting ./tests/fixtures/ecosystems
+    # would create a stray directory under compose/ when run from eshu-deploy.
+    volumes: !override
       - type: volume
         source: eshu_demo_data
         target: /data
@@ -87,7 +90,7 @@ services:
 
   mcp-server:
     extends:
-      file: docker-compose.yaml
+      file: ${ESHU_DEPLOY_CHECKOUT:-..}/compose/docker-compose.yaml
       service: mcp-server
     # Source-built stack: undo the default stack's prebuilt image.
     image: !reset null
@@ -147,7 +150,8 @@ services:
     # demo must not publish an unauthenticated MCP surface on 0.0.0.0.
     ports: !override
       - "${ESHU_DEMO_BIND_ADDR:-127.0.0.1}:${ESHU_DEMO_MCP_PORT:-18091}:8080"
-    volumes:
+    # Drop the base service's unused /fixtures bind mount (see eshu above).
+    volumes: !override
       - type: volume
         source: eshu_demo_data
         target: /data

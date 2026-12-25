@@ -11,5 +11,7 @@
 name: ${ESHU_DEMO_PROJECT_NAME:-eshu-demo}
 
 include:
-  - docker-compose.demo.corpus.yaml
-  - docker-compose.demo.runtime.yaml
+  - path: ${ESHU_DEPLOY_CHECKOUT:-..}/compose/docker-compose.demo.corpus.yaml
+    project_directory: .
+  - path: ${ESHU_DEPLOY_CHECKOUT:-..}/compose/docker-compose.demo.runtime.yaml
+    project_directory: .
