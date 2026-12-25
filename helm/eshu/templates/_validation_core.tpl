@@ -151,30 +151,33 @@
 {{- $extractedApiExtraEnv := default list .Values.extractedApi.extraEnv -}}
 {{- $mcpServerExtraEnv := default list .Values.mcpServer.extraEnv -}}
 {{- range $src := list
-  (dict "label" "env" "m" $globalEnv)
-  (dict "label" "api.env" "m" $apiEnv)
-  (dict "label" "extractedApi.env" "m" $extractedApiEnv)
-  (dict "label" "mcpServer.env" "m" $mcpServerEnv)
+  (dict "label" "env" "m" $globalEnv "enabled" true)
+  (dict "label" "api.env" "m" $apiEnv "enabled" true)
+  (dict "label" "extractedApi.env" "m" $extractedApiEnv "enabled" .Values.extractedApi.enabled)
+  (dict "label" "mcpServer.env" "m" $mcpServerEnv "enabled" .Values.mcpServer.enabled)
 -}}
 {{- if hasKey $src.m "ESHU_AUTH_SECRET_ENC_KEY" -}}
-{{- if ne $dekSecretName "" -}}
+{{- if and $src.enabled (ne $dekSecretName "") -}}
 {{- fail (printf "ESHU_AUTH_SECRET_ENC_KEY in %s duplicates auth.secretEncKey and must not be a literal value; configure auth.secretEncKey instead" $src.label) -}}
 {{- else -}}
 {{- fail (printf "ESHU_AUTH_SECRET_ENC_KEY must be mounted via auth.secretEncKey or *.extraEnv with valueFrom.secretKeyRef, never as a literal value in %s" $src.label) -}}
 {{- end -}}
 {{- end -}}
+{{- if and $src.enabled (ne $dekSecretName "") (hasKey $src.m "ESHU_AUTH_SECRET_ENC_KEY_FILE") (ne (trim (toString (default "" (get $src.m "ESHU_AUTH_SECRET_ENC_KEY_FILE")))) "") -}}
+{{- fail (printf "ESHU_AUTH_SECRET_ENC_KEY_FILE in %s conflicts with auth.secretEncKey (file mount shadows ESHU_AUTH_SECRET_ENC_KEY at runtime); clear auth.secretEncKey.secretName or remove ESHU_AUTH_SECRET_ENC_KEY_FILE" $src.label) -}}
+{{- end -}}
 {{- end -}}
 {{- $apiHasExtraEnvDEK := false -}}
 {{- $extractedApiHasExtraEnvDEK := false -}}
 {{- range $wl := list
-  (dict "label" "api" "extraEnv" $apiExtraEnv)
-  (dict "label" "extractedApi" "extraEnv" $extractedApiExtraEnv)
-  (dict "label" "mcpServer" "extraEnv" $mcpServerExtraEnv)
+  (dict "label" "api" "extraEnv" $apiExtraEnv "enabled" true)
+  (dict "label" "extractedApi" "extraEnv" $extractedApiExtraEnv "enabled" .Values.extractedApi.enabled)
+  (dict "label" "mcpServer" "extraEnv" $mcpServerExtraEnv "enabled" .Values.mcpServer.enabled)
 -}}
 {{- $seenDEK := false -}}
 {{- range $entry := $wl.extraEnv -}}
 {{- if and (kindIs "map" $entry) (eq (toString (default "" (get $entry "name"))) "ESHU_AUTH_SECRET_ENC_KEY") -}}
-{{- if ne $dekSecretName "" -}}
+{{- if and $wl.enabled (ne $dekSecretName "") -}}
 {{- fail (printf "%s.extraEnv ESHU_AUTH_SECRET_ENC_KEY duplicates auth.secretEncKey; clear auth.secretEncKey.secretName or remove the extraEnv entry" $wl.label) -}}
 {{- end -}}
 {{- if $seenDEK -}}
@@ -206,6 +209,13 @@
 {{- $extractedApiHasExtraEnvDEK = true -}}
 {{- end -}}
 {{- end -}}
+{{- if and $wl.enabled (ne $dekSecretName "") (kindIs "map" $entry) (eq (toString (default "" (get $entry "name"))) "ESHU_AUTH_SECRET_ENC_KEY_FILE") -}}
+{{- $hasFileVal := and (hasKey $entry "value") (ne (trim (toString (default "" (get $entry "value")))) "") -}}
+{{- $hasFileVF := and (hasKey $entry "valueFrom") (not (kindIs "invalid" (get $entry "valueFrom"))) -}}
+{{- if or $hasFileVal $hasFileVF -}}
+{{- fail (printf "%s.extraEnv ESHU_AUTH_SECRET_ENC_KEY_FILE conflicts with auth.secretEncKey (file mount shadows ESHU_AUTH_SECRET_ENC_KEY at runtime); clear auth.secretEncKey.secretName or remove ESHU_AUTH_SECRET_ENC_KEY_FILE" $wl.label) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- $apiMode := "" -}}
@@ -233,9 +243,37 @@
 {{- if and (not $apiModeNonLiteral) (eq $apiMode "") -}}
 {{- $apiMode = "generated" -}}
 {{- end -}}
-{{- if and (not $apiModeNonLiteral) (eq $apiMode "generated") -}}
+{{- $apiAdminUser := false -}}
+{{- $apiAdminPass := false -}}
+{{- $apiAdminPassFile := false -}}
+{{- range $m := list $globalEnv $apiEnv -}}
+{{- if hasKey $m "ESHU_ADMIN_USERNAME" -}}
+{{- $apiAdminUser = ne (trim (toString (default "" (get $m "ESHU_ADMIN_USERNAME")))) "" -}}
+{{- end -}}
+{{- if hasKey $m "ESHU_ADMIN_PASSWORD" -}}
+{{- $apiAdminPass = ne (trim (toString (default "" (get $m "ESHU_ADMIN_PASSWORD")))) "" -}}
+{{- end -}}
+{{- if hasKey $m "ESHU_ADMIN_PASSWORD_FILE" -}}
+{{- $apiAdminPassFile = ne (trim (toString (default "" (get $m "ESHU_ADMIN_PASSWORD_FILE")))) "" -}}
+{{- end -}}
+{{- end -}}
+{{- range $entry := $apiExtraEnv -}}
+{{- if kindIs "map" $entry -}}
+{{- $n := toString (default "" (get $entry "name")) -}}
+{{- $nonEmptyLit := and (hasKey $entry "value") (ne (trim (toString (default "" (get $entry "value")))) "") -}}
+{{- $nonEmptyVF := and (hasKey $entry "valueFrom") (kindIs "map" (get $entry "valueFrom")) -}}
+{{- if eq $n "ESHU_ADMIN_USERNAME" -}}
+{{- $apiAdminUser = or $nonEmptyLit $nonEmptyVF -}}
+{{- else if eq $n "ESHU_ADMIN_PASSWORD" -}}
+{{- $apiAdminPass = or $nonEmptyLit $nonEmptyVF -}}
+{{- else if eq $n "ESHU_ADMIN_PASSWORD_FILE" -}}
+{{- $apiAdminPassFile = $nonEmptyLit -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $apiEnvSeededAdmin := and $apiAdminUser (or $apiAdminPass $apiAdminPassFile) -}}
+{{- if and (not $apiEnvSeededAdmin) (or $apiModeNonLiteral (eq $apiMode "generated")) -}}
 {{- $apiKeyFile := "" -}}
-{{- $apiKeyFileValueFrom := false -}}
 {{- if hasKey $globalEnv "ESHU_AUTH_SECRET_ENC_KEY_FILE" -}}
 {{- $apiKeyFile = trim (toString (default "" (get $globalEnv "ESHU_AUTH_SECRET_ENC_KEY_FILE"))) -}}
 {{- end -}}
@@ -244,19 +282,14 @@
 {{- end -}}
 {{- range $entry := $apiExtraEnv -}}
 {{- if and (kindIs "map" $entry) (eq (toString (default "" (get $entry "name"))) "ESHU_AUTH_SECRET_ENC_KEY_FILE") -}}
-{{- if and (hasKey $entry "valueFrom") (not (kindIs "invalid" (get $entry "valueFrom"))) -}}
-{{- $apiKeyFile = "" -}}
-{{- $apiKeyFileValueFrom = true -}}
-{{- else if hasKey $entry "value" -}}
+{{- if hasKey $entry "value" -}}
 {{- $apiKeyFile = trim (toString (default "" (get $entry "value"))) -}}
-{{- $apiKeyFileValueFrom = false -}}
 {{- else -}}
 {{- $apiKeyFile = "" -}}
-{{- $apiKeyFileValueFrom = false -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- $apiHasDEK := or (ne $dekSecretName "") $apiHasExtraEnvDEK (ne $apiKeyFile "") $apiKeyFileValueFrom -}}
+{{- $apiHasDEK := or (ne $dekSecretName "") $apiHasExtraEnvDEK (ne $apiKeyFile "") -}}
 {{- if not $apiHasDEK -}}
 {{- fail "ESHU_AUTH_BOOTSTRAP_MODE=generated on api requires a data-encryption key: set auth.secretEncKey.secretName (default eshu-auth-secret-enc-key), supply ESHU_AUTH_SECRET_ENC_KEY via api.extraEnv secretKeyRef, set ESHU_AUTH_SECRET_ENC_KEY_FILE, or set ESHU_AUTH_BOOTSTRAP_MODE to sso-only or disabled" -}}
 {{- end -}}
@@ -265,6 +298,10 @@
 {{- $eaExplicitModeSet := false -}}
 {{- $eaExplicitMode := "" -}}
 {{- $eaExplicitModeNonLiteral := false -}}
+{{- if hasKey $globalEnv "ESHU_AUTH_BOOTSTRAP_MODE" -}}
+{{- $eaExplicitModeSet = true -}}
+{{- $eaExplicitMode = lower (trim (toString (default "" (get $globalEnv "ESHU_AUTH_BOOTSTRAP_MODE")))) -}}
+{{- end -}}
 {{- if hasKey $extractedApiEnv "ESHU_AUTH_BOOTSTRAP_MODE" -}}
 {{- $eaExplicitModeSet = true -}}
 {{- $eaExplicitMode = lower (trim (toString (default "" (get $extractedApiEnv "ESHU_AUTH_BOOTSTRAP_MODE")))) -}}
@@ -284,9 +321,8 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if and $eaExplicitModeSet (not $eaExplicitModeNonLiteral) (eq $eaExplicitMode "generated") -}}
+{{- if and $eaExplicitModeSet (or $eaExplicitModeNonLiteral (eq $eaExplicitMode "generated")) -}}
 {{- $eaKeyFile := "" -}}
-{{- $eaKeyFileValueFrom := false -}}
 {{- if hasKey $globalEnv "ESHU_AUTH_SECRET_ENC_KEY_FILE" -}}
 {{- $eaKeyFile = trim (toString (default "" (get $globalEnv "ESHU_AUTH_SECRET_ENC_KEY_FILE"))) -}}
 {{- end -}}
@@ -295,19 +331,14 @@
 {{- end -}}
 {{- range $entry := $extractedApiExtraEnv -}}
 {{- if and (kindIs "map" $entry) (eq (toString (default "" (get $entry "name"))) "ESHU_AUTH_SECRET_ENC_KEY_FILE") -}}
-{{- if and (hasKey $entry "valueFrom") (not (kindIs "invalid" (get $entry "valueFrom"))) -}}
-{{- $eaKeyFile = "" -}}
-{{- $eaKeyFileValueFrom = true -}}
-{{- else if hasKey $entry "value" -}}
+{{- if hasKey $entry "value" -}}
 {{- $eaKeyFile = trim (toString (default "" (get $entry "value"))) -}}
-{{- $eaKeyFileValueFrom = false -}}
 {{- else -}}
 {{- $eaKeyFile = "" -}}
-{{- $eaKeyFileValueFrom = false -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- $eaHasDEK := or (ne $dekSecretName "") $extractedApiHasExtraEnvDEK (ne $eaKeyFile "") $eaKeyFileValueFrom -}}
+{{- $eaHasDEK := or (ne $dekSecretName "") $extractedApiHasExtraEnvDEK (ne $eaKeyFile "") -}}
 {{- if not $eaHasDEK -}}
 {{- fail "extractedApi explicitly sets ESHU_AUTH_BOOTSTRAP_MODE=generated, which requires a data-encryption key: set auth.secretEncKey.secretName, supply ESHU_AUTH_SECRET_ENC_KEY via extractedApi.extraEnv secretKeyRef, or set ESHU_AUTH_SECRET_ENC_KEY_FILE" -}}
 {{- end -}}

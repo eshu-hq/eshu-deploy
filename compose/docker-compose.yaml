@@ -123,7 +123,7 @@ services:
       PGPASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
       ESHU_API_ROLE_PASSWORD: ${ESHU_POSTGRES_PASSWORD:-change-me}
     volumes:
-      - ../helm/eshu/files/api-role-grants:/sql:ro
+      - ${ESHU_DEPLOY_CHECKOUT:-..}/helm/eshu/files/api-role-grants:/sql:ro
     entrypoint:
       - /bin/sh
       - -c

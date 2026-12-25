@@ -164,6 +164,14 @@ func TestHelmAuthSecretEncKeyClearAndAlternativeOverrides(t *testing.T) {
 			wantEAExtraKey:    "ea-key",
 		},
 		{
+			name: "env-seeded admin credentials satisfy bootstrap without DEK",
+			args: []string{
+				"--set", "auth.secretEncKey.secretName=",
+				"--set", "api.env.ESHU_ADMIN_USERNAME=bootstrap-admin",
+				"--set", "api.env.ESHU_ADMIN_PASSWORD_FILE=/etc/eshu/admin/password",
+			},
+		},
+		{
 			name: "governance two-team CI values clear auth.secretEncKey cleanly",
 			args: []string{
 				"-f", filepath.Join(deployRepositoryRoot(t), "helm", "eshu", "ci", "governance-two-team-k8s.values.yaml"),
@@ -344,6 +352,50 @@ func TestHelmAuthSecretEncKeyValidationFailures(t *testing.T) {
 				"--set", "extractedApi.extraEnv[0].value=generated",
 			},
 			want: "extractedApi explicitly sets ESHU_AUTH_BOOTSTRAP_MODE=generated",
+		},
+		{
+			name: "global env generated mode fails fast on extractedApi even when api disables it",
+			args: []string{
+				"--set", "auth.secretEncKey.secretName=",
+				"--set", "env.ESHU_AUTH_BOOTSTRAP_MODE=generated",
+				"--set", "api.env.ESHU_AUTH_BOOTSTRAP_MODE=disabled",
+			},
+			want: "extractedApi explicitly sets ESHU_AUTH_BOOTSTRAP_MODE=generated",
+		},
+		{
+			name: "dual DEK sources (auth.secretEncKey + ESHU_AUTH_SECRET_ENC_KEY_FILE) rejected",
+			args: []string{
+				"--set", "api.env.ESHU_AUTH_SECRET_ENC_KEY_FILE=/etc/eshu/auth-enc-key/key",
+			},
+			want: "ESHU_AUTH_SECRET_ENC_KEY_FILE in api.env conflicts with auth.secretEncKey",
+		},
+		{
+			name: "incomplete env-seeded admin (username without password) still requires DEK",
+			args: []string{
+				"--set", "auth.secretEncKey.secretName=",
+				"--set", "api.env.ESHU_ADMIN_USERNAME=bootstrap-admin",
+			},
+			want: "ESHU_AUTH_BOOTSTRAP_MODE=generated on api requires a data-encryption key",
+		},
+		{
+			name: "non-literal valueFrom bootstrap mode conservatively requires DEK",
+			args: []string{
+				"--set", "auth.secretEncKey.secretName=",
+				"--set", "api.extraEnv[0].name=ESHU_AUTH_BOOTSTRAP_MODE",
+				"--set", "api.extraEnv[0].valueFrom.configMapKeyRef.name=auth-cfg",
+				"--set", "api.extraEnv[0].valueFrom.configMapKeyRef.key=mode",
+			},
+			want: "ESHU_AUTH_BOOTSTRAP_MODE=generated on api requires a data-encryption key",
+		},
+		{
+			name: "non-literal valueFrom ESHU_AUTH_SECRET_ENC_KEY_FILE does not satisfy DEK check",
+			args: []string{
+				"--set", "auth.secretEncKey.secretName=",
+				"--set", "api.extraEnv[0].name=ESHU_AUTH_SECRET_ENC_KEY_FILE",
+				"--set", "api.extraEnv[0].valueFrom.configMapKeyRef.name=auth-cfg",
+				"--set", "api.extraEnv[0].valueFrom.configMapKeyRef.key=dek-file",
+			},
+			want: "ESHU_AUTH_BOOTSTRAP_MODE=generated on api requires a data-encryption key",
 		},
 	}
 

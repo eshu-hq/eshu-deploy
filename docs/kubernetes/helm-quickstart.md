@@ -32,7 +32,7 @@ on `main` names the newest published chart. Chart versions are immutable;
 see [Rollout and Recovery](../rollout-recovery.md).
 
 ```bash
-export ESHU_CHART_VERSION="0.1.1"  # version: in helm/eshu/Chart.yaml
+export ESHU_CHART_VERSION="0.2.0"  # version: in helm/eshu/Chart.yaml
 helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
 ```
 
@@ -130,6 +130,14 @@ credential (keep `auth.secretEncKey` set if you serve scoped-token pagination,
 or set `auth.secretEncKey.secretName: ""` if you do not). To use a different
 Secret name or key, override `auth.secretEncKey.secretName` and
 `auth.secretEncKey.key` once at the top level.
+
+> **Upgrading from chart `< 0.2.0`:** Because `auth.secretEncKey.secretName`
+> now defaults to `eshu-auth-secret-enc-key`, existing installs using
+> `ESHU_AUTH_BOOTSTRAP_MODE=sso-only`/`disabled`, env-seeded admin credentials,
+> or a custom `ESHU_AUTH_SECRET_ENC_KEY_FILE` mount without that Secret must
+> set `auth.secretEncKey.secretName: ""` before upgrading (or migrate to
+> `auth.secretEncKey` and remove the manual `ESHU_AUTH_SECRET_ENC_KEY_FILE`
+> override).
 
 The chart defaults already select Neo4j (`env.ESHU_GRAPH_BACKEND: neo4j`,
 `DEFAULT_DATABASE: neo4j`, `NEO4J_DATABASE: neo4j`), so the minimal values only

@@ -196,8 +196,11 @@ guidance belong in the public Kubernetes docs.
     `secretKeyRef` or `ESHU_AUTH_SECRET_ENC_KEY_FILE` override. Clusters using
     `ESHU_AUTH_BOOTSTRAP_MODE=sso-only` or `disabled` (without scoped-token
     cursor paging) may clear `auth.secretEncKey.secretName: ""`, and an
-    `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD`-seeded deployment does not need
-    it for bootstrap unless a later reset needs it.
+    `ESHU_ADMIN_USERNAME`/`ESHU_ADMIN_PASSWORD(_FILE)`-seeded deployment does
+    not need it for bootstrap unless a later reset needs it (when upgrading
+    from chart `< 0.2.0` without an `eshu-auth-secret-enc-key` Secret, or when
+    retaining a manual `ESHU_AUTH_SECRET_ENC_KEY_FILE` mount, set
+    `auth.secretEncKey.secretName: ""` explicitly).
     **Shared with `extractedApi` and `mcpServer` (#6564) on any deployment
     serving scoped tokens.** The same DEK seals the
     `GET /api/v0/images/tag-history` continuation cursor, and every replica of
