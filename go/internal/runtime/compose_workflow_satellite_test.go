@@ -4,18 +4,24 @@
 package runtime
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 const (
 	workflowSatelliteDefaultImage = "ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8"
 	workflowSatelliteImageExpr    = "${ESHU_WORKFLOW_IMAGE:-" + workflowSatelliteDefaultImage + "}"
+	claimPlaneDefaultURLExpr      = "${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}"
+	claimPlaneDefaultURL          = "http://claim-plane:8080"
 )
 
 // TestComposeWorkflowSatelliteZeroRetiredCoreBinaryReferences ensures no
@@ -54,7 +60,8 @@ func TestComposeWorkflowSatelliteZeroRetiredCoreBinaryReferences(t *testing.T) {
 // TestComposeWorkflowSatelliteWiring pins the extracted eshu-workflow
 // satellite topology (workflow-db-init + claim-plane +
 // workflow-coordinator-config + workflow-coordinator) across default, Neo4j,
-// and remote-e2e Compose stacks.
+// and remote-e2e Compose stacks, including ESHU_WORKFLOW_POSTGRES_DB
+// interpolation into CLAIMPLANE_DATABASE_URL.
 func TestComposeWorkflowSatelliteWiring(t *testing.T) {
 	t.Parallel()
 
@@ -106,8 +113,8 @@ func TestComposeWorkflowSatelliteWiring(t *testing.T) {
 				t.Fatalf("claim-plane is distroless and must not define a shell/curl healthcheck, got %#v", claimPlane.Healthcheck)
 			}
 			dbURL := fmt.Sprint(claimPlane.Environment["CLAIMPLANE_DATABASE_URL"])
-			if !strings.Contains(dbURL, "/eshu_workflow") {
-				t.Fatalf("claim-plane CLAIMPLANE_DATABASE_URL = %q, want dedicated eshu_workflow DB (ADR-0001)", dbURL)
+			if !strings.Contains(dbURL, "/${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}") {
+				t.Fatalf("claim-plane CLAIMPLANE_DATABASE_URL = %q, want /${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow} interpolation (ADR-0001)", dbURL)
 			}
 			if _, ok := claimPlane.Environment["ESHU_POSTGRES_DSN"]; ok {
 				t.Fatal("claim-plane must not set core ESHU_POSTGRES_DSN")
@@ -167,16 +174,182 @@ func TestComposeWorkflowSatelliteWiring(t *testing.T) {
 	}
 }
 
-// TestComposeWorkflowSatelliteOverlaysRenderCleanly proves the satellite
-// overlays merge cleanly through `docker compose config`, including active
-// tier-2 overlays, observability instance merging, and pprof omission.
-func TestComposeWorkflowSatelliteOverlaysRenderCleanly(t *testing.T) {
+// TestComposeWorkflowSatelliteCollectorsClaimFromPlane prevents split-brain
+// regressions where the satellite coordinator plans into eshu_workflow while
+// collectors silently default back to core Postgres. Every claimed collector
+// in active stacks must point ESHU_WORKFLOW_CLAIM_PLANE_URL at claim-plane,
+// depend on claim-plane, and (for component-extension workers) enable the
+// cutover gate with producer id/version matching the installed manifest.
+func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 	t.Parallel()
 
-	t.Run("default stack with workflow-coordinator profile", func(t *testing.T) {
+	t.Run("remote-e2e hosted and component-extension collectors", func(t *testing.T) {
 		t.Parallel()
 
 		doc := renderComposeConfig(t,
+			"--env-file", ".env.remote-e2e.example",
+			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
+			"--profile", "pagerduty",
+			"--profile", "jira",
+		)
+		hostedCollectors := []string{
+			"collector-terraform-state",
+			"collector-oci-registry",
+			"collector-package-registry",
+			"collector-sbom-attestation",
+			"collector-security-alerts",
+			"scanner-worker",
+			"collector-aws-cloud",
+			"collector-pagerduty",
+			"collector-jira",
+		}
+		for _, name := range hostedCollectors {
+			assertRenderedClaimPlaneCollector(t, doc, name)
+		}
+		assertRenderedComponentExtensionCutover(
+			t, doc,
+			"collector-vulnerability-intelligence",
+			"dev.eshu.collector.vulnerability_intelligence",
+			"0.1.4",
+		)
+	})
+
+	t.Run("remote-e2e observability collectors", func(t *testing.T) {
+		t.Parallel()
+
+		doc := renderComposeConfig(t,
+			"--env-file", ".env.remote-e2e.example",
+			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
+			"-f", filepath.Join("compose", "docker-compose.remote-e2e.observability.yaml"),
+			"--profile", "grafana",
+			"--profile", "prometheus-mimir",
+			"--profile", "loki",
+			"--profile", "tempo",
+		)
+		for _, name := range []string{"collector-grafana", "collector-prometheus-mimir"} {
+			assertRenderedClaimPlaneCollector(t, doc, name)
+		}
+		assertRenderedComponentExtensionCutover(t, doc, "collector-loki", "dev.eshu.collector.loki", "0.1.2")
+		assertRenderedComponentExtensionCutover(t, doc, "collector-tempo", "dev.eshu.collector.tempo", "0.1.3")
+	})
+
+	tier2Cases := []struct {
+		overlay string
+		workers []string
+	}{
+		{
+			overlay: "docker-compose.tier2-tfstate.yaml",
+			workers: []string{
+				"collector-terraform-state-a",
+				"collector-terraform-state-b",
+				"collector-terraform-state-d",
+				"collector-terraform-state-e",
+			},
+		},
+		{
+			overlay: "docker-compose.tier2-tfstate-v25.yaml",
+			workers: []string{
+				"collector-terraform-state-gen1-c",
+				"collector-terraform-state-gen1-f",
+				"collector-terraform-state-gen2-c",
+				"collector-terraform-state-gen2-f",
+			},
+		},
+	}
+	for _, tc := range tier2Cases {
+		t.Run(tc.overlay, func(t *testing.T) {
+			t.Parallel()
+
+			doc := renderComposeConfig(t,
+				"-f", filepath.Join("compose", "docker-compose.yaml"),
+				"-f", filepath.Join("compose", tc.overlay),
+			)
+			for _, worker := range tc.workers {
+				assertRenderedComponentExtensionCutover(
+					t, doc,
+					worker,
+					"dev.eshu.collector.terraform-state",
+					"0.1.0",
+				)
+			}
+		})
+	}
+
+	t.Run("component-extension fragments", func(t *testing.T) {
+		t.Parallel()
+
+		fragmentCases := []struct {
+			file            string
+			service         string
+			producerID      string
+			producerVersion string
+		}{
+			{
+				file:            "fragments/docker-compose.component-extension.yaml",
+				service:         "component-extension-collector",
+				producerID:      "dev.eshu.examples.scorecard",
+				producerVersion: "0.1.0",
+			},
+			{
+				file:            "fragments/docker-compose.component-extension-oci.yaml",
+				service:         "component-extension-collector",
+				producerID:      "dev.eshu.examples.scorecard",
+				producerVersion: "0.1.0",
+			},
+			{
+				file:            "fragments/docker-compose.component-extension-pagerduty.yaml",
+				service:         "component-extension-collector",
+				producerID:      "dev.eshu.examples.pagerduty",
+				producerVersion: "0.1.0",
+			},
+			{
+				file:            "fragments/docker-compose.scanner-go-reachability.yaml",
+				service:         "collector-go-reachability",
+				producerID:      "eshu.scanner.go-reachability",
+				producerVersion: "0.1.0",
+			},
+		}
+		for _, fc := range fragmentCases {
+			doc := readComposeDocument(t, fc.file)
+			svc := requireComposeService(t, doc, fc.service)
+			assertComposeEnv(t, svc, "ESHU_WORKFLOW_CLAIM_PLANE_URL", claimPlaneDefaultURLExpr)
+			assertComposeEnv(t, svc, "ESHU_EXTENSIONHOST_CUTOVER_ENABLED", "true")
+			assertComposeEnv(t, svc, "ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID", fc.producerID)
+			assertComposeEnv(t, svc, "ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION", fc.producerVersion)
+			assertComposeDependencyCondition(t, svc, "claim-plane", "service_started")
+		}
+
+		// Guard against stale trust-mirror comment referencing workflow-coordinator.
+		scorecardRaw := readRepositoryFile(t, deployRepositoryRoot(t), "compose/fragments/docker-compose.component-extension.yaml")
+		if strings.Contains(scorecardRaw, "mirrored from\n  # workflow-coordinator") || strings.Contains(scorecardRaw, "mirrored from workflow-coordinator") {
+			t.Fatal("component-extension.yaml still contains stale comment claiming trust-policy vars are mirrored from workflow-coordinator")
+		}
+	})
+
+	t.Run("default generic component-extension-collector exposes opt-in cutover vars", func(t *testing.T) {
+		t.Parallel()
+
+		doc := readComposeDocument(t, "docker-compose.yaml")
+		svc := requireComposeService(t, doc, "component-extension-collector")
+		assertComposeEnv(t, svc, "ESHU_WORKFLOW_CLAIM_PLANE_URL", "${ESHU_WORKFLOW_CLAIM_PLANE_URL:-}")
+		assertComposeEnv(t, svc, "ESHU_EXTENSIONHOST_CUTOVER_ENABLED", "${ESHU_EXTENSIONHOST_CUTOVER_ENABLED:-}")
+		assertComposeEnv(t, svc, "ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID", "${ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID:-}")
+		assertComposeEnv(t, svc, "ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION", "${ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION:-}")
+	})
+}
+
+// TestComposeWorkflowSatelliteOverlaysRenderCleanly proves the satellite
+// overlays merge cleanly through `docker compose config`, including custom
+// ESHU_WORKFLOW_POSTGRES_DB interpolation, active tier-2 overlays,
+// observability instance merging, and pprof omission.
+func TestComposeWorkflowSatelliteOverlaysRenderCleanly(t *testing.T) {
+	t.Parallel()
+
+	t.Run("default stack with workflow-coordinator profile and custom DB name", func(t *testing.T) {
+		t.Parallel()
+
+		doc := renderComposeConfigWithEnv(t,
+			map[string]string{"ESHU_WORKFLOW_POSTGRES_DB": "custom_workflow_db"},
 			"-f", filepath.Join("compose", "docker-compose.yaml"),
 			"--profile", "workflow-coordinator",
 		)
@@ -184,6 +357,12 @@ func TestComposeWorkflowSatelliteOverlaysRenderCleanly(t *testing.T) {
 			if _, ok := doc.Services[name]; !ok {
 				t.Fatalf("missing %s in rendered default workflow-coordinator profile", name)
 			}
+		}
+		if got := doc.Services["workflow-db-init"].Environment["ESHU_WORKFLOW_POSTGRES_DB"]; got != "custom_workflow_db" {
+			t.Fatalf("workflow-db-init ESHU_WORKFLOW_POSTGRES_DB = %q, want custom_workflow_db", got)
+		}
+		if got := doc.Services["claim-plane"].Environment["CLAIMPLANE_DATABASE_URL"]; !strings.Contains(got, "/custom_workflow_db?sslmode=disable") {
+			t.Fatalf("claim-plane CLAIMPLANE_DATABASE_URL = %q, want /custom_workflow_db?sslmode=disable", got)
 		}
 	})
 
@@ -236,4 +415,202 @@ func TestComposeWorkflowSatelliteOverlaysRenderCleanly(t *testing.T) {
 			t.Fatal("satellite workflow-coordinator must not set ESHU_PPROF_ADDR in pprof overlay")
 		}
 	})
+}
+
+// TestComposeWorkflowCoordinatorConfigRenderer executes the actual Python
+// snippets embedded in workflow-coordinator-config across default, remote-e2e,
+// and observability overlays to prove stringified configuration output,
+// observability merge parity, and fail-closed error messages naming the
+// offending env var on malformed input.
+func TestComposeWorkflowCoordinatorConfigRenderer(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed on PATH")
+	}
+
+	t.Run("single-env renderers validate shape and stringify configuration", func(t *testing.T) {
+		t.Parallel()
+
+		for _, file := range []string{"docker-compose.yaml", "docker-compose.neo4j.yml", "docker-compose.remote-e2e.runtime.yaml"} {
+			doc := readComposeDocument(t, file)
+			script := extractPythonEntrypointScript(t, requireComposeService(t, doc, "workflow-coordinator-config"))
+
+			outPath := filepath.Join(t.TempDir(), "instances.json")
+			input := `[{"instance_id":"a","configuration":{"k":"v"}},{"instance_id":"b","configuration":"already-str"}]`
+			out, err := runWorkflowConfigSnippet(script, outPath, map[string]string{
+				"ESHU_COLLECTOR_INSTANCES_JSON": input,
+			})
+			if err != nil {
+				t.Fatalf("%s renderer failed on valid input: %v\n%s", file, err, out)
+			}
+			raw, err := os.ReadFile(outPath)
+			if err != nil {
+				t.Fatalf("read rendered instances.json: %v", err)
+			}
+			var decoded []struct {
+				InstanceID    string `json:"instance_id"`
+				Configuration string `json:"configuration"`
+			}
+			if err := json.Unmarshal(raw, &decoded); err != nil {
+				t.Fatalf("%s rendered invalid JSON: %v\n%s", file, err, string(raw))
+			}
+			if len(decoded) != 2 || decoded[0].Configuration != `{"k":"v"}` || decoded[1].Configuration != "already-str" {
+				t.Fatalf("%s rendered unexpected items: %+v", file, decoded)
+			}
+
+			for _, bad := range []string{"{not-json", `{"not":"a-list"}`, `["not-an-object"]`} {
+				badOut, badErr := runWorkflowConfigSnippet(script, filepath.Join(t.TempDir(), "bad.json"), map[string]string{
+					"ESHU_COLLECTOR_INSTANCES_JSON": bad,
+				})
+				if badErr == nil {
+					t.Fatalf("%s renderer unexpectedly accepted %q", file, bad)
+				}
+				if !strings.Contains(badOut, "ESHU_COLLECTOR_INSTANCES_JSON") {
+					t.Fatalf("%s renderer error %q does not name ESHU_COLLECTOR_INSTANCES_JSON", file, badOut)
+				}
+			}
+		}
+	})
+
+	t.Run("observability overlay merge produces valid JSON with stringified configuration", func(t *testing.T) {
+		t.Parallel()
+
+		obsRawDoc := readComposeDocument(t, "docker-compose.remote-e2e.observability.yaml")
+		script := extractPythonEntrypointScript(t, requireComposeService(t, obsRawDoc, "workflow-coordinator-config"))
+
+		rendered := renderComposeConfig(t,
+			"--env-file", ".env.remote-e2e.example",
+			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
+			"-f", filepath.Join("compose", "docker-compose.remote-e2e.observability.yaml"),
+		)
+		cfgEnv := rendered.Services["workflow-coordinator-config"].Environment
+
+		outPath := filepath.Join(t.TempDir(), "instances.json")
+		out, err := runWorkflowConfigSnippet(script, outPath, map[string]string{
+			"ESHU_COLLECTOR_INSTANCES_JSON":               cfgEnv["ESHU_COLLECTOR_INSTANCES_JSON"],
+			"ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON": cfgEnv["ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON"],
+		})
+		if err != nil {
+			t.Fatalf("observability merge renderer failed: %v\n%s", err, out)
+		}
+		raw, err := os.ReadFile(outPath)
+		if err != nil {
+			t.Fatalf("read merged instances.json: %v", err)
+		}
+		var merged []struct {
+			InstanceID    string `json:"instance_id"`
+			Configuration string `json:"configuration"`
+		}
+		if err := json.Unmarshal(raw, &merged); err != nil {
+			t.Fatalf("merged observability instances.json is invalid JSON: %v\n%s", err, string(raw))
+		}
+		seen := make(map[string]bool, len(merged))
+		for _, item := range merged {
+			seen[item.InstanceID] = true
+			if !json.Valid([]byte(item.Configuration)) {
+				t.Fatalf("instance %q has non-JSON stringified configuration: %q", item.InstanceID, item.Configuration)
+			}
+		}
+		for _, wantID := range []string{
+			"remote-e2e-git",
+			"remote-e2e-vulnerability-intelligence",
+			"remote-e2e-grafana",
+			"remote-e2e-prometheus-mimir",
+			"remote-e2e-loki",
+			"remote-e2e-tempo",
+		} {
+			if !seen[wantID] {
+				t.Fatalf("merged observability instances.json missing %q (got %d items)", wantID, len(merged))
+			}
+		}
+
+		badOut, badErr := runWorkflowConfigSnippet(script, filepath.Join(t.TempDir(), "bad.json"), map[string]string{
+			"ESHU_COLLECTOR_INSTANCES_JSON":               "[]",
+			"ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON": "not-json",
+		})
+		if badErr == nil || !strings.Contains(badOut, "ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON") {
+			t.Fatalf("observability renderer bad-input result: err=%v out=%q, want error naming ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON", badErr, badOut)
+		}
+	})
+}
+
+func assertRenderedClaimPlaneCollector(t *testing.T, doc composeConfigDoc, name string) {
+	t.Helper()
+
+	svc, ok := doc.Services[name]
+	if !ok {
+		t.Fatalf("missing collector service %q", name)
+	}
+	if got := svc.Environment["ESHU_WORKFLOW_CLAIM_PLANE_URL"]; got != claimPlaneDefaultURL {
+		t.Fatalf("%s ESHU_WORKFLOW_CLAIM_PLANE_URL = %q, want %q", name, got, claimPlaneDefaultURL)
+	}
+	if _, ok := svc.DependsOn["claim-plane"]; !ok {
+		t.Fatalf("%s missing depends_on claim-plane", name)
+	}
+}
+
+func assertRenderedComponentExtensionCutover(t *testing.T, doc composeConfigDoc, name, producerID, producerVersion string) {
+	t.Helper()
+
+	assertRenderedClaimPlaneCollector(t, doc, name)
+	svc := doc.Services[name]
+	if got := svc.Environment["ESHU_EXTENSIONHOST_CUTOVER_ENABLED"]; got != "true" {
+		t.Fatalf("%s ESHU_EXTENSIONHOST_CUTOVER_ENABLED = %q, want true", name, got)
+	}
+	if got := svc.Environment["ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID"]; got != producerID {
+		t.Fatalf("%s ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID = %q, want %q", name, got, producerID)
+	}
+	if got := svc.Environment["ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION"]; got != producerVersion {
+		t.Fatalf("%s ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION = %q, want %q", name, got, producerVersion)
+	}
+}
+
+func renderComposeConfigWithEnv(t *testing.T, extraEnv map[string]string, args ...string) composeConfigDoc {
+	t.Helper()
+
+	if _, err := exec.LookPath("docker"); err != nil {
+		t.Skip("docker not installed on PATH")
+	}
+	root := deployRepositoryRoot(t)
+	cmdArgs := append([]string{"compose"}, args...)
+	cmdArgs = append(cmdArgs, "config")
+	cmd := exec.Command("docker", cmdArgs...)
+	cmd.Dir = root
+	env := append(cmd.Environ(), "ESHU_DEPLOY_CHECKOUT="+root)
+	for k, v := range extraEnv {
+		env = append(env, k+"="+v)
+	}
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("docker %s failed: %v\n%s", strings.Join(cmdArgs, " "), err, string(out))
+	}
+	var doc composeConfigDoc
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatalf("unmarshal compose config: %v", err)
+	}
+	return doc
+}
+
+func extractPythonEntrypointScript(t *testing.T, svc composeService) string {
+	t.Helper()
+
+	parts, ok := svc.Entrypoint.([]any)
+	if !ok || len(parts) < 3 {
+		t.Fatalf("workflow-coordinator-config entrypoint = %#v, want [python3 -c <script>]", svc.Entrypoint)
+	}
+	return fmt.Sprint(parts[2])
+}
+
+func runWorkflowConfigSnippet(script, outPath string, envVars map[string]string) (string, error) {
+	patched := strings.ReplaceAll(script, "/config/instances.json", outPath)
+	cmd := exec.Command("python3", "-c", patched)
+	env := []string{"PATH=" + os.Getenv("PATH")}
+	for k, v := range envVars {
+		env = append(env, k+"="+v)
+	}
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	return string(out), err
 }

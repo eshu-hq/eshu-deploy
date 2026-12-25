@@ -199,7 +199,7 @@ services:
       - "${ESHU_CLAIM_PLANE_HTTP_PORT:-18085}:8080"
       - "${ESHU_CLAIM_PLANE_ADMIN_PORT:-18086}:8081"
     environment:
-      CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu_workflow?sslmode=disable}
+      CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}?sslmode=disable}
       CLAIMPLANE_CORE_COMMIT_URL: ${CLAIMPLANE_CORE_COMMIT_URL:-}
     depends_on:
       workflow-db-init:

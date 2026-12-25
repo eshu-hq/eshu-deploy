@@ -31,8 +31,16 @@ services:
       - python3
       - -c
       - |
-        import json, os, pathlib
-        items = json.loads(os.environ["ESHU_COLLECTOR_INSTANCES_JSON"]) + json.loads(os.environ["ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON"])
+        import json, os, pathlib, sys
+        items = []
+        for env in ("ESHU_COLLECTOR_INSTANCES_JSON", "ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON"):
+            try:
+                part = json.loads(os.environ[env])
+            except (KeyError, json.JSONDecodeError) as exc:
+                sys.exit(f"{env}: invalid or missing JSON: {exc}")
+            if not isinstance(part, list) or not all(isinstance(i, dict) for i in part):
+                sys.exit(f"{env}: expected a JSON array of objects")
+            items.extend(part)
         for item in items:
             cfg = item.get("configuration")
             if cfg is not None and not isinstance(cfg, str):
@@ -53,6 +61,7 @@ services:
       - "${ESHU_COLLECTOR_GRAFANA_METRICS_PORT:-19482}:9464"
     environment:
       <<: *observability_runtime_env
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
       ESHU_GRAFANA_COLLECTOR_INSTANCE_ID: remote-e2e-grafana
       ESHU_GRAFANA_COLLECTOR_OWNER_ID: remote-e2e-grafana-worker
       ESHU_GRAFANA_COLLECTOR_POLL_INTERVAL: ${ESHU_GRAFANA_COLLECTOR_POLL_INTERVAL:-2s}
@@ -67,6 +76,8 @@ services:
       timeout: 5s
       retries: 10
     depends_on:
+      claim-plane:
+        condition: service_started
       collector-grafana-preflight:
         condition: service_completed_successfully
       projector:
@@ -105,6 +116,7 @@ services:
       - "${ESHU_COLLECTOR_PROMETHEUS_MIMIR_METRICS_PORT:-19483}:9464"
     environment:
       <<: *observability_runtime_env
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
       ESHU_PROMETHEUS_MIMIR_COLLECTOR_INSTANCE_ID: remote-e2e-prometheus-mimir
       ESHU_PROMETHEUS_MIMIR_COLLECTOR_OWNER_ID: remote-e2e-prometheus-mimir-worker
       ESHU_PROMETHEUS_MIMIR_COLLECTOR_POLL_INTERVAL: ${ESHU_PROMETHEUS_MIMIR_COLLECTOR_POLL_INTERVAL:-2s}
@@ -120,6 +132,8 @@ services:
       timeout: 5s
       retries: 10
     depends_on:
+      claim-plane:
+        condition: service_started
       collector-prometheus-mimir-preflight:
         condition: service_completed_successfully
       projector:
@@ -289,6 +303,10 @@ services:
       - "${ESHU_COLLECTOR_LOKI_METRICS_PORT:-19484}:9464"
     environment:
       <<: *observability_runtime_env
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.loki
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.2
       ESHU_COMPONENT_HOME: /components
       ESHU_COMPONENT_TRUST_MODE: allowlist
       ESHU_COMPONENT_ALLOW_IDS: dev.eshu.collector.loki
@@ -316,6 +334,8 @@ services:
       timeout: 5s
       retries: 10
     depends_on:
+      claim-plane:
+        condition: service_started
       collector-loki-preflight:
         condition: service_completed_successfully
       collector-loki-seed:
@@ -497,6 +517,10 @@ services:
       - "${ESHU_COLLECTOR_TEMPO_METRICS_PORT:-19485}:9464"
     environment:
       <<: *observability_runtime_env
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.tempo
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.3
       ESHU_COMPONENT_HOME: /components
       ESHU_COMPONENT_TRUST_MODE: allowlist
       ESHU_COMPONENT_ALLOW_IDS: dev.eshu.collector.tempo
@@ -524,6 +548,8 @@ services:
       timeout: 5s
       retries: 10
     depends_on:
+      claim-plane:
+        condition: service_started
       collector-tempo-preflight:
         condition: service_completed_successfully
       collector-tempo-seed:

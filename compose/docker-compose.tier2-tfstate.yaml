@@ -387,6 +387,10 @@ services:
       ESHU_COMPONENT_CORE_VERSION: dev
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: tier2-terraform-state-a
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: tier2-worker-a
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -406,6 +410,8 @@ services:
           nocopy: true
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     depends_on:
+      claim-plane:
+        condition: service_started
       db-migrate:
         condition: service_completed_successfully
       minio-init:
@@ -497,6 +503,10 @@ services:
       ESHU_COMPONENT_CORE_VERSION: dev
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: tier2-terraform-state-b
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: tier2-worker-b
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -516,6 +526,8 @@ services:
           nocopy: true
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     depends_on:
+      claim-plane:
+        condition: service_started
       db-migrate:
         condition: service_completed_successfully
       minio-init:
@@ -607,6 +619,10 @@ services:
       ESHU_COMPONENT_CORE_VERSION: dev
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: tier2-terraform-state-d
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: tier2-worker-d
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -626,6 +642,8 @@ services:
           nocopy: true
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     depends_on:
+      claim-plane:
+        condition: service_started
       db-migrate:
         condition: service_completed_successfully
       minio-init:
@@ -717,6 +735,10 @@ services:
       ESHU_COMPONENT_CORE_VERSION: dev
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: tier2-terraform-state-e
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: tier2-worker-e
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -736,6 +758,8 @@ services:
           nocopy: true
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     depends_on:
+      claim-plane:
+        condition: service_started
       db-migrate:
         condition: service_completed_successfully
       minio-init:

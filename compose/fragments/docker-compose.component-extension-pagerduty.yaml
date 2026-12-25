@@ -109,6 +109,12 @@ services:
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: pagerduty-reference
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: pagerduty-reference-worker
       ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: pagerduty_account
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.examples.pagerduty
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
     depends_on:
+      claim-plane:
+        condition: service_started
       component-extension-pagerduty-install:
         condition: service_completed_successfully

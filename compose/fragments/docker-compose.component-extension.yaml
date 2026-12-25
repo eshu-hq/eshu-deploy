@@ -57,9 +57,9 @@ services:
   # fail closed with 503 "component extension registry is unavailable" even
   # though the shared eshu_data volume they already mount holds the populated
   # registry (see docs/internal/remote-validation/prod-component-extension-
-  # inventory.md). The trust-policy vars are mirrored from
-  # workflow-coordinator so the live readback reports a real "allowed" trust
-  # decision instead of "not_evaluated" (a zero Policy skips verification).
+  # inventory.md). The trust-policy vars match component-extension-collector so
+  # the live readback reports a real "allowed" trust decision instead of
+  # "not_evaluated" (a zero Policy skips verification).
   eshu:
     environment:
       ESHU_COMPONENT_HOME: /data/.eshu/components
@@ -118,6 +118,12 @@ services:
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: scorecard-remote
       ESHU_COMPONENT_COLLECTOR_OWNER_ID: scorecard-remote-worker
       ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: repository
+      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
+      ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.examples.scorecard
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
     depends_on:
+      claim-plane:
+        condition: service_started
       component-extension-install:
         condition: service_completed_successfully

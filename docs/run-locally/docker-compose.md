@@ -382,10 +382,15 @@ Both `claim-plane` and `workflow-coordinator` run from the digest-pinned
 distroless `ghcr.io/eshu-hq/eshu-workflow` image (no shell or `curl`), so
 readiness is observed externally via `http://localhost:18086/readyz`
 (`claim-plane`) and `http://localhost:18082/readyz` (`workflow-coordinator`).
-Per ADR-0001, `claim-plane` owns its own Postgres database (`eshu_workflow`,
-created by `workflow-db-init`) and shares no tables with core `eshu`;
+Per ADR-0001, `claim-plane` owns its own Postgres database (`eshu_workflow` by
+default, configurable via `ESHU_WORKFLOW_POSTGRES_DB` and created by
+`workflow-db-init`) and shares no tables with core `eshu`;
 `workflow-coordinator` holds no database handle and speaks only to
-`claim-plane` over HTTP.
+`claim-plane` over HTTP. Claim-aware Compose collectors claim from
+`http://claim-plane:8080` (`ESHU_WORKFLOW_CLAIM_PLANE_URL`) and commit directly
+to core Postgres fenced via `claim-plane`'s `ValidateAndPinClaimForCommit`
+route, so `core-api`'s optional single-component `:8089` `CommitClaimFacts`
+listener remains dark by default (`CLAIMPLANE_CORE_COMMIT_URL` unset).
 
 The satellite coordinator starts dark by default:
 
@@ -403,7 +408,16 @@ trust failing closed by default (`ESHU_COMPONENT_TRUST_MODE=disabled`). Use
 active mode (`ESHU_WORKFLOW_COORDINATOR_DEPLOYMENT_MODE=active`,
 `ESHU_WORKFLOW_COORDINATOR_CLAIMS_ENABLED=true`) and component allowlists
 (`ESHU_COMPONENT_TRUST_MODE=allowlist`, matching `ESHU_COMPONENT_ALLOW_IDS` and
-`ESHU_COMPONENT_ALLOW_PUBLISHERS`) only in fenced proof runs.
+`ESHU_COMPONENT_ALLOW_PUBLISHERS`) only in fenced proof runs. When pairing the
+generic `--profile component-extension-collector` worker with
+`--profile workflow-coordinator`, also set
+`ESHU_WORKFLOW_CLAIM_PLANE_URL=http://claim-plane:8080`,
+`ESHU_EXTENSIONHOST_CUTOVER_ENABLED=true`,
+`ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID`, and
+`ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION` (pinned to the installed
+component manifest's `metadata.id` and `metadata.version`; the Scorecard,
+PagerDuty, Tier-2 Terraform state, and remote E2E overlays set these
+automatically).
 
 For a signed artifact proof, use `ESHU_COMPONENT_TRUST_MODE=strict` with the
 same allowlist plus `ESHU_COMPONENT_PROVENANCE_CERTIFICATE_IDENTITY`,

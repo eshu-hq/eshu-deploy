@@ -452,7 +452,7 @@ services:
       - "${ESHU_CLAIM_PLANE_HTTP_PORT:-18085}:8080"
       - "${ESHU_CLAIM_PLANE_ADMIN_PORT:-18086}:8081"
     environment:
-      CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu_workflow?sslmode=disable}
+      CLAIMPLANE_DATABASE_URL: ${ESHU_WORKFLOW_DATABASE_URL:-postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/${ESHU_WORKFLOW_POSTGRES_DB:-eshu_workflow}?sslmode=disable}
       CLAIMPLANE_CORE_COMMIT_URL: ${CLAIMPLANE_CORE_COMMIT_URL:-}
     depends_on:
       workflow-db-init:
@@ -476,8 +476,14 @@ services:
       - python3
       - -c
       - |
-        import json, os, pathlib
-        items = json.loads(os.environ["ESHU_COLLECTOR_INSTANCES_JSON"])
+        import json, os, pathlib, sys
+        env = "ESHU_COLLECTOR_INSTANCES_JSON"
+        try:
+            items = json.loads(os.environ[env])
+        except (KeyError, json.JSONDecodeError) as exc:
+            sys.exit(f"{env}: invalid or missing JSON: {exc}")
+        if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+            sys.exit(f"{env}: expected a JSON array of objects")
         for item in items:
             cfg = item.get("configuration")
             if cfg is not None and not isinstance(cfg, str):
