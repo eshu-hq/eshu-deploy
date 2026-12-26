@@ -10,8 +10,9 @@ Use this page to choose the right values page before editing
 | --- | --- |
 | First split-service install | [Helm Quickstart](helm-quickstart.md) |
 | Postgres, graph backend, PVCs, exposure, NetworkPolicy, observability | [Routing and Storage Values](helm-routing-and-storage-values.md) and [Storage](storage.md) |
-| Schema bootstrap, global env, connection tuning, reducer lanes, repo sync | [Runtime Values](helm-runtime-values.md) |
-| Workflow coordinator, optional collectors, webhook satellite | [Collector and Webhook Values](helm-collector-and-webhook-values.md) |
+| Schema bootstrap, global env, connection tuning, reducer lanes, repo sync, `extractedApi`, PDBs, SSM freshness | [Runtime Values](helm-runtime-values.md) |
+| Scanner worker, vulnerability-intelligence collector, webhook satellite runtime details | [Collector Runtime Values](helm-collector-runtime-values.md) |
+| Workflow coordinator, optional collectors, webhook satellite overview | [Collector and Webhook Values](helm-collector-and-webhook-values.md) |
 | Production readiness | [Production Checklist](production-checklist.md) |
 
 ## Defaults To Review First
@@ -54,7 +55,9 @@ workloads:
   `repoSync.source.mode=githubOrg`.
 - `repoSync.source.mode=gitlabGroup` requires a non-empty
   `repoSync.source.gitlabGroup` and `repoSync.auth.method=token`.
-- Helm-hook schema bootstrap cannot run with chart-managed NornicDB.
+- Helm-hook schema bootstrap cannot run with chart-managed NornicDB (not
+  supported for deployment; deprecated, disposable non-production experiments /
+  legacy migration-off-NornicDB only).
 - Claim-driven collectors require active workflow coordination and collector
   instances.
 - OCI registry, Confluence, Terraform-state, and webhook satellite enablement
@@ -67,13 +70,14 @@ overrides. Workload `env` renders after global `env`.
 
 ```yaml
 env:
-  ESHU_GRAPH_BACKEND: nornicdb
-  DEFAULT_DATABASE: nornic
-  NEO4J_DATABASE: nornic
+  ESHU_GRAPH_BACKEND: neo4j
+  DEFAULT_DATABASE: neo4j
+  NEO4J_DATABASE: neo4j
 
-nornicdb:
-  capabilities:
-    relationshipMergePropertyIdentity: true
+neo4j:
+  uri: bolt://neo4j.platform.svc.cluster.local:7687
+  auth:
+    secretName: eshu-neo4j
 
 api:
   replicas: 2
@@ -89,6 +93,12 @@ resolutionEngine:
     neo4j:
       maxConnectionPoolSize: "150"
 ```
+
+Neo4j is the sole supported deployed graph backend. Any `nornicdb.*` or
+`ESHU_GRAPH_BACKEND: nornicdb` override is not supported for deployment
+(deprecated; disposable non-production experiments / legacy
+migration-off-NornicDB only) — see [Storage](storage.md#bundled-nornicdb) if
+you must render a disposable NornicDB experiment.
 
 Enable `ESHU_PPROF_ADDR` only on the workload that owns the slow stage and keep
 the port private.

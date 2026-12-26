@@ -81,12 +81,11 @@ paths, including local binaries and local MCP.
 - Copy what you need from [`.env.example`](../../.env.example) into a `.env`
   file and pass it with `docker compose --env-file .env ...` (Compose does not
   read a `.env` at the root of this repo on its own). **Local development
-  only:** the Compose stacks ship default `change-me` passwords, a publicly
-  known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY` placeholder
-  ([`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)), and
-  published host ports for workstation convenience. Never expose Compose on a
-  shared or untrusted network — use the Helm chart with real Kubernetes Secrets
-  instead.
+  only:** the Compose stacks ship default `change-me` passwords and a publicly
+  known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY` placeholder for workstation
+  convenience, with host ports bound to `127.0.0.1` by default
+  (`ESHU_BIND_ADDR`). Never expose Compose on a shared or untrusted network —
+  use the Helm chart with real Kubernetes Secrets instead.
 - New to Eshu itself? Learn what it does in
   [eshu](https://github.com/eshu-hq/eshu) first. This repo only runs it.
 - Want the shapes first? [Diagrams](../diagrams/README.md) draws both paths.

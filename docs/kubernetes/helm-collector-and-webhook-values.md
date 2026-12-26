@@ -11,7 +11,7 @@ intake. Runtime ownership lives in
 | `workflowClaimPlane` | Extracted `eshu-workflow` claim plane (`/claim-plane`) | `/workflow.v1/*` claim-plane API over its own dedicated Postgres database (ADR-0001) | disabled |
 | `workflowCoordinator` | Extracted `eshu-workflow` workflow coordinator (`/workflow-coordinator`) | collector instance config and claim scheduling over HTTP to `workflowClaimPlane` | disabled |
 | `derivedPlanner` | Core derived-target planner (`/usr/local/bin/eshu-derived-planner`) | core-Postgres derived planning (vulnerability, reachability, package registry, tfstate, security alerts, extension activations) admitted via `workflow.v1` | disabled |
-| `webhookSatellite` | Extracted `eshu-webhook` provider edge | GitHub, GitLab, Bitbucket, AWS, GCP, PagerDuty, and Jira webhook deliveries forwarded to core intake; see [Webhook Satellite](helm-runtime-values.md#webhook-satellite) | disabled |
+| `webhookSatellite` | Extracted `eshu-webhook` provider edge | GitHub, GitLab, Bitbucket, AWS, GCP, PagerDuty, and Jira webhook deliveries forwarded to core intake; see [Webhook Satellite](helm-collector-runtime-values.md#webhook-satellite) | disabled |
 | `confluenceCollector` | Confluence collector | direct Confluence crawl scope | disabled |
 | `ociRegistryCollector` | OCI registry collector | direct target list | disabled |
 | `terraformStateCollector` | Terraform-state collector | workflow claims | disabled |
@@ -111,7 +111,7 @@ The extracted `eshu-webhook` satellite verifies provider credentials and forward
 refresh triggers to core intake (`webhookSatellite.intake.url` with a dedicated
 `webhookSatellite.intake.secretName` Secret). It does not mount the repository
 workspace PVC and does not connect to Postgres or the graph backend. See
-[Webhook Satellite](helm-runtime-values.md#webhook-satellite) for the full
+[Webhook Satellite](helm-collector-runtime-values.md#webhook-satellite) for the full
 security, intake, and `/metrics` contract.
 
 Defaults: disabled, `maxBodyBytes=1048576`, empty `defaultBranch`, all
@@ -198,5 +198,6 @@ mount `componentHome`.
 
 - [Helm Values](helm-values.md)
 - [Runtime Values](helm-runtime-values.md)
+- [Collector Runtime Values](helm-collector-runtime-values.md)
 - [Routing And Storage Values](helm-routing-and-storage-values.md)
 - [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)

@@ -10,13 +10,16 @@ repository and one useful answer.
 
 ## What you need
 
-Every local path needs a checkout of [eshu](https://github.com/eshu-hq/eshu).
-There is no pre-built-image path for local runs; for that, use the published
-Helm chart on a cluster (see [Getting started](../getting-started/README.md)).
+The default Docker Compose stack (`compose/docker-compose.yaml`) pulls the
+published GA images (`ghcr.io/eshu-hq/eshu:0.1.0`, `eshu-api`, `eshu-mcp`) and
+needs only a clone of this repo plus a local directory of repositories to index.
+Source-build Compose variants (`docker-compose.neo4j.yml`, demo, and E2E stacks)
+and the local-binaries path require a checkout of
+[eshu](https://github.com/eshu-hq/eshu).
 
 | Path | Tools | Backing services | Checkouts |
 | --- | --- | --- | --- |
-| Docker Compose | Docker with Compose | Postgres and NornicDB (or Neo4j with `docker-compose.neo4j.yml`) start as containers | A clone of this repo and an `eshu` checkout (`ESHU_REPO_ROOT`) |
+| Docker Compose | Docker with Compose | Postgres and Neo4j start as containers (published GA images by default; source-build overlays use `ESHU_REPO_ROOT`) | A clone of this repo (plus an `eshu` checkout only for source-build, demo, or E2E overlays) |
 | Local binaries | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process | An `eshu` checkout only; `./scripts/install-local-binaries.sh` lives there |
 
 No satellite repository is needed for any local path.
@@ -42,15 +45,17 @@ No satellite repository is needed for any local path.
 
 ## Important setup difference
 
-Docker Compose builds and starts the service containers from the `eshu`
-checkout. Local binaries use `./scripts/install-local-binaries.sh`, run from
-the `eshu` checkout, because `go install .../cmd/eshu@latest`
-installs only the `eshu` binary, not the Eshu-prefixed helper binaries that
-local service mode expects on `PATH`.
+The default Docker Compose stack pulls published GA images and runs Neo4j with
+no source build; source-build overlays (`docker-compose.neo4j.yml`, demo, and
+E2E stacks) build containers from an `eshu` checkout. Local binaries use
+`./scripts/install-local-binaries.sh`, run from the `eshu` checkout, because
+`go install .../cmd/eshu@latest` installs only the `eshu` binary, not the
+Eshu-prefixed helper binaries that local service mode expects on `PATH`.
 
 ## Next Steps
 
 - [Run Docker Compose](docker-compose.md)
+- [Docker Compose E2E, Demo, and Profile Stacks](docker-compose-e2e-and-demo.md)
 - [Run local binaries](local-binaries.md)
 - [Connect MCP locally](mcp-local.md)
 - [Index repositories](https://github.com/eshu-hq/eshu/blob/main/docs/public/use/index-repositories.md)
