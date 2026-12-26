@@ -198,3 +198,21 @@ spec:
             summary: "Reopen breaker parked in each of the last 3 hourly windows"
             description: "The maintenance reopen circuit breaker parked its owed reopens in each of the last 3 hourly windows for domain {{ $labels.domain }}. Nothing is dropped: parked rows stay succeeded and the next pass lists them again, but owed replays wait without bound while parking continues. This is a ticket, not a page: the reopen path is delayed, not broken (#11594)."
             runbook: "Read eshu_dp_maintenance_reopen_parked_by_breaker_total by domain (deployment_mapping, code_import_repo_edge) and the reducer maintenance reopen logs for the miss fraction that trips the breaker. Persistent churn in the catalog keeps the miss fraction above the trip point; find what keeps invalidating it before changing the breaker threshold. Parked rows are not lost, so do not replay or restart broadly to clear it."
+
+        - alert: EshuHostedSourceConsultLatencyHigh
+          # Named p95-100ms consult-cost alert (#13183, #11512, #10882). The
+          # histogram registers an explicit 0.1 s bucket edge; series are only
+          # emitted when ESHU_SOURCE_BACKPRESSURE_* is enabled, so this rule
+          # stays inert until source backpressure is armed. Pinned by
+          # go/internal/runtime/hosted_ops_source_consult_alert_test.go.
+          expr: |
+            histogram_quantile(0.95, sum by (service_name, source_system, collector_kind, le) (rate(eshu_dp_reducer_admission_source_consult_duration_seconds_bucket[5m]))) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+            component: pipeline
+            runbook_section: source-consult-cost
+          annotations:
+            summary: "Hosted Eshu source backpressure consult p95 latency exceeds 100ms"
+            description: "Per-source or family reducer backpressure consult p95 duration has stayed above the 100 ms (0.1 s) p95-100ms threshold for 10 minutes. Consults are recorded only when ESHU_SOURCE_BACKPRESSURE_* is armed; sustained latency above 100 ms indicates index or queue-depth consult pressure on fact_work_items."
+            runbook: "Inspect eshu_dp_reducer_admission_source_consult_duration_seconds by service_name, outcome, and source_system or collector_kind alongside eshu_dp_reducer_admission_source_consult_failures_total and eshu_dp_queue_source_depth. Verify Postgres uses fact_work_items_reducer_claimable_source_idx and check ESHU_SOURCE_BACKPRESSURE_SIGNAL_CACHE_TTL and visible retrying/parked rows per source before tuning thresholds; never restart workloads broadly to clear it."
