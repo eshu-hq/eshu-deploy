@@ -1,7 +1,10 @@
 # Run locally
 
-Use these docs when you want Eshu running on your laptop. Pick one path first;
-the details live on the linked page.
+Use these docs when you want Eshu running on your laptop. **Docker Compose with
+Neo4j** is the supported local path for both evaluation and local Eshu
+development. Embedded NornicDB local binary mode (`eshu graph start`) is **not
+currently validated** until NornicDB or another embedded graph backend is
+qualified.
 
 If this is your first time with Eshu, use
 [First Successful Run](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/first-successful-run.md) before
@@ -10,47 +13,54 @@ repository and one useful answer.
 
 ## What you need
 
-Every local path needs a checkout of [eshu](https://github.com/eshu-hq/eshu).
-There is no pre-built-image path for local runs; for that, use the published
-Helm chart on a cluster (see [Getting started](../getting-started/README.md)).
+The default Docker Compose stack (`compose/docker-compose.yaml`) pulls the
+published GA images (`ghcr.io/eshu-hq/eshu:0.1.0`, `eshu-api`, `eshu-mcp`) with
+Neo4j and Postgres and needs only a clone of this repo plus a local directory
+of repositories to index. Source-build Compose variants
+(`docker-compose.neo4j.yml`, demo, and E2E stacks) and host helper binaries
+require a checkout of [eshu](https://github.com/eshu-hq/eshu).
 
 | Path | Tools | Backing services | Checkouts |
 | --- | --- | --- | --- |
-| Docker Compose | Docker with Compose | Postgres and NornicDB (or Neo4j with `docker-compose.neo4j.yml`) start as containers | A clone of this repo and an `eshu` checkout (`ESHU_REPO_ROOT`) |
-| Local binaries | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process | An `eshu` checkout only; `./scripts/install-local-binaries.sh` lives there |
+| Docker Compose (supported) | Docker with Compose | Postgres and Neo4j start as containers (published GA images by default; source-build overlays use `ESHU_REPO_ROOT`) | A clone of this repo (plus an `eshu` checkout only for source-build, demo, or E2E overlays) |
+| Local binaries (unvalidated) | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process (not currently validated) | An `eshu` checkout only; `./scripts/install-local-binaries.sh` lives there |
 
 No satellite repository is needed for any local path.
 
 ## Pick a path
 
-| Path | Start here when | Runtime shape |
-| --- | --- | --- |
-| [Docker Compose](docker-compose.md) | You are evaluating Eshu, testing the full product stack, or need the HTTP API and MCP services running together. | Containers for Postgres, the graph backend, schema migration, bootstrap indexing, API, MCP server, ingester, and reducer. |
-| [Local binaries](local-binaries.md) | You are developing Eshu, testing `eshu graph start`, or running one workspace-local service from a checkout. | The local `eshu` owner process starts embedded Postgres, embedded NornicDB, `eshu-ingester`, and `eshu-reducer`. |
+| Path | Status | Start here when | Runtime shape |
+| --- | --- | --- | --- |
+| [Docker Compose](docker-compose.md) | Supported | You are evaluating Eshu, developing Eshu locally, or need the HTTP API and MCP services running together. | Containers for Neo4j, Postgres, schema migration, bootstrap indexing, API, MCP server, ingester, reducer, and projector. Use `compose/docker-compose.yaml` for published images or `compose/docker-compose.neo4j.yml` to build from a local `eshu` checkout. |
+| [Local binaries](local-binaries.md) | Unvalidated (embedded NornicDB) | You are installing host helper binaries (`eshu index`, `eshu admin`) or explicitly validating NornicDB for future embedded local work. | The local `eshu` owner process starts embedded Postgres, embedded NornicDB, `eshu-ingester`, and `eshu-reducer`. Embedded NornicDB is not currently validated; use Docker Compose for local development instead. |
 
 ## Quick choice
 
-- Start with [Docker Compose](docker-compose.md) when you want the easiest
-  full-stack run or need API-backed CLI commands such as `eshu list`,
-  `eshu stats`, `eshu find ...`, `eshu analyze ...`, `eshu map`, or
-  `eshu trace service ...`.
-- Start with [Local binaries](local-binaries.md) when you want fast rebuilds
-  from source or want to test the local owner service that `eshu graph start`
-  manages.
-- Use [Local MCP](mcp-local.md) after the local owner service is running and
-  you want an assistant or editor client to attach to the workspace.
+- Start with [Docker Compose (`compose/docker-compose.yaml`)](docker-compose.md)
+  for the full Neo4j + Postgres stack with published pre-built images (no
+  `eshu` checkout or source build needed).
+- Use [Docker Compose (`compose/docker-compose.neo4j.yml`)](docker-compose.md)
+  with `ESHU_REPO_ROOT` when you are developing Eshu and want your local source
+  changes built into the containers.
+- Use [Local MCP](mcp-local.md) to connect an assistant or editor client to the
+  Compose MCP service (`http://localhost:8081/mcp` on the default stack).
+- Avoid embedded [Local binaries](local-binaries.md) (`eshu graph start`) for
+  routine local development until NornicDB or another embedded graph backend is
+  validated.
 
 ## Important setup difference
 
-Docker Compose builds and starts the service containers from the `eshu`
-checkout. Local binaries use `./scripts/install-local-binaries.sh`, run from
-the `eshu` checkout, because `go install .../cmd/eshu@latest`
-installs only the `eshu` binary, not the Eshu-prefixed helper binaries that
-local service mode expects on `PATH`.
+The default Docker Compose stack pulls published GA images and runs Neo4j with
+no source build; source-build overlays (`docker-compose.neo4j.yml`, demo, and
+E2E stacks) build containers from an `eshu` checkout. Host binary installs use
+`./scripts/install-local-binaries.sh`, run from the `eshu` checkout, because
+`go install .../cmd/eshu@latest` installs only the `eshu` binary, not the
+Eshu-prefixed helper binaries on `PATH`.
 
 ## Next Steps
 
 - [Run Docker Compose](docker-compose.md)
-- [Run local binaries](local-binaries.md)
+- [Docker Compose E2E, Demo, and Profile Stacks](docker-compose-e2e-and-demo.md)
 - [Connect MCP locally](mcp-local.md)
+- [Local binaries (unvalidated embedded mode)](local-binaries.md)
 - [Index repositories](https://github.com/eshu-hq/eshu/blob/main/docs/public/use/index-repositories.md)

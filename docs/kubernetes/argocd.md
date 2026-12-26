@@ -31,7 +31,9 @@ with your platform values.
 
 ## GitOps checklist
 
-- Keep Postgres, NornicDB or Neo4j, and Eshu in a clear sync order.
+- Keep Postgres, Neo4j (sole supported deployed graph backend; NornicDB is not
+  supported for deployment — deprecated, disposable non-production experiments /
+  legacy migration-off-NornicDB only), and Eshu in a clear sync order.
 - Store database and Git credentials in your secret manager.
 - Keep environment-specific Helm overrides in overlays.
 - Pin image tags for production.

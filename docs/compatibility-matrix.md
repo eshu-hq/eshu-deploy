@@ -13,28 +13,24 @@ scripts/verify-compose-helm-runtime-parity.sh
 
 ## Tested pairs (v0)
 
-Tested pair refreshed for chart `0.0.3-pre-release-35` (checked against
-`origin/main` at `0.0.3-pre-release-34` on 2026-11-20 for
-eshu-hq/eshu-deploy#40; appVersion `0.0.3-pre-release-18`). The `-34`
-to `-35` delta adds the disabled `scannerGoReachability` values block, its
-schema, and a NetworkPolicy template that renders nothing while disabled:
-`helm template` renders identical manifests from both files except the
-`helm.sh/chart` version labels (verified by local default-render diff), so
-the `-34` tested pair covers `-35` exactly.
-Oldest and newest converge on that range until a later release records a
-wider tested range. The extraction-time pair (chart `0.0.3-pre-release-26`
-per `eshu-hq/eshu#8871`) is superseded.
+Aligned with the current published GA release in `helm/eshu/Chart.yaml`
+(`version: 0.3.0`, `appVersion: "0.1.0"`) and the pinned defaults in
+`helm/eshu/values.yaml` and `compose/docker-compose.yaml`. Earlier pre-release
+pairs (such as chart `0.0.3-pre-release-35` / core `0.0.3-pre-release-18` and
+the extraction-time pair `0.0.3-pre-release-26` per `eshu-hq/eshu#8871`) are
+superseded. Oldest and newest converge on this pair until a later release
+records a wider tested range.
 
 | Component | Oldest supported | Newest tested |
 | --- | --- | --- |
-| eshu core (`ghcr.io/eshu-hq/eshu`) | `0.0.3-pre-release-18` | `0.0.3-pre-release-18` (4+1 canonical profile requires a newer core build with `terraform_state_cloud_materialization`, `dns_record_materialization`, `terraform_catalog_projection`, `cloudflare_resource_materialization`, `cloud_security_finding_materialization`, `kubernetes_topology_materialization`, `cloud_resource_ownership_correlation`, `gcp_iam_binding_read_model`, and `work_item_read_model`; per-activation `scanInterval` requires `0.0.3-pre-release-19` or newer — older cores ignore the key without error and run on the reconcile interval) |
-| eshu chart (`eshu`) | `0.0.3-pre-release-34` | `0.0.3-pre-release-35` |
-| Loki collector (digest-pinned) | `sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d` | `sha256:12eac89e7abd2988529c6f2854ba63293b5507502630764c3f6b8ffc7e3bf84d` |
-| Tempo collector (digest-pinned) | `sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac` | `sha256:0230e174284bb7a9831babac9b9927be05df02e8620c20e448e91dbb1ac2ecac` |
-| Vulnerability-intelligence collector (digest-pinned) | `sha256:9807247fc195caec413c2a908d2afb3ffc6b54430bf9bb4e79c170fdde12d0b7` | `sha256:9807247fc195caec413c2a908d2afb3ffc6b54430bf9bb4e79c170fdde12d0b7` |
+| eshu core (`ghcr.io/eshu-hq/eshu`) | `0.1.0` | `0.1.0` (includes all nine additive 4+1 canonical profile domains and per-activation `scanInterval`) |
+| eshu chart (`eshu`) | `0.3.0` | `0.3.0` |
+| Loki collector (digest-pinned) | `sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e` | `sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e` |
+| Tempo collector (digest-pinned) | `sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1` | `sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1` |
+| Vulnerability-intelligence collector (digest-pinned) | `sha256:645c897aa4da450a8eb7650ea3e1ddd39528a111f157710b052676ccd73847be` | `sha256:645c897aa4da450a8eb7650ea3e1ddd39528a111f157710b052676ccd73847be` |
 | Postgres | `postgres:18-alpine` | `postgres:18-alpine` |
-| Neo4j (compose default) | `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f` | `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f` |
-| NornicDB (`nornicdb-amd64-cpu`) | `v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5` | `v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5` |
+| Neo4j (default; sole supported deployed graph backend) | `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f` | `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f` |
+| NornicDB (`nornicdb-amd64-cpu`; local development / CI test-only, unsupported for deployment) | `v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5` | `v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5` |
 
 Credential handling: ArgoCD overlays carry secret-reference examples only,
 no credential material; claim-driven collectors mount redaction keys at

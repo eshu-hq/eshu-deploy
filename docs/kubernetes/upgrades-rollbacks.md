@@ -10,9 +10,11 @@ schema, graph schema, and worker behavior move together.
 3. Review changes to workloads, environment variables, probes, security
    contexts, PVCs, and ServiceMonitors.
 4. Confirm Postgres backups are recent enough for the rollout risk. Graph
-   backups are useful for fast rollback. When the rollout selects NornicDB, its
-   graph is rebuildable projection state while Postgres facts and source
-   systems remain available.
+   backups are useful for fast rollback. Graph storage (including legacy
+   NornicDB setups — not supported for deployment; deprecated, disposable
+   non-production experiments / legacy migration-off-NornicDB only) is
+   rebuildable projection state while Postgres facts and source systems remain
+   available.
 5. Check current queue depth, queue age, dead-letter state, and indexing
    completeness.
 6. Write an upgrade-state declaration for durable Postgres state, queue state,
@@ -60,13 +62,15 @@ git diff --stat "$FROM..$TO" \
   'go/*.go' ':!*_test.go' ':!go/internal/storage/postgres/migrations/'
 ```
 
-When the release has the legacy `<release>-nornicdb-data` PVC, stop graph
-writers and protect that volume before rendering the v1.3.3 upgrade. The chart
-fails the live upgrade until
-`nornicdb.persistence.allowFreshVolumeMigration=true` acknowledges the fresh
-`<release>-nornicdb-v132-data` claim and graph rebuild. It keeps both managed
-claims so rollback never depends on reusing one binary's graph files with the
-other binary.
+**Legacy NornicDB migration note (not supported for deployment — deprecated;
+disposable non-production experiments / legacy migration-off-NornicDB only):**
+when an existing non-production release still has the legacy
+`<release>-nornicdb-data` PVC, stop graph writers and protect that volume
+before rendering the v1.3.3 upgrade or migrating to Neo4j. The chart fails the
+live upgrade until `nornicdb.persistence.allowFreshVolumeMigration=true`
+acknowledges the fresh `<release>-nornicdb-v132-data` claim and graph rebuild.
+It keeps both managed claims so rollback never depends on reusing one binary's
+graph files with the other binary.
 
 ```bash
 helm template eshu ./helm/eshu \
@@ -204,11 +208,14 @@ writer cannot clear the capability flag. Do not use a Helm-only rollback to a
 pre-096 reducer.
 
 If migration 096 is present, stop all reducer pods and prefer rolling forward
-with the compatible reducer and NornicDB build. A full rollback requires
-coordinated restoration of both Postgres and graph backups taken before
-migration 096. Deploy the pre-096 application and backend only after both
-stores are restored, then resume reducers. Do not disable or drop the migration
-triggers against upgraded state.
+with the compatible reducer and graph backend (Neo4j is the sole supported
+deployment backend; legacy NornicDB is not supported for deployment —
+deprecated, disposable non-production experiments / legacy
+migration-off-NornicDB only). A full rollback requires coordinated restoration
+of both Postgres and graph backups taken before migration 096. Deploy the
+pre-096 application and backend only after both stores are restored, then
+resume reducers. Do not disable or drop the migration triggers against
+upgraded state.
 
 Migration 154 (the supply-chain impact fencing token) leaves the schema
 readable by an older reducer, but rolling back to a reducer that predates it freezes the
@@ -236,10 +243,13 @@ helm rollback eshu <revision> --namespace eshu
 Rollback does not replace a database restore plan. Compatibility includes both
 schema readability and the older worker's ability to complete durable queue
 transitions. If an upgrade changes either contract, restore Postgres according
-to your platform backup runbook. If only the NornicDB graph volume is lost or
-unreadable and no coordinated restore is required, preserve it when forensic
-evidence matters, recreate the graph PVC, run schema bootstrap, and rebuild
-projection from facts or source systems.
+to your platform backup runbook. If only the graph volume is lost or unreadable
+(including a legacy or disposable non-production NornicDB PVC — NornicDB is not
+supported for deployment; deprecated, disposable non-production experiments /
+legacy migration-off-NornicDB only) and no coordinated restore is required,
+preserve it when forensic evidence matters, recreate the graph volume (or
+migrate to Neo4j), run schema bootstrap, and rebuild projection from facts or
+source systems.
 
 Before relying on a rollback plan, run the rollout proof in rollback mode with a
 declaration that separately names the Helm rollback command, Postgres restore
