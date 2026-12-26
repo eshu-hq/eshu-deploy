@@ -1,5 +1,6 @@
 {{- define "eshu.validate.core" -}}
 {{- include "eshu.validate.authSecretEncKey" . -}}
+{{- include "eshu.validate.ingesterGitSatellite" . -}}
 {{- if and .Values.exposure.ingress.enabled .Values.exposure.gateway.enabled -}}
 {{- fail "exposure.ingress.enabled and exposure.gateway.enabled cannot both be true" -}}
 {{- end -}}
@@ -109,6 +110,47 @@
 {{- end -}}
 {{- if and .Values.exposure.gateway.enabled (eq .Values.exposure.gateway.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
 {{- fail "exposure.gateway.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.ingesterGitSatellite" -}}
+{{- $ingester := default dict .Values.ingester -}}
+{{- $gs := default dict $ingester.gitSatellite -}}
+{{- if $gs.enabled -}}
+{{- $image := default dict $gs.image -}}
+{{- $repoRaw := toString (default "" $image.repository) -}}
+{{- $repo := trim $repoRaw -}}
+{{- if or (eq $repo "") (ne $repoRaw $repo) (not (regexMatch "^[a-z0-9][A-Za-z0-9._-]*(:[0-9]+(/[A-Za-z0-9._-]+)+|(/[A-Za-z0-9._-]+)*)$" $repo)) -}}
+{{- fail "ingester.gitSatellite.image.repository must be a valid OCI repository without tag or digest when ingester.gitSatellite.enabled=true" -}}
+{{- end -}}
+{{- $tagRaw := toString (default "" $image.tag) -}}
+{{- $tag := trim $tagRaw -}}
+{{- if or (eq $tag "") (ne $tagRaw $tag) -}}
+{{- fail "ingester.gitSatellite.image.tag must be non-empty without whitespace when ingester.gitSatellite.enabled=true" -}}
+{{- end -}}
+{{- $digestRaw := toString (default "" $image.digest) -}}
+{{- $digest := trim $digestRaw -}}
+{{- if or (ne $digestRaw $digest) (not (regexMatch "^sha256:[a-f0-9]{64}$" $digest)) -}}
+{{- fail "ingester.gitSatellite.image.digest must be a sha256:<64 lowercase hex> digest pin when ingester.gitSatellite.enabled=true" -}}
+{{- end -}}
+{{- $binaryPathRaw := toString (default "" $gs.binaryPath) -}}
+{{- $binaryPath := trim $binaryPathRaw -}}
+{{- if ne $binaryPathRaw $binaryPath -}}
+{{- fail "ingester.gitSatellite.binaryPath must not have leading or trailing whitespace" -}}
+{{- end -}}
+{{- if ne $binaryPath "" -}}
+{{- $cleanPath := clean $binaryPath -}}
+{{- if or (ne $cleanPath $binaryPath) (not (hasPrefix "/data/" $binaryPath)) (ne (base $binaryPath) "collector") (eq (dir $binaryPath) "/data") -}}
+{{- fail "ingester.gitSatellite.binaryPath must be a clean path under /data/<subdir>/collector (for example /data/.eshu/collector-git/collector) or empty" -}}
+{{- end -}}
+{{- if .Values.repoSync.enabled -}}
+{{- range $src := list (dict "label" "env" "m" (default dict .Values.env)) (dict "label" "ingester.env" "m" (default dict $ingester.env)) -}}
+{{- if hasKey $src.m "ESHU_COLLECTOR_GIT_SATELLITE_BINARY" -}}
+{{- fail (printf "ESHU_COLLECTOR_GIT_SATELLITE_BINARY in %s duplicates ingester.gitSatellite.binaryPath; configure ingester.gitSatellite.binaryPath or set ingester.gitSatellite.enabled=false" $src.label) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 

@@ -10,6 +10,7 @@ EOF
 fi
 if [[ "${args}" == *"docker-compose.remote-e2e.yaml"* && "${args}" == *"config --services"* ]]; then
     cat <<'EOF'
+git-satellite-seed
 eshu
 mcp-server
 ingester
@@ -52,6 +53,7 @@ neo4j
 postgres
 db-migrate
 workspace-setup
+git-satellite-seed
 bootstrap-index
 eshu
 mcp-server

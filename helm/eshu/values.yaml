@@ -1150,6 +1150,27 @@ ingester:
   replicas: 1
   revisionHistoryLimit: 3
   scipWorkers: 4
+  # Extracted eshu-collector-git satellite (Refs eshu-hq/eshu-deploy#115).
+  # Keeps eshu-ingester as a single StatefulSet pod sharing /data: when
+  # enabled=true, the git-satellite-seed init container runs after
+  # workspace-setup to copy the digest-pinned collector binary and manifest
+  # into /data/.eshu/collector-git and injects
+  # ESHU_COLLECTOR_GIT_SATELLITE_BINARY on the ingester container. Set
+  # enabled=false for air-gapped/bundled-only images to omit the init container
+  # and fall back to the image-bundled /usr/local/bin/eshu-collector-git-satellite.
+  gitSatellite:
+    enabled: true
+    image:
+      repository: ghcr.io/eshu-hq/eshu-collector-git
+      tag: v0.1.0
+      # Digest pin (sha256:<64 hex>) is required when enabled=true so the
+      # seeded manifest records an immutable --image-ref provenance pin.
+      digest: "sha256:726df0ab8b7ee773f1d0adc073ee8f20f8eba467bae5d027621254f135f85c91"
+      pullPolicy: IfNotPresent
+    # Seeded binary path injected as ESHU_COLLECTOR_GIT_SATELLITE_BINARY when
+    # enabled=true. Leave empty ("") to omit the env var and fall back to the
+    # image-bundled /usr/local/bin/eshu-collector-git-satellite.
+    binaryPath: /data/.eshu/collector-git/collector
   env: {}
   connectionTuning:
     postgres:

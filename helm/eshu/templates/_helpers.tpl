@@ -50,6 +50,29 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-ingester" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{- define "eshu.ingesterGitSatelliteImage" -}}
+{{- $gs := default dict .Values.ingester.gitSatellite -}}
+{{- $image := default dict $gs.image -}}
+{{- printf "%s:%s" (trim (default "" $image.repository)) (trim (default "" $image.tag)) -}}
+{{- with (trim (default "" $image.digest)) }}@{{ . }}{{- end -}}
+{{- end -}}
+
+{{- define "eshu.ingesterGitSatelliteImageRef" -}}
+{{- $gs := default dict .Values.ingester.gitSatellite -}}
+{{- $image := default dict $gs.image -}}
+{{- printf "%s@%s" (trim (default "" $image.repository)) (trim (default "" $image.digest)) -}}
+{{- end -}}
+
+{{- define "eshu.ingesterGitSatelliteDestDir" -}}
+{{- $gs := default dict .Values.ingester.gitSatellite -}}
+{{- $binaryPath := trim (default "" $gs.binaryPath) -}}
+{{- if ne $binaryPath "" -}}
+{{- dir $binaryPath -}}
+{{- else -}}
+/data/.eshu/collector-git
+{{- end -}}
+{{- end -}}
+
 {{- define "eshu.resolutionEngineFullname" -}}
 {{- printf "%s-resolution-engine" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

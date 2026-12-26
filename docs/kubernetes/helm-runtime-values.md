@@ -237,6 +237,17 @@ processes concurrent while bounding them across concurrent repository snapshots.
 `SCIP_WORKERS=1` remains the explicit serial fallback for memory-constrained
 deployments.
 
+`ingester.gitSatellite` (default `enabled: true`) seeds the digest-pinned
+`ghcr.io/eshu-hq/eshu-collector-git` satellite (`v0.1.0`) inside the single
+ingester StatefulSet pod via a `git-satellite-seed` init container (ordered
+after `workspace-setup`, sharing `/data` and `/tmp` under nonroot
+`initContainerSecurityContext`) and injects
+`ESHU_COLLECTOR_GIT_SATELLITE_BINARY` from `ingester.gitSatellite.binaryPath`
+(default `/data/.eshu/collector-git/collector`). Non-digest-pinned images fail
+closed. Set `ingester.gitSatellite.enabled=false` (for air-gapped or
+bundled-only images) to omit `git-satellite-seed` and fall back to the
+image-bundled `/usr/local/bin/eshu-collector-git-satellite`.
+
 Set `ingester.replicas` above `1` to run charted horizontal ingesters. The
 chart maps `ESHU_REPO_SHARD_COUNT` to the replica count and maps
 `ESHU_REPO_SHARD_INDEX` from the StatefulSet

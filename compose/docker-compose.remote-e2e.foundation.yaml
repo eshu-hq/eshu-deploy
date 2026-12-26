@@ -83,6 +83,11 @@ services:
       context: ${ESHU_REPO_ROOT:-.}
       dockerfile: Dockerfile
 
+  git-satellite-seed:
+    extends:
+      file: docker-compose.yaml
+      service: git-satellite-seed
+
   projector:
     build:
       context: .

@@ -60,6 +60,8 @@ fi
 
 for compose_file in "${repo}/compose/docker-compose.yaml" \
     "${repo}/compose/docker-compose.remote-e2e.foundation.yaml"; do
+    rg --quiet '^[[:space:]]*git-satellite-seed:' "${compose_file}" \
+        || { printf 'expected git-satellite-seed in %s\n' "${compose_file}" >&2; exit 1; }
     rg --quiet '^[[:space:]]*webhook-satellite:' "${compose_file}" \
         || { printf 'expected webhook-satellite in %s\n' "${compose_file}" >&2; exit 1; }
     rg --quiet '^[[:space:]]*webhook-intake:' "${compose_file}" \
