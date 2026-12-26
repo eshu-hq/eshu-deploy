@@ -175,24 +175,26 @@ func TestHelmRetiredMonolithCollectorsStaticAbsence(t *testing.T) {
 func TestHelmRetiredMonolithCollectorsFailClosedAndDisabledCompat(t *testing.T) {
 	t.Parallel()
 
-	t.Run("enabled=true fails closed for every retired key", func(t *testing.T) {
+	t.Run("enabled=true and non-map shapes fail closed for every retired key", func(t *testing.T) {
 		t.Parallel()
 
 		for _, retired := range retiredMonolithCollectors {
-			t.Run(retired.valuesKey, func(t *testing.T) {
-				t.Parallel()
+			for _, setArg := range []string{retired.valuesKey + ".enabled=true", retired.valuesKey + "=true"} {
+				t.Run(setArg, func(t *testing.T) {
+					t.Parallel()
 
-				out := renderHelmChartFailure(t, "--set", retired.valuesKey+".enabled=true")
-				if !strings.Contains(out, retired.valuesKey) {
-					t.Errorf("failure output for %s missing key name:\n%s", retired.valuesKey, out)
-				}
-				if !strings.Contains(out, "componentExtensionCollector.activations") {
-					t.Errorf("failure output for %s missing migration target componentExtensionCollector.activations:\n%s", retired.valuesKey, out)
-				}
-				if retired.valuesKey == "scannerWorker" && !strings.Contains(out, "scanner-activations.values.yaml") {
-					t.Errorf("failure output for scannerWorker missing scanner-activations.values.yaml hint:\n%s", out)
-				}
-			})
+					out := renderHelmChartFailure(t, "--set", setArg)
+					if !strings.Contains(out, retired.valuesKey) {
+						t.Errorf("failure output for %s missing key name:\n%s", setArg, out)
+					}
+					if !strings.Contains(out, "componentExtensionCollector.activations") {
+						t.Errorf("failure output for %s missing migration target componentExtensionCollector.activations:\n%s", setArg, out)
+					}
+					if retired.valuesKey == "scannerWorker" && !strings.Contains(out, "scanner-activations.values.yaml") {
+						t.Errorf("failure output for %s missing scanner-activations.values.yaml hint:\n%s", setArg, out)
+					}
+				})
+			}
 		}
 	})
 
