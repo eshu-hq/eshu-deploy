@@ -43,7 +43,8 @@ neo4j:
 ```
 
 **NornicDB is not supported for deployment.** It is only for local development
-(for example, the default Docker Compose stack on a laptop).
+(for example, local embedded core `eshu graph start` or
+`compose/docker-compose.demo.yaml`).
 
 ## Bundled NornicDB
 

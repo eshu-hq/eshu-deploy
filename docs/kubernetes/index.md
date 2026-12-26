@@ -44,8 +44,8 @@ chart.
 external Neo4j Bolt endpoint and supply credentials via `neo4j.auth.secretName`.
 
 **NornicDB is not supported for deployment.** It is for local development (such
-as the default Docker Compose stack) and disposable non-production chart
-experiments only. See
+as local embedded core `eshu graph start` and `compose/docker-compose.demo.yaml`)
+and disposable non-production chart experiments only. See
 [Backend Conformance](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/backend-conformance.md)
 for backend verification details.
 

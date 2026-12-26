@@ -12,10 +12,12 @@ Postgres facts, queues, status, content, and workflow rows -> schema bootstrap
 -> reducer projection replay -> graph/backend readback -> API and MCP proof
 ```
 
-When a deployment selects NornicDB, graph storage is rebuildable projection
-state. A graph-only rebuild must preserve Postgres unless the operator is
-intentionally running a full source-system recollection in an isolated restore
-environment.
+Graph storage is rebuildable projection state (including legacy or disposable
+non-production NornicDB setups — NornicDB is not supported for deployment;
+deprecated, disposable non-production experiments / legacy
+migration-off-NornicDB only). A graph-only rebuild must preserve Postgres
+unless the operator is intentionally running a full source-system recollection
+in an isolated restore environment.
 
 ## Evidence input
 

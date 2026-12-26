@@ -23,7 +23,11 @@ The chart source of truth is
   and [Storage](../kubernetes/storage.md) — Postgres, graph backend, PVCs,
   exposure, NetworkPolicy, observability.
 - [Runtime Values](../kubernetes/helm-runtime-values.md) — schema bootstrap,
-  global env, connection tuning, reducer lanes, repo sync.
+  global env, connection tuning, reducer lanes, repo sync, `extractedApi`, PDBs,
+  and SSM host inventory freshness.
+- [Collector Runtime Values](../kubernetes/helm-collector-runtime-values.md) —
+  scanner worker, vulnerability-intelligence collector, and webhook satellite
+  runtime details.
 - [Collector and Webhook Values](../kubernetes/helm-collector-and-webhook-values.md)
   — workflow coordinator, optional collectors, webhook satellite.
 
@@ -41,6 +45,6 @@ Set only what your path needs. The full list lives in
 | `neo4j.uri` | Helm | The Bolt address of your graph backend. The name is historical. Both graph options use this shape. |
 | `ESHU_GRAPH_BACKEND` | Helm, in `env` | Picks your graph backend. Set it with the matching database names from the quickstart. |
 | `ESHU_REPO_ROOT` | Compose builds | Points at your `eshu` checkout and its `Dockerfile`. |
-| `ESHU_POSTGRES_PASSWORD`, `ESHU_NEO4J_PASSWORD` | Compose | Local database passwords (default `change-me`). **Local development only:** Compose also ships a publicly known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY` placeholder ([`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)); never expose Compose on a shared network — use Helm with real Kubernetes Secrets instead. |
+| `ESHU_POSTGRES_PASSWORD`, `ESHU_NEO4J_PASSWORD` | Compose | Local database passwords (default `change-me`). **Local development only:** Compose also ships a publicly known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY` placeholder and binds host ports to `127.0.0.1` by default (`ESHU_BIND_ADDR`); never expose Compose on a shared network — use Helm with real Kubernetes Secrets instead. |
 | `ESHU_API_KEY` | API auth | An optional explicit key for the API and MCP server. |
 | `ESHU_HTTP_PORT` | If you want | Moves the local API port. It defaults to `8080`. |
