@@ -8,10 +8,13 @@
 > use [Helm on Kubernetes](../kubernetes/helm-quickstart.md) with Neo4j
 > instead.
 
-Use Docker Compose when you want the full local product stack: API, MCP,
-ingestion, reduction, Postgres, and a graph backend. Use
-[Local binaries](local-binaries.md) when you are editing source code and want
-fast rebuilds without containers.
+Use Docker Compose for both local evaluation and local Eshu development: it
+runs the full local product stack (API, MCP, ingestion, reduction, projector,
+Postgres, and Neo4j). Use `compose/docker-compose.yaml` for published pre-built
+images, or `compose/docker-compose.neo4j.yml` with `ESHU_REPO_ROOT` when
+editing Eshu source code. Embedded [Local binaries](local-binaries.md)
+(`eshu graph start` with embedded NornicDB) are not currently validated and are
+deferred until an embedded graph backend is qualified.
 
 ## What You Need
 

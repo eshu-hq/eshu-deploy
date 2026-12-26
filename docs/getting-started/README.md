@@ -9,8 +9,8 @@ will live, and follow the linked guide. The detail lives there, not here.
 | --- | --- | --- | --- |
 | Helm, published chart | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | None. The chart and the `ghcr.io/eshu-hq/eshu` image are pre-built. |
 | Helm, from this repo | `kubectl`, Helm 3.8+ | External Postgres and Neo4j that you provide | A clone of this repo. No `eshu` checkout. |
-| Docker Compose | Docker with Compose | Started for you as containers | A clone of this repo only. The default stack pulls published pre-built images; no `eshu` checkout is needed. |
-| Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. |
+| Docker Compose | Docker with Compose | Started for you as containers (Postgres + Neo4j) | A clone of this repo only for `compose/docker-compose.yaml` (published pre-built images); add an `eshu` checkout for local source builds (`compose/docker-compose.neo4j.yml`). |
+| Local binaries (unvalidated) | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process (not currently validated) | A checkout of `eshu` only. Use Docker Compose with Neo4j for local development until an embedded backend is qualified. |
 
 Satellite repositories, such as extracted collectors, are never required for
 a first install. They ship as release images that you enable later through

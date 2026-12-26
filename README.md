@@ -49,8 +49,8 @@ database, or secrets. For code changes, head to
 | --- | --- | --- | --- |
 | Helm, published chart | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | None. The chart comes from `oci://ghcr.io/eshu-hq/charts/eshu` and runs the pre-built `ghcr.io/eshu-hq/eshu` image. |
 | Helm, from this repo | `kubectl`, Helm 3.8+ | External PostgreSQL and Neo4j that you provide (Neo4j is the sole supported deployed graph backend) | A clone of this repo (`./helm/eshu`). No `eshu` checkout. |
-| Docker Compose | Docker with Compose | Started for you as containers: default stack runs PostgreSQL + Neo4j (**Neo4j is the sole supported deployed graph backend**) | A clone of this repo only. The default stack runs the published pre-built images (`ghcr.io/eshu-hq/eshu`, `ghcr.io/eshu-hq/eshu-api`, `ghcr.io/eshu-hq/eshu-mcp`); no `eshu` checkout or source build is needed. |
-| Local binaries | Go toolchain | Embedded in the `eshu` process | A checkout of `eshu` only. See [Local binaries](docs/run-locally/local-binaries.md). |
+| Docker Compose | Docker with Compose | Started for you as containers: default stack runs PostgreSQL + Neo4j (**Neo4j is the only validated graph backend**) | A clone of this repo only for `compose/docker-compose.yaml` (published pre-built images, no source build); add an `eshu` checkout (`ESHU_REPO_ROOT`) for local source builds with `compose/docker-compose.neo4j.yml`. |
+| Local binaries (unvalidated) | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process (not currently validated) | A checkout of `eshu` only. Use Docker Compose with Neo4j for local development until an embedded backend is qualified; see [Local binaries](docs/run-locally/local-binaries.md). |
 
 Satellite repositories, such as extracted collectors, are never required for
 a first install. You add them later, one at a time, through the chart values
