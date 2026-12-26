@@ -179,7 +179,7 @@ jobs:
     # No timeout-minutes: the schema forbids it on reusable-call jobs, so
     # queueing/wrapper overhead outside inner lanes falls back to GitHub's
     # 6h default. Each inner lane keeps its own 10/15-minute timeout.
-    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@b50ea60e13ea3714eee23518b924b89858f4ca4e  # deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
+    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@fecda785da16a7f265ee1cde2752434ca263118e  # deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
     # Explicit: the caller top-level permissions are empty, so the reusable
     # (which declares contents:read) gets nothing unless this job grants it.
     permissions:
