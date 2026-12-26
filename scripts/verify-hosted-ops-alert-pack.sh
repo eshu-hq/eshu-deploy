@@ -19,16 +19,19 @@ required_alerts=(
 	"EshuHostedStatusSummaryStale"
 	"EshuHostedStatusSnapshotUnavailable"
 	"EshuReopenBreakerChronicParking"
+	"EshuHostedSourceConsultLatencyHigh"
 )
 
-# Alerts whose metric names must exist in the Go source (#7009). The status
-# summary alerts read gauges assembled by the runtime metrics handler; a renamed
-# metric would leave the rule silent.
+# Alerts whose metric names must exist in the Go source (#7009, #13183). The
+# status summary alerts read gauges assembled by the runtime metrics handler
+# and the source consult-cost alert reads the histogram registered in
+# go/internal/telemetry; a renamed metric would leave the rule silent.
 # Other hosted alerts name metrics built from a shared prefix at runtime, so a
 # literal-name search cannot prove them and they stay out of this list.
 metric_checked_alerts=(
 	"EshuHostedStatusSummaryStale"
 	"EshuHostedStatusSnapshotUnavailable"
+	"EshuHostedSourceConsultLatencyHigh"
 )
 
 required_panels=(
@@ -45,7 +48,7 @@ required_panels=(
 
 usage() {
 	cat <<USAGE
-Usage: $(basename "$0") [--dashboard <json>] [--alerts <yaml>] [--prometheus-rule <yaml>]
+Usage: $(basename "$0") [--dashboard <json>] [--alerts <yaml>] [--prometheus-rule <yaml>] [--go-root <dir>]
 
 Validates the hosted operations dashboard, standalone Prometheus alert group,
 PrometheusRule wrapper, and Helm ServiceMonitor render shape.
@@ -56,6 +59,9 @@ die() {
 	printf 'verify-hosted-ops-alert-pack: %s\n' "$*" >&2
 	exit 1
 }
+
+go_root="${repo_root}/go"
+go_root_explicit=0
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -69,6 +75,11 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--prometheus-rule)
 			prometheus_rule="${2:-}"
+			shift 2
+			;;
+		--go-root)
+			go_root="${2:-}"
+			go_root_explicit=1
 			shift 2
 			;;
 		-h|--help)
@@ -174,19 +185,44 @@ ruby -r yaml -e '
 ' "${alerts}" "${prometheus_rule}" >/dev/null \
 	|| die "every hosted alert needs a runbook annotation, severity, component, and runbook_section"
 
-# Every eshu_* metric a status summary alert reads must be defined by a
-# non-test Go source file. A histogram suffix is stripped before the search.
+ruby -r yaml -e '
+	def rule_list(doc)
+	  if doc.key?("spec")
+	    doc.fetch("spec").fetch("groups").flat_map { |group| group.fetch("rules") }
+	  else
+	    doc.fetch("groups").flat_map { |group| group.fetch("rules") }
+	  end
+	end
+
+	pattern = /\Ahistogram_quantile\(0\.95,\s*sum by \(service_name,\s*source_system,\s*collector_kind,\s*le\)\s*\(rate\(eshu_dp_reducer_admission_source_consult_duration_seconds_bucket\[5m\]\)\)\)\s*>\s*0\.1\z/
+	exprs = ARGV.map do |path|
+	  rule = rule_list(YAML.load_file(path)).find { |r| r["alert"] == "EshuHostedSourceConsultLatencyHigh" }
+	  raise "missing EshuHostedSourceConsultLatencyHigh in #{path}" unless rule
+	  expr = rule["expr"].to_s.gsub(/\s+/, " ").strip
+	  raise "malformed expression in #{path}: #{expr}" unless pattern.match?(expr)
+	  expr
+	end
+	raise "standalone and PrometheusRule consult-cost expressions differ" if exprs.uniq.length != 1
+' "${alerts}" "${prometheus_rule}" >/dev/null \
+	|| die "p95-100ms consult-cost alert must target histogram_quantile(0.95, ... eshu_dp_reducer_admission_source_consult_duration_seconds_bucket ...) > 0.1 identically in both files"
+
+# Every eshu_* metric a checked alert reads must be defined by a non-test Go
+# source file. A histogram suffix is stripped before the search.
 # Extracted repo: the emitting package (go/internal/telemetry) lives in eshu,
-# not here. Without it the registry half of this check cannot run; the alert
-# shape half above still does. This keys on the package dir, not on any .go
-# file, so a package-doc file can never defeat the skip.
-if [ ! -d "${repo_root}/go/internal/telemetry" ]; then
-	printf 'verify-hosted-ops-alert-pack: no emitting package in %s/go/internal/telemetry; metric-registry check skipped (emitters live in eshu)\n' "${repo_root}"
+# not here. Without it (and without an explicit --go-root) the registry half of
+# this check cannot run; the alert shape half above still does. This keys on the
+# package dir, not on any .go file, so a package-doc file can never defeat the
+# skip.
+if [ ! -d "${go_root}/internal/telemetry" ]; then
+	if (( go_root_explicit == 1 )); then
+		die "go root missing internal/telemetry: ${go_root}"
+	fi
+	printf 'verify-hosted-ops-alert-pack: no emitting package in %s/internal/telemetry; metric-registry check skipped (emitters live in eshu)\n' "${go_root}"
 else
 for rule_file in "${alerts}" "${prometheus_rule}"; do
 	while IFS= read -r metric; do
 		[[ -n "${metric}" ]] || continue
-		rg --fixed-strings --quiet --glob '!*_test.go' -- "\"${metric}\"" "${repo_root}/go" \
+		rg --fixed-strings --quiet --glob '!*_test.go' -- "\"${metric}\"" "${go_root}" \
 			|| die "alert references a metric that does not exist in go/: ${metric} (${rule_file##*/})"
 	done < <(ruby -r yaml -e '
 		doc = YAML.load_file(ARGV.fetch(0))

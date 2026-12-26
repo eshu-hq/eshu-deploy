@@ -33,6 +33,14 @@ contracts, runtime health semantics, or operator runbooks. Metric names live in
   it the rule would fire on one window. Subquery steps align to hour boundaries,
   so firing and resolving can lag by up to W. Change K or W in the rule and the
   test together.
+  Both hosted ops files also carry `EshuHostedSourceConsultLatencyHigh`
+  (#13183): the `p95-100ms` consult-cost alert on
+  `eshu_dp_reducer_admission_source_consult_duration_seconds_bucket` (`> 0.1`
+  over a 5m rate window for 10m, grouped by `service_name`, `source_system`,
+  `collector_kind`, and `le`). The rule stays inert while
+  `ESHU_SOURCE_BACKPRESSURE_*` is unset because disabled consult legs emit no
+  samples. `go/internal/runtime/hosted_ops_source_consult_alert_test.go` pins
+  the expression and metadata in both files.
 - `graph-orphan-prometheus-rule.yaml` wraps the graph orphan and gauge
   snapshot staleness alerts for Prometheus Operator environments.
 - `id-anchor-census-prometheus-rule.yaml` wraps the id-anchor census alerts
