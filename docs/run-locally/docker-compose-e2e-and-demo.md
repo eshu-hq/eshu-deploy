@@ -132,12 +132,15 @@ revival follow-up (linked from the removal evidence doc) lands.
 ## Remote Collector E2E Stack
 
 Use `docker-compose.remote-e2e.yaml` on a VPN-attached or account-local test
-machine for the default runtime plus claim-driven Terraform state, OCI
-registry, package registry, provider security alerts, vulnerability
-intelligence, scanner-worker, AWS cloud, and optional Confluence, Jira, and
-PagerDuty collectors. Add `docker-compose.remote-e2e.observability.yaml` for
-optional Grafana, Prometheus/Mimir, Loki, and Tempo workers. The stack is
-standalone and defaults the Compose project to `eshu-remote-e2e`.
+machine for the default runtime plus the satellite-backed
+`collector-vulnerability-intelligence` worker (the 11 legacy in-tree monolith
+collector/scanner services and their preflights were retired in
+`eshu-hq/eshu-deploy#111` after those binaries were removed from
+`ghcr.io/eshu-hq/eshu`). Add `docker-compose.remote-e2e.observability.yaml`
+for the optional satellite-backed Loki and Tempo workers (`--profile loki`,
+`--profile tempo`; the legacy monolith Grafana and Prometheus/Mimir services
+were likewise retired). The stack is standalone and defaults the Compose
+project to `eshu-remote-e2e`.
 The root file is the stable operator entrypoint; it includes foundation,
 runtime/collector, and seed fragments that own the service groups.
 The `collector-vulnerability-intelligence` service runs the component-extension
@@ -151,16 +154,10 @@ Run `scripts/verify-compose-helm-runtime-parity.sh` before treating Compose and
 Helm deployment evidence as aligned. The verifier checks this stack against the
 static service-contract shape in
 [Runtime Parity Matrix](../kubernetes/runtime-parity-matrix.md).
-Its package-registry and vulnerability-intelligence derived target planners run
-with `planning_mode=single_pass` so representative proofs stay bounded by the
+Its vulnerability-intelligence derived target planner runs with
+`planning_mode=single_pass` so representative proofs stay bounded by the
 configured derived target budget instead of rotating through a new owned-package
 slice on every coordinator reconcile bucket.
-The scanner-worker service accepts the same
-`ESHU_COLLECTOR_INSTANCES_JSON` analyzer configuration as Helm. For
-`sbom_generation`, keep `sbom_targets[].root_path` runtime-local and private;
-Compose proofs should report target count, fact count, CPU, memory, queue
-state, retries, dead letters, and pprof availability rather than raw repository
-paths.
 The remote proof profile also overrides the code-call sidecar defaults with
 `ESHU_CODE_CALL_PROJECTION_PARTITION_COUNT=4` and
 `ESHU_CODE_CALL_PROJECTION_WORKERS=2` so full-corpus CALLS materialization
@@ -205,23 +202,18 @@ ports to `127.0.0.1`; pair it with
 collector overlay is enabled. Keep profiler access private and use it only for
 focused proof runs.
 
-Jira, PagerDuty, Grafana, Prometheus/Mimir, Loki, and Tempo are disabled by
-default and render only when their explicit profile is selected with a private
-env file and, for the observability collectors, the observability overlay.
-The observability overlay runs a one-shot preflight before each Grafana,
-Prometheus/Mimir, Loki, or Tempo worker. Selecting one of those profiles without
-the matching `ESHU_REMOTE_E2E_*_ENABLED=true` flag or required private target
-configuration fails the preflight once instead of restart-looping the disabled
-collector binary.
-Their disabled
-registrations can keep blank private target fields and the claim-capable flag,
-so preserved-volume restarts do not need placeholder provider values.
-The Jira registration uses `jql_env` for `ESHU_JIRA_JQL`; keep private JQL in
-the env file so spaces, quotes, and operators are not interpolated into the
-collector instance JSON.
-Missing rendered services remain
-`skipped` proof rows; rendered services with zero source facts fail the hosted
-collector proof.
+Loki and Tempo are disabled by default and render only when their explicit
+profile (`--profile loki` or `--profile tempo`) is selected with a private env
+file and the observability overlay.
+The observability overlay runs a one-shot preflight before each Loki or Tempo
+worker. Selecting one of those profiles without the matching
+`ESHU_REMOTE_E2E_*_ENABLED=true` flag or required private target configuration
+fails the preflight once instead of restart-looping the disabled worker.
+Their disabled registrations can keep blank private target fields and the
+claim-capable flag, so preserved-volume restarts do not need placeholder
+provider values.
+Missing rendered services remain `skipped` proof rows; rendered services with
+zero source facts fail the hosted collector proof.
 
 ## Demo Stack
 

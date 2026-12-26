@@ -75,14 +75,6 @@ Empty when neither an external claimPlaneURL nor in-chart workflowClaimPlane is 
 {{- end -}}
 {{- end -}}
 
-{{- define "eshu.renderClaimPlaneURLEnv" -}}
-{{- $url := include "eshu.workflowClaimPlaneURL" . -}}
-{{- if ne $url "" }}
-- name: ESHU_WORKFLOW_CLAIM_PLANE_URL
-  value: {{ $url | quote }}
-{{- end -}}
-{{- end -}}
-
 {{/*
 Renders claim-plane cutover env vars for collector-component-extension workers
 whose producer ID and version are statically pinned in values.

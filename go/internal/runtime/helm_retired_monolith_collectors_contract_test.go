@@ -5,8 +5,10 @@ package runtime
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -200,18 +202,7 @@ func TestHelmRetiredMonolithCollectorsFailClosedAndDisabledCompat(t *testing.T) 
 		var b strings.Builder
 		b.WriteString("observability:\n  prometheus:\n    enabled: true\n    serviceMonitor:\n      enabled: true\n")
 		for _, retired := range retiredMonolithCollectors {
-			b.WriteString(retired.valuesKey)
-			b.WriteString(":\n")
-			b.WriteString("  enabled: false\n")
-			b.WriteString("  replicas: 1\n")
-			b.WriteString("  instanceId: legacy-")
-			b.WriteString(retired.nameSuffix)
-			b.WriteString("\n")
-			b.WriteString("  pollInterval: 10s\n")
-			b.WriteString("  claimLeaseTTL: 60s\n")
-			b.WriteString("  heartbeatInterval: 15s\n")
-			b.WriteString("  secretName: legacy-credentials\n")
-			b.WriteString("  targets: []\n")
+			fmt.Fprintf(&b, "%s:\n  enabled: false\n  replicas: 1\n  instanceId: legacy-%s\n  pollInterval: 10s\n  claimLeaseTTL: 60s\n  heartbeatInterval: 15s\n  secretName: legacy-credentials\n  targets: []\n", retired.valuesKey, retired.nameSuffix)
 		}
 		valuesFile := filepath.Join(t.TempDir(), "legacy-disabled-collectors.values.yaml")
 		if err := os.WriteFile(valuesFile, []byte(b.String()), 0o600); err != nil {
@@ -404,7 +395,6 @@ vulnerabilityIntelligenceCollector:
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-
 			manifests := renderHelmChart(t, tc.args...)
 			checkedEshuContainers := 0
 			for _, m := range manifests {
@@ -412,9 +402,8 @@ vulnerabilityIntelligenceCollector:
 				if podSpec == nil {
 					continue
 				}
-				kind := helmString(m["kind"])
-				name := helmString(helmMap(m["metadata"])["name"])
-				containers := append(helmMapSlice(podSpec["initContainers"]), helmMapSlice(podSpec["containers"])...)
+				kind, name := helmString(m["kind"]), helmString(helmMap(m["metadata"])["name"])
+				containers := slices.Concat(helmMapSlice(podSpec["initContainers"]), helmMapSlice(podSpec["containers"]))
 				for _, c := range containers {
 					image := helmString(c["image"])
 					if !isEshuCoreImage(image) {
@@ -422,12 +411,18 @@ vulnerabilityIntelligenceCollector:
 					}
 					checkedEshuContainers++
 					cmd := helmStringSlice(c["command"])
-					if len(cmd) == 0 {
-						continue
+					if len(cmd) > 0 {
+						if bin, ok := extractEshuBinaryName(cmd[0]); ok {
+							if _, allowed := eshuImageBinaryAllowlist[bin]; !allowed {
+								t.Errorf("%s/%s container %s runs non-allowlisted binary %q (command[0]=%q, image=%q)", kind, name, helmString(c["name"]), bin, cmd[0], image)
+							}
+						}
 					}
-					if bin, ok := extractEshuBinaryName(cmd[0]); ok {
-						if _, allowed := eshuImageBinaryAllowlist[bin]; !allowed {
-							t.Errorf("%s/%s container %s runs non-allowlisted binary %q (command[0]=%q, image=%q)", kind, name, helmString(c["name"]), bin, cmd[0], image)
+					for _, tok := range slices.Concat(cmd, helmStringSlice(c["args"])) {
+						for _, match := range composeUsrLocalBinEshuRE.FindAllStringSubmatch(tok, -1) {
+							if _, allowed := eshuImageBinaryAllowlist[match[1]]; !allowed {
+								t.Errorf("%s/%s container %s references non-allowlisted binary %q in %q (image=%q)", kind, name, helmString(c["name"]), match[1], tok, image)
+							}
 						}
 					}
 				}
