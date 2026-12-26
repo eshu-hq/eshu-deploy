@@ -91,6 +91,26 @@ cp "${repo_root}/observability/hosted-operations-alerts.yaml" "${bad_consult_thr
 perl -0pi -e 's/eshu_dp_reducer_admission_source_consult_duration_seconds_bucket\[5m\]\)\)\) > 0\.1/eshu_dp_reducer_admission_source_consult_duration_seconds_bucket[5m]))) > 0.5/' "${bad_consult_threshold_alerts}"
 expect_fail bad_consult_threshold_alerts "p95-100ms consult-cost alert" --alerts "${bad_consult_threshold_alerts}"
 
+# Mutate both files identically to verify shape (not merely dual-file parity)
+# rejects grouping drift and rate-window drift.
+bad_consult_group_alerts="${tmp_dir}/bad-consult-group-alerts.yaml"
+bad_consult_group_rule="${tmp_dir}/bad-consult-group-rule.yaml"
+cp "${repo_root}/observability/hosted-operations-alerts.yaml" "${bad_consult_group_alerts}"
+cp "${repo_root}/observability/hosted-operations-prometheus-rule.yaml" "${bad_consult_group_rule}"
+perl -0pi -e 's/sum by \(service_name, source_system, collector_kind, le\)/sum by (service_name, le)/' \
+	"${bad_consult_group_alerts}" "${bad_consult_group_rule}"
+expect_fail bad_consult_group "p95-100ms consult-cost alert" \
+	--alerts "${bad_consult_group_alerts}" --prometheus-rule "${bad_consult_group_rule}"
+
+bad_consult_window_alerts="${tmp_dir}/bad-consult-window-alerts.yaml"
+bad_consult_window_rule="${tmp_dir}/bad-consult-window-rule.yaml"
+cp "${repo_root}/observability/hosted-operations-alerts.yaml" "${bad_consult_window_alerts}"
+cp "${repo_root}/observability/hosted-operations-prometheus-rule.yaml" "${bad_consult_window_rule}"
+perl -0pi -e 's/eshu_dp_reducer_admission_source_consult_duration_seconds_bucket\[5m\]/eshu_dp_reducer_admission_source_consult_duration_seconds_bucket[15m]/' \
+	"${bad_consult_window_alerts}" "${bad_consult_window_rule}"
+expect_fail bad_consult_window "p95-100ms consult-cost alert" \
+	--alerts "${bad_consult_window_alerts}" --prometheus-rule "${bad_consult_window_rule}"
+
 bad_consult_metric_go="${tmp_dir}/bad-consult-go"
 mkdir -p "${bad_consult_metric_go}/internal/telemetry"
 cat >"${bad_consult_metric_go}/internal/telemetry/instruments.go" <<'EOF'

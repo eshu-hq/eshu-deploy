@@ -194,7 +194,7 @@ ruby -r yaml -e '
 	  end
 	end
 
-	pattern = /\Ahistogram_quantile\(0\.95,\s*sum by \((?:[^)]*\ble\b[^)]*)\)\s*\(rate\(eshu_dp_reducer_admission_source_consult_duration_seconds_bucket\[\d+[smhd]\]\)\)\)\s*>\s*0\.1\z/
+	pattern = /\Ahistogram_quantile\(0\.95,\s*sum by \(service_name,\s*source_system,\s*collector_kind,\s*le\)\s*\(rate\(eshu_dp_reducer_admission_source_consult_duration_seconds_bucket\[5m\]\)\)\)\s*>\s*0\.1\z/
 	exprs = ARGV.map do |path|
 	  rule = rule_list(YAML.load_file(path)).find { |r| r["alert"] == "EshuHostedSourceConsultLatencyHigh" }
 	  raise "missing EshuHostedSourceConsultLatencyHigh in #{path}" unless rule
