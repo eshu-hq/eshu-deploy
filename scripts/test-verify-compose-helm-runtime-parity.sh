@@ -101,7 +101,7 @@ if ESHU_FAKE_PARITY_MISSING_REMOTE=1 PATH="${repo}/_bin:${PATH}" "${gate}" --rep
     printf 'expected verifier to fail when a required remote collector is missing\n' >&2
     exit 1
 fi
-rg --quiet 'missing profile-expanded remote Compose service: collector-jira' "${repo}/fail.err" \
+rg --quiet 'missing remote Compose service: collector-vulnerability-intelligence' "${repo}/fail.err" \
     || { printf 'missing remote collector failure was not reported\n' >&2; exit 1; }
 
 printf 'Compose-to-Helm runtime parity tests passed\n'

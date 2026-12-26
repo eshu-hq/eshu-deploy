@@ -15,9 +15,7 @@ The verifier renders:
 
 - `docker-compose.yaml`;
 - `docker-compose.remote-e2e.yaml`;
-- remote E2E profile collectors for Confluence, Jira, and PagerDuty;
-- remote E2E observability collectors for Grafana, Prometheus/Mimir, Loki, and
-  Tempo;
+- remote E2E observability collectors for Loki and Tempo (`--profile loki --profile tempo`);
 - `helm/eshu` with Prometheus `ServiceMonitor` resources enabled.
 
 It fails when required services are missing, critical Postgres or graph
@@ -42,26 +40,17 @@ workloads stop rendering, or enabled Helm collector families lose
 
 ## Hosted Collector Contracts
 
+In-tree monolith collector templates and remote-E2E monolith services were
+retired (`eshu-hq/eshu-deploy#111`) after those binaries were removed from
+`ghcr.io/eshu-hq/eshu`. All remaining hosted collectors run through the
+component-extension worker over digest-pinned satellite images.
+
 | Collector family | Remote E2E service | Helm component | Static parity contract |
 | --- | --- | --- | --- |
-| Confluence | `collector-confluence` profile | `confluence-collector` | Health, readiness, metrics, and `ServiceMonitor` template coverage when enabled. |
-| OCI registry | `collector-oci-registry` | `oci-registry-collector` | Health, readiness, metrics, explicit target values, and workflow claim compatibility. |
-| Terraform state | `collector-terraform-state` | `terraform-state-collector` | Claim-driven runtime with redaction key references and active coordinator. |
-| AWS cloud | `collector-aws-cloud` | `aws-cloud-collector` | Claim-driven runtime with scoped account and region targets. |
-| GCP cloud | not in base remote E2E | `gcp-cloud-collector` | Helm template coverage for explicit claimed-live mode, read-only redaction Secret mount, and ServiceMonitor coverage; the scoped security smoke is complete, while deployed-shape promotion proof remains gated by the canonical collector contract. |
-| Package registry | `collector-package-registry` | `package-registry-collector` | Bounded target or derived owned-package mode with metrics coverage. |
-| SBOM attestation | `collector-sbom-attestation` | `sbom-attestation-collector` | Claim-driven SBOM/attestation source facts only. |
-| Security alerts | `collector-security-alerts` | `security-alert-collector` | Provider access preflight plus claim-driven worker runtime. |
-| CI/CD runs | not in base remote E2E | `cicd-run-collector` | Helm template coverage; live provider proof belongs in a scoped collector run. |
-| PagerDuty | `collector-pagerduty` profile | `pagerduty-collector` | Profile-expanded remote proof plus charted claim-driven runtime. |
-| Jira | `collector-jira` profile | `jira-collector` | Profile-expanded remote proof plus charted claim-driven runtime. |
-| Grafana | `collector-grafana` observability profile | `grafana-collector` | Observability overlay proof plus charted metrics coverage. |
-| Prometheus/Mimir | `collector-prometheus-mimir` observability profile | `prometheus-mimir-collector` | Observability overlay proof plus charted metrics coverage. |
-| Loki | `collector-loki` observability profile | `loki-collector` | Observability overlay proof plus charted metrics coverage. |
-| Tempo | `collector-tempo` observability profile | `tempo-collector` | Observability overlay proof plus charted metrics coverage. |
-| Scanner worker | `scanner-worker` | `scanner-worker` | Isolated claim-driven worker; do not move scanner work into reducer lanes. |
-| Vulnerability intelligence | `collector-vulnerability-intelligence`, after its `-seed` and `-reconcile` one-shots | `vulnerability-intelligence-collector`, with seed and reconcile init containers | Host image runs the component-extension worker over the digest-pinned satellite. Claim-driven vulnerability source facts, queue state, and metrics coverage. |
-| Component extension | `component-extension-collector` profile | `component-extension-collector` | Trusted registry-backed extension host with health, readiness, metrics, NetworkPolicy, PDB, and `ServiceMonitor` template coverage when enabled. |
+| Loki | `collector-loki` observability profile, after `-seed`, `-reconcile`, and `-preflight` | `loki-collector`, with seed and reconcile init containers | Host image runs `eshu-collector-component-extension` over the digest-pinned Loki satellite; observability overlay proof plus charted metrics and `ServiceMonitor` coverage. |
+| Tempo | `collector-tempo` observability profile, after `-seed`, `-reconcile`, and `-preflight` | `tempo-collector`, with seed and reconcile init containers | Host image runs `eshu-collector-component-extension` over the digest-pinned Tempo satellite; observability overlay proof plus charted metrics and `ServiceMonitor` coverage. |
+| Vulnerability intelligence | `collector-vulnerability-intelligence`, after its `-seed` and `-reconcile` one-shots | `vulnerability-intelligence-collector`, with seed and reconcile init containers | Host image runs `eshu-collector-component-extension` over the digest-pinned satellite. Claim-driven vulnerability source facts, queue state, and metrics coverage. |
+| Component extension (all other extracted collectors & scanners) | `component-extension-collector` profile / overlays | `component-extension-collector` (`componentExtensionCollector.activations` or mounted registry) | Trusted registry-backed extension host with health, readiness, metrics, NetworkPolicy, PDB, and `ServiceMonitor` template coverage when enabled (see [Run An Extracted Collector](run-an-extracted-collector.md) and `helm/eshu/ci/scanner-activations.values.yaml`). |
 
 ## Intentional Differences
 

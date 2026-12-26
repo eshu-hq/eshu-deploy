@@ -49,35 +49,6 @@ services:
     command:
       - /bin/sh /usr/local/bin/remote-e2e-corpus-preflight.sh
 
-  remote-e2e-scanner-sbom-preflight:
-    image: alpine:3.21
-    environment:
-      ESHU_SCANNER_WORKER_SBOM_HOST_ROOT: ${ESHU_SCANNER_WORKER_SBOM_HOST_ROOT:-./tests/fixtures/ecosystems}
-      ESHU_SCANNER_WORKER_SBOM_MOUNTED_ROOT: /scanner-fixtures
-      ESHU_SCANNER_WORKER_SBOM_MIN_CANDIDATES: ${ESHU_SCANNER_WORKER_SBOM_MIN_CANDIDATES:-1}
-    volumes:
-      - ${ESHU_SCANNER_WORKER_SBOM_HOST_ROOT:-./tests/fixtures/ecosystems}:/scanner-fixtures:ro
-      - ./scripts/remote-e2e-scanner-sbom-preflight.sh:/usr/local/bin/remote-e2e-scanner-sbom-preflight.sh:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - /bin/sh /usr/local/bin/remote-e2e-scanner-sbom-preflight.sh
-
-  sbom-attestation-fixture:
-    image: python:3.13-alpine
-    restart: on-failure
-    volumes:
-      - ./go/internal/collector/sbom/document/testdata:/fixtures:ro
-    command: ["python", "-m", "http.server", "8080", "--directory", "/fixtures"]
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8080/cyclonedx_image_subject.json', timeout=5).read(1)"
-      interval: 15s
-      timeout: 5s
-      retries: 10
-
   db-migrate:
     extends:
       file: docker-compose.yaml

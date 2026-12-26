@@ -4,175 +4,7 @@
 {{- include "eshu.validate.webhookSatellite" . -}}
 {{- include "eshu.validate.resolutionEngine" . -}}
 {{- include "eshu.validate.ssmHostInventory" . -}}
-{{- if .Values.awsCloudCollector.enabled -}}
-{{- if not .Values.awsCloudCollector.instanceId -}}
-{{- fail "awsCloudCollector.instanceId is required when awsCloudCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.awsCloudCollector.collectorInstances -}}
-{{- fail "awsCloudCollector.collectorInstances must contain at least one instance when awsCloudCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.kubernetesLiveCollector.enabled -}}
-{{- if not .Values.kubernetesLiveCollector.instanceId -}}
-{{- fail "kubernetesLiveCollector.instanceId is required when kubernetesLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.kubernetesLiveCollector.clusters -}}
-{{- fail "kubernetesLiveCollector.clusters must contain at least one cluster when kubernetesLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- range $i, $cluster := .Values.kubernetesLiveCollector.clusters -}}
-{{- if not $cluster.cluster_id -}}
-{{- fail "kubernetesLiveCollector.clusters entries require cluster_id" -}}
-{{- end -}}
-{{- if not $cluster.auth_mode -}}
-{{- fail "kubernetesLiveCollector.clusters entries require auth_mode (in_cluster or kubeconfig)" -}}
-{{- end -}}
-{{- if and (eq $cluster.auth_mode "kubeconfig") (not $cluster.kubeconfig_path) -}}
-{{- fail "kubernetesLiveCollector.clusters kubeconfig auth_mode requires kubeconfig_path" -}}
-{{- end -}}
-{{- end -}}
-{{- $inClusterTarget := false -}}
-{{- range .Values.kubernetesLiveCollector.clusters -}}
-{{- if eq (default "" .auth_mode) "in_cluster" -}}
-{{- $inClusterTarget = true -}}
-{{- end -}}
-{{- end -}}
-{{- if and .Values.kubernetesLiveCollector.rbac.create (not $inClusterTarget) -}}
-{{- fail "kubernetesLiveCollector.rbac.create=true requires at least one cluster with auth_mode=in_cluster; set kubernetesLiveCollector.rbac.create=false for kubeconfig-only targets" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.vaultLiveCollector.enabled -}}
-{{- if not .Values.vaultLiveCollector.instanceId -}}
-{{- fail "vaultLiveCollector.instanceId is required when vaultLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.vaultLiveCollector.collectorInstances -}}
-{{- fail "vaultLiveCollector.collectorInstances must contain at least one instance when vaultLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- $vaultLiveLocalMatch := false -}}
-{{- range .Values.vaultLiveCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "vault_live") (eq (default "" .instance_id) $.Values.vaultLiveCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $vaultLiveLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $vaultLiveLocalMatch -}}
-{{- fail "vaultLiveCollector.collectorInstances must contain an enabled claim-driven vault_live instance matching vaultLiveCollector.instanceId" -}}
-{{- end -}}
-{{- if not .Values.vaultLiveCollector.redaction.secretName -}}
-{{- fail "vaultLiveCollector.redaction.secretName is required when vaultLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.vaultLiveCollector.redaction.keyKey -}}
-{{- fail "vaultLiveCollector.redaction.keyKey is required when vaultLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.packageRegistryCollector.enabled -}}
-{{- if not .Values.packageRegistryCollector.instanceId -}}
-{{- fail "packageRegistryCollector.instanceId is required when packageRegistryCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.packageRegistryCollector.collectorInstances -}}
-{{- fail "packageRegistryCollector.collectorInstances must contain at least one instance when packageRegistryCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.sbomAttestationCollector.enabled -}}
-{{- if not .Values.sbomAttestationCollector.instanceId -}}
-{{- fail "sbomAttestationCollector.instanceId is required when sbomAttestationCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.sbomAttestationCollector.collectorInstances -}}
-{{- fail "sbomAttestationCollector.collectorInstances must contain at least one instance when sbomAttestationCollector.enabled=true" -}}
-{{- end -}}
-{{- $sbomLocalMatch := false -}}
-{{- range .Values.sbomAttestationCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "sbom_attestation") (eq (default "" .instance_id) $.Values.sbomAttestationCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $sbomLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $sbomLocalMatch -}}
-{{- fail "sbomAttestationCollector.collectorInstances must contain an enabled claim-driven sbom_attestation instance matching sbomAttestationCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.securityAlertCollector.enabled -}}
-{{- if not .Values.securityAlertCollector.instanceId -}}
-{{- fail "securityAlertCollector.instanceId is required when securityAlertCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.securityAlertCollector.collectorInstances -}}
-{{- fail "securityAlertCollector.collectorInstances must contain at least one instance when securityAlertCollector.enabled=true" -}}
-{{- end -}}
-{{- $securityAlertLocalMatch := false -}}
-{{- range .Values.securityAlertCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "security_alert") (eq (default "" .instance_id) $.Values.securityAlertCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $securityAlertLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $securityAlertLocalMatch -}}
-{{- fail "securityAlertCollector.collectorInstances must contain an enabled claim-driven security_alert instance matching securityAlertCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.cicdRunCollector.enabled -}}
-{{- if not .Values.cicdRunCollector.instanceId -}}
-{{- fail "cicdRunCollector.instanceId is required when cicdRunCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.cicdRunCollector.collectorInstances -}}
-{{- fail "cicdRunCollector.collectorInstances must contain at least one instance when cicdRunCollector.enabled=true" -}}
-{{- end -}}
-{{- $cicdRunLocalMatch := false -}}
-{{- range .Values.cicdRunCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "ci_cd_run") (eq (default "" .instance_id) $.Values.cicdRunCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $cicdRunLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $cicdRunLocalMatch -}}
-{{- fail "cicdRunCollector.collectorInstances must contain an enabled claim-driven ci_cd_run instance matching cicdRunCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.pagerDutyCollector.enabled -}}
-{{- if not .Values.pagerDutyCollector.instanceId -}}
-{{- fail "pagerDutyCollector.instanceId is required when pagerDutyCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.pagerDutyCollector.collectorInstances -}}
-{{- fail "pagerDutyCollector.collectorInstances must contain at least one instance when pagerDutyCollector.enabled=true" -}}
-{{- end -}}
-{{- $pagerDutyLocalMatch := false -}}
-{{- range .Values.pagerDutyCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "pagerduty") (eq (default "" .instance_id) $.Values.pagerDutyCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $pagerDutyLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $pagerDutyLocalMatch -}}
-{{- fail "pagerDutyCollector.collectorInstances must contain an enabled claim-driven pagerduty instance matching pagerDutyCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.grafanaCollector.enabled -}}
-{{- if not .Values.grafanaCollector.instanceId -}}
-{{- fail "grafanaCollector.instanceId is required when grafanaCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.grafanaCollector.collectorInstances -}}
-{{- fail "grafanaCollector.collectorInstances must contain at least one instance when grafanaCollector.enabled=true" -}}
-{{- end -}}
-{{- $grafanaLocalMatch := false -}}
-{{- range .Values.grafanaCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "grafana") (eq (default "" .instance_id) $.Values.grafanaCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $grafanaLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $grafanaLocalMatch -}}
-{{- fail "grafanaCollector.collectorInstances must contain an enabled claim-driven grafana instance matching grafanaCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.prometheusMimirCollector.enabled -}}
-{{- if not .Values.prometheusMimirCollector.instanceId -}}
-{{- fail "prometheusMimirCollector.instanceId is required when prometheusMimirCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.prometheusMimirCollector.collectorInstances -}}
-{{- fail "prometheusMimirCollector.collectorInstances must contain at least one instance when prometheusMimirCollector.enabled=true" -}}
-{{- end -}}
-{{- $metricLocalMatch := false -}}
-{{- range .Values.prometheusMimirCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "prometheus_mimir") (eq (default "" .instance_id) $.Values.prometheusMimirCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $metricLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $metricLocalMatch -}}
-{{- fail "prometheusMimirCollector.collectorInstances must contain an enabled claim-driven prometheus_mimir instance matching prometheusMimirCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
+{{- include "eshu.validate.retiredCollectors" . -}}
 {{- if .Values.lokiCollector.enabled -}}
 {{- if not .Values.lokiCollector.instanceId -}}
 {{- fail "lokiCollector.instanceId is required when lokiCollector.enabled=true" -}}
@@ -220,31 +52,6 @@
 {{- if not (regexMatch "^[A-Za-z0-9._/:=@-]+$" (toString $arg)) -}}
 {{- fail (printf "tempoCollector.seed.command entries may only contain letters, digits and ._/:=@-") -}}
 {{- end -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.jiraCollector.enabled -}}
-{{- if not .Values.jiraCollector.instanceId -}}
-{{- fail "jiraCollector.instanceId is required when jiraCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.jiraCollector.collectorInstances -}}
-{{- fail "jiraCollector.collectorInstances must contain at least one instance when jiraCollector.enabled=true" -}}
-{{- end -}}
-{{- $jiraLocalMatch := false -}}
-{{- range .Values.jiraCollector.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "jira") (eq (default "" .instance_id) $.Values.jiraCollector.instanceId) (default false .enabled) (default false .claims_enabled) -}}
-{{- $jiraLocalMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $jiraLocalMatch -}}
-{{- fail "jiraCollector.collectorInstances must contain an enabled claim-driven jira instance matching jiraCollector.instanceId" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.scannerWorker.enabled -}}
-{{- if not .Values.scannerWorker.instanceId -}}
-{{- fail "scannerWorker.instanceId is required when scannerWorker.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.scannerWorker.collectorInstances -}}
-{{- fail "scannerWorker.collectorInstances must contain at least one instance when scannerWorker.enabled=true" -}}
 {{- end -}}
 {{- end -}}
 {{- if .Values.vulnerabilityIntelligenceCollector.enabled -}}
@@ -303,7 +110,7 @@
 {{- include "eshu.validate.componentExtensionLegacyMounts" . -}}
 {{- end -}}
 {{- end -}}
-{{- $claimDrivenCollectorsEnabled := or .Values.terraformStateCollector.enabled .Values.awsCloudCollector.enabled .Values.packageRegistryCollector.enabled .Values.sbomAttestationCollector.enabled .Values.securityAlertCollector.enabled .Values.pagerDutyCollector.enabled .Values.grafanaCollector.enabled .Values.prometheusMimirCollector.enabled .Values.lokiCollector.enabled .Values.tempoCollector.enabled .Values.jiraCollector.enabled .Values.scannerWorker.enabled .Values.vulnerabilityIntelligenceCollector.enabled .Values.vaultLiveCollector.enabled .Values.componentExtensionCollector.enabled -}}
+{{- $claimDrivenCollectorsEnabled := or .Values.lokiCollector.enabled .Values.tempoCollector.enabled .Values.vulnerabilityIntelligenceCollector.enabled .Values.componentExtensionCollector.enabled -}}
 {{- if and $claimDrivenCollectorsEnabled (not .Values.workflowCoordinator.enabled) -}}
 {{- fail "workflowCoordinator.enabled=true is required when claim-driven collectors are enabled" -}}
 {{- end -}}
@@ -334,72 +141,6 @@
 {{- end -}}
 {{- include "eshu.validate.vulnerabilityIntelligenceCollectorActivation" . -}}
 {{- end -}}
-{{- if .Values.sbomAttestationCollector.enabled -}}
-{{- $sbomCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "sbom_attestation") (default false .claims_enabled) (default false .enabled) -}}
-{{- $sbomCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $sbomCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven sbom_attestation instance when sbomAttestationCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.securityAlertCollector.enabled -}}
-{{- $securityAlertCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "security_alert") (default false .claims_enabled) (default false .enabled) -}}
-{{- $securityAlertCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $securityAlertCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven security_alert instance when securityAlertCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.vaultLiveCollector.enabled -}}
-{{- $vaultLiveCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "vault_live") (default false .claims_enabled) (default false .enabled) -}}
-{{- $vaultLiveCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $vaultLiveCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven vault_live instance when vaultLiveCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.pagerDutyCollector.enabled -}}
-{{- $pagerDutyCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "pagerduty") (default false .claims_enabled) (default false .enabled) -}}
-{{- $pagerDutyCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $pagerDutyCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven pagerduty instance when pagerDutyCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.grafanaCollector.enabled -}}
-{{- $grafanaCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "grafana") (default false .claims_enabled) (default false .enabled) -}}
-{{- $grafanaCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $grafanaCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven grafana instance when grafanaCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.prometheusMimirCollector.enabled -}}
-{{- $metricCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "prometheus_mimir") (default false .claims_enabled) (default false .enabled) -}}
-{{- $metricCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $metricCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven prometheus_mimir instance when prometheusMimirCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
 {{- if .Values.lokiCollector.enabled -}}
 {{- $lokiCoordinatorMatch := false -}}
 {{- range .Values.workflowCoordinator.collectorInstances -}}
@@ -420,40 +161,6 @@
 {{- end -}}
 {{- if not $tempoCoordinatorMatch -}}
 {{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven tempo instance when tempoCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.jiraCollector.enabled -}}
-{{- $jiraCoordinatorMatch := false -}}
-{{- range .Values.workflowCoordinator.collectorInstances -}}
-{{- if and (eq (default "" .collector_kind) "jira") (default false .claims_enabled) (default false .enabled) -}}
-{{- $jiraCoordinatorMatch = true -}}
-{{- end -}}
-{{- end -}}
-{{- if not $jiraCoordinatorMatch -}}
-{{- fail "workflowCoordinator.collectorInstances must contain an enabled claim-driven jira instance when jiraCollector.enabled=true" -}}
-{{- end -}}
-{{- end -}}
-{{- if .Values.confluenceCollector.enabled -}}
-{{- if not .Values.confluenceCollector.baseUrl -}}
-{{- fail "confluenceCollector.baseUrl is required when confluenceCollector.enabled=true" -}}
-{{- end -}}
-{{- if and (not .Values.confluenceCollector.spaceId) (not .Values.confluenceCollector.spaceIds) (not .Values.confluenceCollector.rootPageId) -}}
-{{- fail "confluenceCollector requires exactly one of confluenceCollector.spaceId, confluenceCollector.spaceIds, or confluenceCollector.rootPageId" -}}
-{{- end -}}
-{{- if and .Values.confluenceCollector.spaceId .Values.confluenceCollector.rootPageId -}}
-{{- fail "confluenceCollector requires exactly one of confluenceCollector.spaceId, confluenceCollector.spaceIds, or confluenceCollector.rootPageId, not more than one" -}}
-{{- end -}}
-{{- if and .Values.confluenceCollector.spaceId .Values.confluenceCollector.spaceIds -}}
-{{- fail "confluenceCollector requires exactly one of confluenceCollector.spaceId, confluenceCollector.spaceIds, or confluenceCollector.rootPageId, not more than one" -}}
-{{- end -}}
-{{- if and .Values.confluenceCollector.spaceIds .Values.confluenceCollector.rootPageId -}}
-{{- fail "confluenceCollector requires exactly one of confluenceCollector.spaceId, confluenceCollector.spaceIds, or confluenceCollector.rootPageId, not more than one" -}}
-{{- end -}}
-{{- if not .Values.confluenceCollector.credentials.secretName -}}
-{{- fail "confluenceCollector.credentials.secretName is required when confluenceCollector.enabled=true" -}}
-{{- end -}}
-{{- if and (not .Values.confluenceCollector.credentials.bearerTokenKey) (or (not .Values.confluenceCollector.credentials.emailKey) (not .Values.confluenceCollector.credentials.apiTokenKey)) -}}
-{{- fail "confluenceCollector credentials require bearerTokenKey or both emailKey and apiTokenKey" -}}
 {{- end -}}
 {{- end -}}
 {{- include "eshu.validate.workflowSatellite" . -}}

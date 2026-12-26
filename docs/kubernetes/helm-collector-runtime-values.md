@@ -1,55 +1,30 @@
 # Helm Collector And Satellite Runtime Values
 
-Use this page for optional worker, extracted collector, and webhook-satellite
-runtime values: `scannerWorker`, `vulnerabilityIntelligenceCollector`, and
-`webhookSatellite`. For core steady-state runtime values (`schemaBootstrap`,
-`env`, `resolutionEngine`, `repoSync`, `extractedApi`, `podDisruptionBudget`,
-and `ssmHostInventory`), see [Helm Runtime Values](helm-runtime-values.md). For
-high-level collector contracts and render checks, see
+Use this page for optional extracted collector and webhook-satellite runtime
+values: `vulnerabilityIntelligenceCollector`, `webhookSatellite`, and the
+retired `scannerWorker` migration path. For core steady-state runtime values
+(`schemaBootstrap`, `env`, `resolutionEngine`, `repoSync`, `extractedApi`,
+`podDisruptionBudget`, and `ssmHostInventory`), see
+[Helm Runtime Values](helm-runtime-values.md). For high-level collector
+contracts and render checks, see
 [Collector and Webhook Values](helm-collector-and-webhook-values.md).
 
-## Scanner Worker
+## Scanner Worker (Retired)
 
-`scannerWorker.enabled=true` renders a separate `eshu-scanner-worker`
-Deployment for CPU-heavy and memory-heavy security analyzers. It selects one
-claim-capable `scanner_worker` collector instance from
-`scannerWorker.collectorInstances`, applies analyzer resource limits, emits
-source facts only, and leaves user-facing vulnerability findings to reducers.
+The in-tree `scannerWorker` chart block is retired because
+`/usr/local/bin/eshu-scanner-worker` was removed from `ghcr.io/eshu-hq/eshu`.
+Leaving `scannerWorker` unset or `scannerWorker.enabled=false` renders cleanly
+for upgrade compatibility; setting `scannerWorker.enabled=true` fails closed at
+render time.
 
-Defaults: disabled, one replica, `instanceId=scanner-worker-source`,
-`analyzer=source_analysis`, `pollInterval=30s`, `claimLeaseTTL=5m`,
-`heartbeatInterval=55s`, `cpuMillis=4000`, `memoryBytes=4294967296`,
-`timeout=10m`, `maxInputBytes=2147483648`, `maxFiles=250000`, and
-`maxFacts=50000`. Kubernetes defaults request `cpu=1`, `memory=2Gi` and limit
-the pod at `cpu=4`, `memory=4Gi`.
-
-The chart rejects scanner-worker rendering unless the workflow coordinator is
-enabled with active claims:
-
-- `workflowCoordinator.enabled=true`
-- `workflowCoordinator.deploymentMode=active`
-- `workflowCoordinator.claimsEnabled=true`
-
-Use separate scanner-worker releases or values overlays when analyzer classes
-need different CPU, memory, timeout, input-size, file-count, or fact-count
-limits. Do not raise reducer resources to host SBOM generation, image
-unpacking, source analysis, OS package extraction, secret scanning, license
-scanning, or misconfiguration analysis.
-
-Analyzer-specific target configuration lives in
-`scannerWorker.collectorInstances[].configuration`. For
-`analyzer=sbom_generation`, configure `sbom_targets[]` with a bounded
-`scope_id`, runtime-local `root_path`, and optional `subject_digest`. The
-scanner-worker pod reads repository manifests from that root and emits
-`sbom.*` source facts only; reducers still own attachment and vulnerability
-finding truth. Do not put private repository paths in public docs, metrics, or
-failure payloads.
-
-Observability Evidence: the Deployment exposes `/healthz`, `/readyz`,
-`/metrics`, `/admin/status`, and optional private pprof through
-`ESHU_PPROF_ADDR`. Scanner-worker metrics include queue wait, scan duration,
-target count, result count, retry count, dead-letter count, CPU seconds, memory
-bytes, and source facts emitted.
+Run the extracted digest-pinned scanner satellites (`eshu.scanner.image`,
+`eshu.scanner.sbom`, `eshu.scanner.osruntime`, and
+`eshu.scanner.go-reachability`) through
+`componentExtensionCollector.activations`. See
+`helm/eshu/ci/scanner-activations.values.yaml` for a complete four-scanner
+configuration and [Run An Extracted Collector](run-an-extracted-collector.md)
+for the activation contract. Keep scanner workloads isolated from reducer
+Deployments rather than raising reducer CPU or memory limits.
 
 ## Vulnerability Intelligence Collector
 

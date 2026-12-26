@@ -68,11 +68,11 @@ The script installs:
 - owner and API binaries: `eshu`, `eshu-api`, `eshu-mcp-server`
 - indexing and runtime binaries: `eshu-bootstrap-index`, `eshu-ingester`,
   `eshu-reducer`, `eshu-projector`
-- collector binaries: `eshu-collector-git`, `eshu-collector-package-registry`,
-  `eshu-collector-sbom-attestation`, `eshu-collector-pagerduty`,
-  `eshu-collector-gcp-cloud` (workflow coordination moved to the standalone
+- collector binaries: `eshu-collector-git`, `eshu-collector-component-extension`
+  (workflow coordination moved to the standalone
   [`eshu-workflow`](https://github.com/eshu-hq/eshu-workflow) satellite
-  `claim-plane` and `workflow-coordinator` binaries)
+  `claim-plane` and `workflow-coordinator` binaries, and extracted provider
+  collectors ship in their own satellite images)
 - operator helpers: `eshu-bootstrap-data-plane`, `eshu-admin-status`
 
 Set `ESHU_VERSION=<version>` before running the script when you want the

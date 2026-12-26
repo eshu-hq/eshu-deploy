@@ -1,9 +1,9 @@
 # Opt-in observability collector workers for the remote collector E2E stack.
 #
-# Use with docker-compose.remote-e2e.yaml when the proof enables Grafana,
-# Prometheus/Mimir, Loki, or Tempo. The base file keeps the default remote E2E
-# coordinator registrations; this overlay appends disabled-by-default
-# observability registrations and adds the worker services.
+# Use with docker-compose.remote-e2e.yaml when the proof enables Loki or Tempo.
+# The base file keeps the default remote E2E coordinator registrations; this
+# overlay appends disabled-by-default observability registrations and adds the
+# satellite-backed worker services.
 
 x-observability-runtime-env: &observability_runtime_env
   ESHU_GRAPH_BACKEND: nornicdb
@@ -26,7 +26,7 @@ services:
   workflow-coordinator-config:
     environment:
       ESHU_OBSERVABILITY_COLLECTOR_INSTANCES_JSON: |
-        [{"instance_id":"remote-e2e-grafana","collector_kind":"grafana","mode":"continuous","enabled":${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"provider":"grafana","scope_id":"grafana://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_GRAFANA_BASE_URL:-}","token_env":"GRAFANA_TOKEN","resource_limit":${ESHU_GRAFANA_RESOURCE_LIMIT:-25},"stale_after":"${ESHU_GRAFANA_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-prometheus-mimir","collector_kind":"prometheus_mimir","mode":"continuous","enabled":${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"provider":"${ESHU_PROMETHEUS_MIMIR_PROVIDER:-prometheus}","scope_id":"prometheus-mimir://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_PROMETHEUS_MIMIR_BASE_URL:-}","path_prefix":"${ESHU_PROMETHEUS_MIMIR_PATH_PREFIX:-}","token_env":"${ESHU_PROMETHEUS_MIMIR_TOKEN_ENV:-}","tenant_id_env":"${ESHU_PROMETHEUS_MIMIR_TENANT_ID_ENV:-}","resource_limit":${ESHU_PROMETHEUS_MIMIR_RESOURCE_LIMIT:-25},"stale_after":"${ESHU_PROMETHEUS_MIMIR_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-loki","collector_kind":"loki","mode":"continuous","enabled":${ESHU_REMOTE_E2E_LOKI_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"scope_id":"loki://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_LOKI_BASE_URL:-}","path_prefix":"${ESHU_LOKI_PATH_PREFIX:-}","token_env":"${ESHU_LOKI_TOKEN_ENV:-}","tenant_id_env":"${ESHU_LOKI_TENANT_ID_ENV:-}","resource_limit":${ESHU_LOKI_RESOURCE_LIMIT:-25},"label_value_names":${ESHU_LOKI_LABEL_VALUE_NAMES_JSON:-[]},"max_label_values_per_label":${ESHU_LOKI_MAX_LABEL_VALUES_PER_LABEL:-5},"series_matchers":${ESHU_LOKI_SERIES_MATCHERS_JSON:-[]},"stale_after":"${ESHU_LOKI_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_LOKI_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-tempo","collector_kind":"tempo","mode":"continuous","enabled":${ESHU_REMOTE_E2E_TEMPO_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"scope_id":"tempo://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_TEMPO_BASE_URL:-}","path_prefix":"${ESHU_TEMPO_PATH_PREFIX:-}","token_env":"${ESHU_TEMPO_TOKEN_ENV:-}","tenant_id_env":"${ESHU_TEMPO_TENANT_ID_ENV:-}","resource_limit":${ESHU_TEMPO_RESOURCE_LIMIT:-25},"tag_value_names":${ESHU_TEMPO_TAG_VALUE_NAMES_JSON:-[]},"max_tag_values_per_tag":${ESHU_TEMPO_MAX_TAG_VALUES_PER_TAG:-5},"stale_after":"${ESHU_TEMPO_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_TEMPO_ENABLED:-false},"observed_only_hint":true,"freshness_probe_enabled":${ESHU_TEMPO_FRESHNESS_PROBE_ENABLED:-true},"lookback":"${ESHU_TEMPO_LOOKBACK:-2h}"}]}}]
+        [{"instance_id":"remote-e2e-loki","collector_kind":"loki","mode":"continuous","enabled":${ESHU_REMOTE_E2E_LOKI_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"scope_id":"loki://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_LOKI_BASE_URL:-}","path_prefix":"${ESHU_LOKI_PATH_PREFIX:-}","token_env":"${ESHU_LOKI_TOKEN_ENV:-}","tenant_id_env":"${ESHU_LOKI_TENANT_ID_ENV:-}","resource_limit":${ESHU_LOKI_RESOURCE_LIMIT:-25},"label_value_names":${ESHU_LOKI_LABEL_VALUE_NAMES_JSON:-[]},"max_label_values_per_label":${ESHU_LOKI_MAX_LABEL_VALUES_PER_LABEL:-5},"series_matchers":${ESHU_LOKI_SERIES_MATCHERS_JSON:-[]},"stale_after":"${ESHU_LOKI_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_LOKI_ENABLED:-false},"observed_only_hint":true}]}},{"instance_id":"remote-e2e-tempo","collector_kind":"tempo","mode":"continuous","enabled":${ESHU_REMOTE_E2E_TEMPO_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"scope_id":"tempo://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_TEMPO_BASE_URL:-}","path_prefix":"${ESHU_TEMPO_PATH_PREFIX:-}","token_env":"${ESHU_TEMPO_TOKEN_ENV:-}","tenant_id_env":"${ESHU_TEMPO_TENANT_ID_ENV:-}","resource_limit":${ESHU_TEMPO_RESOURCE_LIMIT:-25},"tag_value_names":${ESHU_TEMPO_TAG_VALUE_NAMES_JSON:-[]},"max_tag_values_per_tag":${ESHU_TEMPO_MAX_TAG_VALUES_PER_TAG:-5},"stale_after":"${ESHU_TEMPO_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_TEMPO_ENABLED:-false},"observed_only_hint":true,"freshness_probe_enabled":${ESHU_TEMPO_FRESHNESS_PROBE_ENABLED:-true},"lookback":"${ESHU_TEMPO_LOOKBACK:-2h}"}]}}]
     entrypoint:
       - python3
       - -c
@@ -48,119 +48,6 @@ services:
         out = pathlib.Path("/config/instances.json")
         out.write_text(json.dumps(items, separators=(",", ":")) + "\n", encoding="utf-8")
         out.chmod(0o644)
-
-  collector-grafana:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    profiles:
-      - grafana
-    restart: on-failure
-    command: ["/usr/local/bin/eshu-collector-grafana"]
-    ports:
-      - "${ESHU_COLLECTOR_GRAFANA_METRICS_PORT:-19482}:9464"
-    environment:
-      <<: *observability_runtime_env
-      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
-      ESHU_GRAFANA_COLLECTOR_INSTANCE_ID: remote-e2e-grafana
-      ESHU_GRAFANA_COLLECTOR_OWNER_ID: remote-e2e-grafana-worker
-      ESHU_GRAFANA_COLLECTOR_POLL_INTERVAL: ${ESHU_GRAFANA_COLLECTOR_POLL_INTERVAL:-2s}
-      ESHU_GRAFANA_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_GRAFANA_COLLECTOR_CLAIM_LEASE_TTL:-60s}
-      ESHU_GRAFANA_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_GRAFANA_COLLECTOR_HEARTBEAT_INTERVAL:-10s}
-      ESHU_COLLECTOR_INSTANCES_JSON: |
-        [{"instance_id":"remote-e2e-grafana","collector_kind":"grafana","mode":"continuous","enabled":${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"provider":"grafana","scope_id":"grafana://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_GRAFANA_BASE_URL:-}","token_env":"GRAFANA_TOKEN","resource_limit":${ESHU_GRAFANA_RESOURCE_LIMIT:-25},"stale_after":"${ESHU_GRAFANA_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false},"observed_only_hint":true}]}}]
-      GRAFANA_TOKEN: ${ESHU_GRAFANA_TOKEN:-}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      claim-plane:
-        condition: service_started
-      collector-grafana-preflight:
-        condition: service_completed_successfully
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_started
-
-  collector-grafana-preflight:
-    image: alpine:3.21
-    profiles:
-      - grafana
-    restart: "no"
-    environment:
-      ESHU_OBSERVABILITY_COLLECTOR: grafana
-      ESHU_OBSERVABILITY_ENABLE_ENV: ESHU_REMOTE_E2E_GRAFANA_ENABLED
-      ESHU_OBSERVABILITY_ENABLED: ${ESHU_REMOTE_E2E_GRAFANA_ENABLED:-false}
-      ESHU_OBSERVABILITY_BASE_URL_ENV: ESHU_GRAFANA_BASE_URL
-      ESHU_OBSERVABILITY_BASE_URL: ${ESHU_GRAFANA_BASE_URL:-}
-      ESHU_OBSERVABILITY_TOKEN_ENV: GRAFANA_TOKEN
-      GRAFANA_TOKEN: ${ESHU_GRAFANA_TOKEN:-}
-    volumes:
-      - ./scripts/remote-e2e-observability-preflight.sh:/usr/local/bin/remote-e2e-observability-preflight.sh:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - /bin/sh /usr/local/bin/remote-e2e-observability-preflight.sh
-
-  collector-prometheus-mimir:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    profiles:
-      - prometheus-mimir
-    restart: on-failure
-    command: ["/usr/local/bin/eshu-collector-prometheus-mimir"]
-    ports:
-      - "${ESHU_COLLECTOR_PROMETHEUS_MIMIR_METRICS_PORT:-19483}:9464"
-    environment:
-      <<: *observability_runtime_env
-      ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
-      ESHU_PROMETHEUS_MIMIR_COLLECTOR_INSTANCE_ID: remote-e2e-prometheus-mimir
-      ESHU_PROMETHEUS_MIMIR_COLLECTOR_OWNER_ID: remote-e2e-prometheus-mimir-worker
-      ESHU_PROMETHEUS_MIMIR_COLLECTOR_POLL_INTERVAL: ${ESHU_PROMETHEUS_MIMIR_COLLECTOR_POLL_INTERVAL:-2s}
-      ESHU_PROMETHEUS_MIMIR_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_PROMETHEUS_MIMIR_COLLECTOR_CLAIM_LEASE_TTL:-60s}
-      ESHU_PROMETHEUS_MIMIR_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_PROMETHEUS_MIMIR_COLLECTOR_HEARTBEAT_INTERVAL:-10s}
-      ESHU_COLLECTOR_INSTANCES_JSON: |
-        [{"instance_id":"remote-e2e-prometheus-mimir","collector_kind":"prometheus_mimir","mode":"continuous","enabled":${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false},"claims_enabled":true,"configuration":{"targets":[{"provider":"${ESHU_PROMETHEUS_MIMIR_PROVIDER:-prometheus}","scope_id":"prometheus-mimir://remote-e2e","instance_id":"remote-e2e","base_url":"${ESHU_PROMETHEUS_MIMIR_BASE_URL:-}","path_prefix":"${ESHU_PROMETHEUS_MIMIR_PATH_PREFIX:-}","token_env":"${ESHU_PROMETHEUS_MIMIR_TOKEN_ENV:-}","tenant_id_env":"${ESHU_PROMETHEUS_MIMIR_TENANT_ID_ENV:-}","resource_limit":${ESHU_PROMETHEUS_MIMIR_RESOURCE_LIMIT:-25},"stale_after":"${ESHU_PROMETHEUS_MIMIR_STALE_AFTER:-24h}","enabled":${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false},"observed_only_hint":true}]}}]
-      PROMETHEUS_MIMIR_TOKEN: ${ESHU_PROMETHEUS_MIMIR_TOKEN:-}
-      PROMETHEUS_MIMIR_TENANT_ID: ${ESHU_PROMETHEUS_MIMIR_TENANT_ID:-}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      claim-plane:
-        condition: service_started
-      collector-prometheus-mimir-preflight:
-        condition: service_completed_successfully
-      projector:
-        condition: service_healthy
-      workflow-coordinator:
-        condition: service_started
-
-  collector-prometheus-mimir-preflight:
-    image: alpine:3.21
-    profiles:
-      - prometheus-mimir
-    restart: "no"
-    environment:
-      ESHU_OBSERVABILITY_COLLECTOR: prometheus_mimir
-      ESHU_OBSERVABILITY_ENABLE_ENV: ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED
-      ESHU_OBSERVABILITY_ENABLED: ${ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED:-false}
-      ESHU_OBSERVABILITY_BASE_URL_ENV: ESHU_PROMETHEUS_MIMIR_BASE_URL
-      ESHU_OBSERVABILITY_BASE_URL: ${ESHU_PROMETHEUS_MIMIR_BASE_URL:-}
-      ESHU_OBSERVABILITY_TOKEN_ENV: ${ESHU_PROMETHEUS_MIMIR_TOKEN_ENV:-}
-      ESHU_OBSERVABILITY_TENANT_ID_ENV: ${ESHU_PROMETHEUS_MIMIR_TENANT_ID_ENV:-}
-      PROMETHEUS_MIMIR_TOKEN: ${ESHU_PROMETHEUS_MIMIR_TOKEN:-}
-      PROMETHEUS_MIMIR_TENANT_ID: ${ESHU_PROMETHEUS_MIMIR_TENANT_ID:-}
-    volumes:
-      - ./scripts/remote-e2e-observability-preflight.sh:/usr/local/bin/remote-e2e-observability-preflight.sh:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - /bin/sh /usr/local/bin/remote-e2e-observability-preflight.sh
 
   # One-shot: copy the collector binary and manifest out of the
   # digest-pinned satellite image into the shared component home, mirroring
