@@ -15,8 +15,6 @@ func TestHelmObservabilityCollectorDeployments(t *testing.T) {
 
 	defaultManifests := renderHelmChart(t)
 	for _, name := range []string{
-		"eshu-grafana-collector",
-		"eshu-prometheus-mimir-collector",
 		"eshu-loki-collector",
 		"eshu-tempo-collector",
 	} {
@@ -43,35 +41,6 @@ workflowCoordinator:
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:
-    - instance_id: grafana-primary
-      collector_kind: grafana
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        targets:
-          - provider: grafana
-            scope_id: grafana:prod
-            instance_id: prod
-            base_url: https://grafana.example.test
-            token_env: GRAFANA_TOKEN
-            resource_limit: 25
-            enabled: true
-    - instance_id: metrics-primary
-      collector_kind: prometheus_mimir
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        targets:
-          - provider: mimir
-            scope_id: mimir:prod
-            instance_id: prod
-            base_url: https://mimir.example.test
-            token_env: MIMIR_TOKEN
-            tenant_id_env: MIMIR_TENANT
-            resource_limit: 50
-            enabled: true
     - instance_id: loki-primary
       collector_kind: loki
       mode: continuous
@@ -101,68 +70,8 @@ workflowCoordinator:
             tag_value_names: [resource.service.name]
             freshness_probe_enabled: true
             enabled: true
-grafanaCollector:
-  enabled: true
-  instanceId: grafana-primary
-  pollInterval: 5s
-  claimLeaseTTL: 1m
-  heartbeatInterval: 20s
-  collectorInstances:
-    - instance_id: grafana-primary
-      collector_kind: grafana
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        targets:
-          - provider: grafana
-            scope_id: grafana:prod
-            instance_id: prod
-            base_url: https://grafana.example.test
-            token_env: GRAFANA_TOKEN
-            resource_limit: 25
-            enabled: true
-  extraEnv:
-    - name: GRAFANA_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: observability-credentials
-          key: grafana-token
-prometheusMimirCollector:
-  enabled: true
-  instanceId: metrics-primary
-  pollInterval: 6s
-  claimLeaseTTL: 90s
-  heartbeatInterval: 30s
-  collectorInstances:
-    - instance_id: metrics-primary
-      collector_kind: prometheus_mimir
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        targets:
-          - provider: mimir
-            scope_id: mimir:prod
-            instance_id: prod
-            base_url: https://mimir.example.test
-            token_env: MIMIR_TOKEN
-            tenant_id_env: MIMIR_TENANT
-            resource_limit: 50
-            enabled: true
-  extraEnv:
-    - name: MIMIR_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: observability-credentials
-          key: mimir-token
-    - name: MIMIR_TENANT
-      valueFrom:
-        secretKeyRef:
-          name: observability-credentials
-          key: mimir-tenant
 componentExtensionCollector:
-  allowIds: dev.eshu.collector.loki
+  allowIds: dev.eshu.collector.loki,dev.eshu.collector.tempo
 lokiCollector:
   enabled: true
   instanceId: loki-primary
@@ -204,8 +113,6 @@ lokiCollector:
         secretKeyRef:
           name: observability-credentials
           key: loki-tenant
-componentExtensionCollector:
-  allowIds: dev.eshu.collector.tempo
 tempoCollector:
   enabled: true
   instanceId: tempo-primary
@@ -254,18 +161,6 @@ tempoCollector:
 	}
 
 	manifests := renderHelmChart(t, "-f", valuesPath)
-	assertClaimCollector(t, manifests, "grafana-collector", "eshu-collector-grafana", map[string]string{
-		"ESHU_GRAFANA_COLLECTOR_INSTANCE_ID":        "grafana-primary",
-		"ESHU_GRAFANA_COLLECTOR_POLL_INTERVAL":      "5s",
-		"ESHU_GRAFANA_COLLECTOR_CLAIM_LEASE_TTL":    "1m",
-		"ESHU_GRAFANA_COLLECTOR_HEARTBEAT_INTERVAL": "20s",
-	})
-	assertClaimCollector(t, manifests, "prometheus-mimir-collector", "eshu-collector-prometheus-mimir", map[string]string{
-		"ESHU_PROMETHEUS_MIMIR_COLLECTOR_INSTANCE_ID":        "metrics-primary",
-		"ESHU_PROMETHEUS_MIMIR_COLLECTOR_POLL_INTERVAL":      "6s",
-		"ESHU_PROMETHEUS_MIMIR_COLLECTOR_CLAIM_LEASE_TTL":    "90s",
-		"ESHU_PROMETHEUS_MIMIR_COLLECTOR_HEARTBEAT_INTERVAL": "30s",
-	})
 	assertClaimCollector(t, manifests, "loki-collector", "eshu-collector-component-extension", map[string]string{
 		"ESHU_LOKI_COLLECTOR_INSTANCE_ID":        "loki-primary",
 		"ESHU_LOKI_COLLECTOR_POLL_INTERVAL":      "7s",
@@ -297,25 +192,10 @@ tempoCollector:
 	assertHelmLiteralEnv(t, tempoEnv, "ESHU_COMPONENT_COLLECTOR_SCOPE_KIND", "trace_source")
 	assertHelmLiteralEnv(t, tempoEnv, "ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL", "8s")
 
-	assertHelmValueFromEnv(t, manifests, "grafana-collector", "GRAFANA_TOKEN")
-	assertHelmValueFromEnv(t, manifests, "prometheus-mimir-collector", "MIMIR_TOKEN")
-	assertHelmValueFromEnv(t, manifests, "prometheus-mimir-collector", "MIMIR_TENANT")
 	assertHelmValueFromEnv(t, manifests, "loki-collector", "LOKI_TOKEN")
 	assertHelmValueFromEnv(t, manifests, "loki-collector", "LOKI_TENANT")
 	assertHelmValueFromEnv(t, manifests, "tempo-collector", "TEMPO_TOKEN")
 	assertHelmValueFromEnv(t, manifests, "tempo-collector", "TEMPO_TENANT")
-
-	apiContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "Deployment", "eshu-extracted-api"), "extracted-api")
-	apiEnv := helmEnvByName(apiContainer)
-	assertHelmLiteralEnv(t, apiEnv, "ESHU_PROMETHEUS_MIMIR_COLLECTOR_INSTANCE_ID", "metrics-primary")
-	if value := helmString(apiEnv["ESHU_COLLECTOR_INSTANCES_JSON"]["value"]); !strings.Contains(value, `"collector_kind":"prometheus_mimir"`) {
-		t.Fatalf("extracted-api ESHU_COLLECTOR_INSTANCES_JSON = %q, want prometheus_mimir collector config", value)
-	}
-	for _, name := range []string{"MIMIR_TOKEN", "MIMIR_TENANT"} {
-		if _, ok := apiEnv[name]["valueFrom"]; !ok {
-			t.Fatalf("extracted-api env %s = %#v, want valueFrom for metrics time-series source", name, apiEnv[name])
-		}
-	}
 }
 
 // TestHelmLokiCollectorRequiresDigestPinnedSeedImage proves the loki seed

@@ -81,7 +81,6 @@ spec:
             {{- include "eshu.renderExtractedApiPostgresEnv" . | nindent 12 }}
             {{- include "eshu.renderExtractedApiGraphReadEnv" . | nindent 12 }}
             {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "extracted-api") | nindent 12 }}
-            {{- include "eshu.renderPrometheusMimirTimeSeriesEnv" . | nindent 12 }}
             {{- include "eshu.renderSSMHostInventoryEnv" . | nindent 12 }}
             {{- with (include "eshu.renderAuthSecretEncKeyEnv" .) }}{{ . | nindent 12 }}{{- end }}
             {{- include "eshu.renderEnvMaps" (list .Values.env .Values.extractedApi.env) | nindent 12 }}

@@ -111,8 +111,6 @@ func TestComposeWorkflowCoordinatorConfigRenderer(t *testing.T) {
 		for _, wantID := range []string{
 			"remote-e2e-git",
 			"remote-e2e-vulnerability-intelligence",
-			"remote-e2e-grafana",
-			"remote-e2e-prometheus-mimir",
 			"remote-e2e-loki",
 			"remote-e2e-tempo",
 		} {

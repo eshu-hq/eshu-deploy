@@ -193,8 +193,11 @@ Then configure clients with [Connect MCP](https://github.com/eshu-hq/eshu/blob/m
 ## 8. Add Optional Collectors
 
 Enable optional collectors one family at a time. Claim-driven collectors require
-an active workflow coordinator and collector instances. AWS cloud collection
-uses `awsCloudCollector.serviceAccount.*` for IRSA.
+an active workflow coordinator and digest-pinned satellite activations under
+`componentExtensionCollector.activations` (or the dedicated satellite-backed
+blocks `lokiCollector`, `tempoCollector`, and
+`vulnerabilityIntelligenceCollector`). Provision IRSA for the extracted AWS
+cloud collector satellite using the IAM guide below.
 
 Start with:
 

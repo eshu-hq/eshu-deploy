@@ -74,7 +74,6 @@ require_service_monitor_component() {
 
 default_services="${tmp_dir}/default-services.txt"
 remote_services="${tmp_dir}/remote-services.txt"
-remote_profile_services="${tmp_dir}/remote-profile-services.txt"
 remote_observability_services="${tmp_dir}/remote-observability-services.txt"
 default_config="${tmp_dir}/default-compose.yaml"
 remote_config="${tmp_dir}/remote-compose.yaml"
@@ -84,12 +83,10 @@ docker compose -f "${compose_dir}/docker-compose.yaml" config --services >"${def
 docker compose -f "${compose_dir}/docker-compose.yaml" config >"${default_config}"
 docker compose --env-file .env.remote-e2e.example -f "${compose_dir}/docker-compose.remote-e2e.yaml" config --services >"${remote_services}"
 docker compose --env-file .env.remote-e2e.example -f "${compose_dir}/docker-compose.remote-e2e.yaml" config >"${remote_config}"
-docker compose --env-file .env.remote-e2e.example -f "${compose_dir}/docker-compose.remote-e2e.yaml" \
-    --profile jira --profile pagerduty --profile confluence config --services >"${remote_profile_services}"
 docker compose --env-file .env.remote-e2e.example \
     -f "${compose_dir}/docker-compose.remote-e2e.yaml" \
     -f "${compose_dir}/docker-compose.remote-e2e.observability.yaml" \
-    --profile grafana --profile prometheus-mimir --profile loki --profile tempo \
+    --profile loki --profile tempo \
     config --services >"${remote_observability_services}"
 helm template eshu "${chart_path}" \
     --set observability.prometheus.enabled=true \
@@ -100,17 +97,11 @@ for service in neo4j postgres db-migrate workspace-setup bootstrap-index eshu mc
 done
 
 for service in eshu mcp-server ingester projector resolution-engine claim-plane workflow-coordinator webhook-satellite webhook-intake \
-    collector-terraform-state collector-oci-registry collector-package-registry \
-    collector-sbom-attestation collector-security-alerts collector-vulnerability-intelligence \
-    collector-aws-cloud scanner-worker; do
+    collector-vulnerability-intelligence; do
     require_line "${remote_services}" "${service}" "missing remote Compose service"
 done
 
-for service in collector-confluence collector-jira collector-pagerduty; do
-    require_line "${remote_profile_services}" "${service}" "missing profile-expanded remote Compose service"
-done
-
-for service in collector-grafana collector-prometheus-mimir collector-loki collector-tempo; do
+for service in collector-loki collector-tempo; do
     require_line "${remote_observability_services}" "${service}" "missing observability remote Compose service"
 done
 
@@ -142,10 +133,7 @@ for component in api extracted-api mcp-server ingester resolution-engine; do
     require_pattern "${helm_rendered}" "app.kubernetes.io/component: ${component}" "missing core ServiceMonitor coverage"
 done
 
-for component in confluence-collector oci-registry-collector terraform-state-collector aws-cloud-collector gcp-cloud-collector \
-    package-registry-collector sbom-attestation-collector security-alert-collector cicd-run-collector \
-    pagerduty-collector jira-collector grafana-collector prometheus-mimir-collector loki-collector \
-    tempo-collector scanner-worker vulnerability-intelligence-collector component-extension-collector; do
+for component in loki-collector tempo-collector vulnerability-intelligence-collector component-extension-collector; do
     require_service_monitor_component "${component}"
     require_pattern "${chart_path}/templates" "app.kubernetes.io/component: ${component}" "missing collector component template"
 done
@@ -158,7 +146,6 @@ fi
 printf 'runtime parity verification passed\n'
 printf 'default Compose services: pass\n'
 printf 'remote Compose services: pass\n'
-printf 'profile-expanded remote collectors: pass\n'
 printf 'observability remote collectors: pass\n'
 printf 'critical env wiring: pass\n'
 printf 'health and metrics probes: pass\n'

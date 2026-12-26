@@ -69,13 +69,12 @@ write_values "${conflicting_postgres}" 'contentStore:
   dsnKey: "dsn"'
 expect_fail conflicting_postgres "contentStore.dsn and contentStore.secretName cannot both be set" --values "${conflicting_postgres}"
 
-collector_secret="${tmp_dir}/collector-secret.yaml"
-write_values "${collector_secret}" 'confluenceCollector:
+webhook_secret="${tmp_dir}/webhook-secret.yaml"
+write_values "${webhook_secret}" 'webhookSatellite:
   enabled: true
-  baseUrl: "https://example.invalid"
-  spaceId: "docs"
-  credentials:
+  intake:
+    url: "http://eshu-webhook-intake:8080"
     secretName: ""'
-expect_fail collector_secret "confluenceCollector.credentials.secretName is required" --values "${collector_secret}"
+expect_fail webhook_secret "webhookSatellite.intake.secretName" --values "${webhook_secret}"
 
 printf 'hosted security posture verifier tests passed\n'

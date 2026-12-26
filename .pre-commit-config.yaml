@@ -22,7 +22,10 @@ repos:
         stages: [pre-commit]
       - id: check-yaml
         stages: [pre-commit]
-        args: ["--allow-multiple-documents"]
+        # --unsafe allows Docker Compose !override and !reset custom YAML tags
+        # while still checking YAML syntax; yamllint and docker compose config
+        # validate full semantics.
+        args: ["--allow-multiple-documents", "--unsafe"]
         exclude: '^tests/fixtures/|/testdata/|^testdata/|^templates/|/templates/'
       - id: check-added-large-files
         stages: [pre-commit]

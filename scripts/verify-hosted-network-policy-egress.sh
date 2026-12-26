@@ -121,9 +121,9 @@ abort "restricted egress rendered empty egress for: #{empty.join(", ")}" unless 
 
 case expectation
 when "collector-provider"
-  collector = policies.find { |policy| component(policy) == "confluence-collector" }
-  abort "collector-provider case did not render confluence-collector" unless collector
-  abort "collector-provider egress missing from confluence-collector" unless marker?(collector, "collector-provider")
+  collector = policies.find { |policy| component(policy) == "loki-collector" }
+  abort "collector-provider case did not render loki-collector" unless collector
+  abort "collector-provider egress missing from loki-collector" unless marker?(collector, "collector-provider")
   ["api", "extracted-api"].each do |name|
     target = policies.find { |policy| component(policy) == name }
     abort "collector-provider egress leaked onto #{name}" if target && marker?(target, "collector-provider")
@@ -218,13 +218,49 @@ run_values_case "restricted" "restricted" "" "${restricted_values}"
 
 collector_values="${tmp_dir}/collector.yaml"
 cat >"${collector_values}" <<'YAML'
-confluenceCollector:
+workflowCoordinator:
   enabled: true
-  baseUrl: https://confluence.example.com
-  spaceId: DOCS
-  credentials:
-    secretName: confluence-credentials
-    bearerTokenKey: token
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
+  deploymentMode: active
+  claimsEnabled: true
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.com
+            enabled: true
+componentExtensionCollector:
+  allowIds: dev.eshu.collector.loki
+lokiCollector:
+  enabled: true
+  instanceId: loki-primary
+  componentId: dev.eshu.collector.loki
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
+  host:
+    sourceSystem: loki
+    scope:
+      id: "loki:prod"
+      kind: log_source
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.com
+            enabled: true
 networkPolicy:
   egress:
     mode: restricted
@@ -275,13 +311,46 @@ cat >"${missing_values}" <<'YAML'
 workflowCoordinator:
   enabled: true
   claimPlaneURL: http://eshu-workflow-claim-plane:8080
-confluenceCollector:
+  deploymentMode: active
+  claimsEnabled: true
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.com
+            enabled: true
+componentExtensionCollector:
+  allowIds: dev.eshu.collector.loki
+lokiCollector:
   enabled: true
-  baseUrl: https://confluence.example.com
-  spaceId: DOCS
-  credentials:
-    secretName: confluence-credentials
-    bearerTokenKey: token
+  instanceId: loki-primary
+  componentId: dev.eshu.collector.loki
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
+  host:
+    sourceSystem: loki
+    scope:
+      id: "loki:prod"
+      kind: log_source
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.com
+            enabled: true
 networkPolicy:
   egress:
     mode: restricted
@@ -292,13 +361,49 @@ run_values_case "missing-policy" "restricted" "missing-policy" "${missing_values
 # the class is disabled (provider denial wins over a stale destination).
 denied_values="${tmp_dir}/denied-collector.yaml"
 cat >"${denied_values}" <<'YAML'
-confluenceCollector:
+workflowCoordinator:
   enabled: true
-  baseUrl: https://confluence.example.com
-  spaceId: DOCS
-  credentials:
-    secretName: confluence-credentials
-    bearerTokenKey: token
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
+  deploymentMode: active
+  claimsEnabled: true
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.com
+            enabled: true
+componentExtensionCollector:
+  allowIds: dev.eshu.collector.loki
+lokiCollector:
+  enabled: true
+  instanceId: loki-primary
+  componentId: dev.eshu.collector.loki
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
+  host:
+    sourceSystem: loki
+    scope:
+      id: "loki:prod"
+      kind: log_source
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.com
+            enabled: true
 networkPolicy:
   egress:
     mode: restricted

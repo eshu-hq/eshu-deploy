@@ -3,8 +3,6 @@ set -euo pipefail
 args="$*"
 if [[ "${args}" == *"docker-compose.remote-e2e.observability.yaml"* && "${args}" == *"config --services"* ]]; then
     cat <<'EOF'
-collector-grafana
-collector-prometheus-mimir
 collector-loki
 collector-tempo
 EOF
@@ -21,19 +19,11 @@ claim-plane
 workflow-coordinator
 webhook-satellite
 webhook-intake
-collector-terraform-state
-collector-oci-registry
-collector-package-registry
-collector-sbom-attestation
-collector-security-alerts
-collector-vulnerability-intelligence
-collector-aws-cloud
-scanner-worker
 EOF
     if [ "${ESHU_FAKE_PARITY_MISSING_REMOTE:-0}" = "1" ]; then
         exit 0
     fi
-    printf 'collector-confluence\ncollector-jira\ncollector-pagerduty\n'
+    printf 'collector-vulnerability-intelligence\n'
     exit 0
 fi
 if [[ "${args}" == *"docker-compose.remote-e2e.yaml config"* ]]; then

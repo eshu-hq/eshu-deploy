@@ -251,50 +251,19 @@ guidance belong in the public Kubernetes docs.
   integer multiple of it (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`,
   default `30s`; the chart leaves it unset). See
   `docs/public/deploy/kubernetes/run-an-extracted-collector.md`.
-- `gcpCloudCollector` is off by default. When enabled, it starts only explicit
-  claimed-live mode, requires active workflow claims, mounts the redaction key
-  from a read-only Secret file, and expects read-only GCP credentials from pod
-  identity rather than chart values.
-- `kubernetesLiveCollector` is off by default and is not claim-driven. Each entry
-  in `kubernetesLiveCollector.clusters` declares its own durable `cluster_id` and
-  read-only `auth_mode` (`in_cluster` or `kubeconfig`). For `in_cluster` auth keep
-  `serviceAccount.create=true` and `rbac.create=true` so the chart binds a
-  read-only (`get`, `list`, `watch`) ClusterRole (namespaces, nodes, pods,
-  services, serviceaccounts, persistentvolumeclaims, persistentvolumes,
-  configmaps, deployments, replicasets, statefulsets, daemonsets, jobs,
-  cronjobs, ingresses, networkpolicies, horizontalpodautoscalers,
-  poddisruptionbudgets, roles, rolebindings, clusterroles, clusterrolebindings)
-  to the collector ServiceAccount. The ClusterRole also reads these optional
-  CRDs by default: externalsecrets, secretproviderclasses, gateways,
-  httproutes, grpcroutes, applications, applicationsets, kustomizations, and
-  helmreleases. The `externalSecrets` toggle also grants `get` and `list` (no
-  `watch`) on `secretstores` and `clustersecretstores`, so the collector can
-  resolve each store's provider family. RBAC cannot narrow that grant: `get`
-  and `list` return the full store spec, including auth config and secret
-  references (not secret values). A rule for a CRD that is not
-  installed is inert. Set
-  `kubernetesLiveCollector.rbac.optionalCrds.enabled=false` to drop all of
-  them, or turn off one group (`externalSecrets`, `secretsStoreCsi`,
-  `gatewayApi`, `argocd`, `fluxKustomize`, `fluxHelm`). The default ClusterRole
-  never names core `secrets`. Setting
-  `kubernetesLiveCollector.rbac.allowSecretMetadataList=true` appends read-only
-  `get`, `list`, `watch` on core `secrets`; Kubernetes RBAC cannot limit that
-  grant to metadata, so list and watch return full Secret objects. The RBAC
-  objects render only when at least one
-  configured cluster uses `auth_mode: in_cluster`. For `kubeconfig` auth set
-  `kubernetesLiveCollector.kubeconfig.secretName` to an operator-managed read-only
-  Secret, point each cluster's `kubeconfig_path` at the mount path, and set
-  `rbac.create=false` so kubeconfig-only deployments do not get an unused
-  cluster-wide grant; leaving `rbac.create=true` with no `in_cluster` target fails
-  render.
-- `vaultLiveCollector` is off by default and is claim-driven. When enabled it
-  requires an active workflow coordinator with an enabled claim-driven
-  `vault_live` instance, a `collectorInstances` entry whose `collector_kind` is
-  `vault_live` and whose `instance_id` matches `vaultLiveCollector.instanceId`
-  (otherwise the pod would claim nothing and fail at startup), a read-only
-  `redaction.secretName` Secret, and a read-only Vault token per target supplied
-  through `extraEnv` and referenced by each target's `token_env`. Tokens never
-  appear in the targets JSON.
+- The 16 legacy in-tree monolith collector keys (`awsCloudCollector`,
+  `cicdRunCollector`, `confluenceCollector`, `gcpCloudCollector`,
+  `grafanaCollector`, `jiraCollector`, `kubernetesLiveCollector`,
+  `ociRegistryCollector`, `packageRegistryCollector`, `pagerDutyCollector`,
+  `prometheusMimirCollector`, `sbomAttestationCollector`, `scannerWorker`,
+  `securityAlertCollector`, `terraformStateCollector`, and `vaultLiveCollector`)
+  are retired because their monolith binaries were removed from
+  `ghcr.io/eshu-hq/eshu`. Setting any of them to `enabled: true` fails closed at
+  render time; leaving them unset or `enabled: false` renders cleanly with zero
+  workloads. Migrate extracted collectors and scanners to digest-pinned
+  activations under `componentExtensionCollector.activations` (or use the
+  dedicated satellite-backed blocks `lokiCollector`, `tempoCollector`, and
+  `vulnerabilityIntelligenceCollector`).
 
 ## Verification
 

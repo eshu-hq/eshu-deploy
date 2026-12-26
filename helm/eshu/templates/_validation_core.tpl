@@ -37,7 +37,7 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- $globalOnlyWorkloads := list .Values.schemaBootstrap .Values.awsCloudCollector .Values.cicdRunCollector .Values.componentExtensionCollector .Values.confluenceCollector .Values.gcpCloudCollector .Values.grafanaCollector .Values.jiraCollector .Values.kubernetesLiveCollector .Values.lokiCollector .Values.ociRegistryCollector .Values.packageRegistryCollector .Values.pagerDutyCollector .Values.prometheusMimirCollector .Values.sbomAttestationCollector .Values.securityAlertCollector .Values.tempoCollector .Values.terraformStateCollector .Values.vaultLiveCollector .Values.vulnerabilityIntelligenceCollector .Values.scannerWorker -}}
+{{- $globalOnlyWorkloads := list .Values.schemaBootstrap .Values.componentExtensionCollector .Values.lokiCollector .Values.tempoCollector .Values.vulnerabilityIntelligenceCollector -}}
 {{- range $workload := $globalOnlyWorkloads -}}
 {{- if and $workload.enabled (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv)) "true") -}}
 {{- $nornicdbBackendSelected = true -}}
@@ -109,26 +109,6 @@
 {{- end -}}
 {{- if and .Values.exposure.gateway.enabled (eq .Values.exposure.gateway.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
 {{- fail "exposure.gateway.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
-{{- end -}}
-{{- if and .Values.ociRegistryCollector.enabled (not .Values.ociRegistryCollector.targets) -}}
-{{- fail "ociRegistryCollector.targets must contain at least one target when ociRegistryCollector.enabled=true" -}}
-{{- end -}}
-{{- if .Values.terraformStateCollector.enabled -}}
-{{- if not .Values.terraformStateCollector.instanceId -}}
-{{- fail "terraformStateCollector.instanceId is required when terraformStateCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.terraformStateCollector.collectorInstances -}}
-{{- fail "terraformStateCollector.collectorInstances must contain at least one instance when terraformStateCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.terraformStateCollector.redaction.secretName -}}
-{{- fail "terraformStateCollector.redaction.secretName is required when terraformStateCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.terraformStateCollector.redaction.keyKey -}}
-{{- fail "terraformStateCollector.redaction.keyKey is required when terraformStateCollector.enabled=true" -}}
-{{- end -}}
-{{- if not .Values.terraformStateCollector.redaction.rulesetVersion -}}
-{{- fail "terraformStateCollector.redaction.rulesetVersion is required when terraformStateCollector.enabled=true" -}}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 

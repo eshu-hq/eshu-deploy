@@ -70,40 +70,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-schema-bootstrap" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "eshu.confluenceCollectorFullname" -}}
-{{- printf "%s-confluence-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.ociRegistryCollectorFullname" -}}
-{{- printf "%s-oci-registry-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.terraformStateCollectorFullname" -}}
-{{- printf "%s-terraform-state-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.awsCloudCollectorFullname" -}}
-{{- printf "%s-aws-cloud-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.packageRegistryCollectorFullname" -}}
-{{- printf "%s-package-registry-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.scannerWorkerFullname" -}}
-{{- printf "%s-scanner-worker" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
 {{- define "eshu.vulnerabilityIntelligenceCollectorFullname" -}}
 {{- printf "%s-vulnerability-intelligence-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.kubernetesLiveCollectorFullname" -}}
-{{- printf "%s-kubernetes-live-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.vaultLiveCollectorFullname" -}}
-{{- printf "%s-vault-live-collector" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "eshu.apiMetricsServiceName" -}}
@@ -134,40 +102,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-workflow-coordinator-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "eshu.confluenceCollectorMetricsServiceName" -}}
-{{- printf "%s-confluence-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.ociRegistryCollectorMetricsServiceName" -}}
-{{- printf "%s-oci-registry-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.terraformStateCollectorMetricsServiceName" -}}
-{{- printf "%s-terraform-state-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.awsCloudCollectorMetricsServiceName" -}}
-{{- printf "%s-aws-cloud-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.packageRegistryCollectorMetricsServiceName" -}}
-{{- printf "%s-package-registry-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.scannerWorkerMetricsServiceName" -}}
-{{- printf "%s-scanner-worker-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
 {{- define "eshu.vulnerabilityIntelligenceCollectorMetricsServiceName" -}}
 {{- printf "%s-vulnerability-intelligence-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.kubernetesLiveCollectorMetricsServiceName" -}}
-{{- printf "%s-kubernetes-live-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{- define "eshu.vaultLiveCollectorMetricsServiceName" -}}
-{{- printf "%s-vault-live-collector-metrics" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "eshu.apiSelectorLabels" -}}
@@ -217,49 +153,9 @@ app.kubernetes.io/component: workflow-coordinator
 app.kubernetes.io/component: schema-bootstrap
 {{- end -}}
 
-{{- define "eshu.confluenceCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: confluence-collector
-{{- end -}}
-
-{{- define "eshu.ociRegistryCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: oci-registry-collector
-{{- end -}}
-
-{{- define "eshu.terraformStateCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: terraform-state-collector
-{{- end -}}
-
-{{- define "eshu.awsCloudCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: aws-cloud-collector
-{{- end -}}
-
-{{- define "eshu.packageRegistryCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: package-registry-collector
-{{- end -}}
-
-{{- define "eshu.scannerWorkerSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: scanner-worker
-{{- end -}}
-
 {{- define "eshu.vulnerabilityIntelligenceCollectorSelectorLabels" -}}
 {{- include "eshu.selectorLabels" . }}
 app.kubernetes.io/component: vulnerability-intelligence-collector
-{{- end -}}
-
-{{- define "eshu.kubernetesLiveCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: kubernetes-live-collector
-{{- end -}}
-
-{{- define "eshu.vaultLiveCollectorSelectorLabels" -}}
-{{- include "eshu.selectorLabels" . }}
-app.kubernetes.io/component: vault-live-collector
 {{- end -}}
 
 {{- define "eshu.serviceAccountName" -}}
@@ -267,39 +163,6 @@ app.kubernetes.io/component: vault-live-collector
 {{- default (include "eshu.fullname" .) .Values.serviceAccount.name -}}
 {{- else -}}
 {{- default "default" .Values.serviceAccount.name -}}
-{{- end -}}
-{{- end -}}
-
-{{- define "eshu.awsCloudCollectorServiceAccountName" -}}
-{{- $serviceAccount := default dict .Values.awsCloudCollector.serviceAccount -}}
-{{- if $serviceAccount.name -}}
-{{- $serviceAccount.name -}}
-{{- else if $serviceAccount.create -}}
-{{- include "eshu.awsCloudCollectorFullname" . -}}
-{{- else -}}
-{{- include "eshu.serviceAccountName" . -}}
-{{- end -}}
-{{- end -}}
-
-{{- define "eshu.kubernetesLiveCollectorServiceAccountName" -}}
-{{- $serviceAccount := default dict .Values.kubernetesLiveCollector.serviceAccount -}}
-{{- if $serviceAccount.name -}}
-{{- $serviceAccount.name -}}
-{{- else if $serviceAccount.create -}}
-{{- include "eshu.kubernetesLiveCollectorFullname" . -}}
-{{- else -}}
-{{- include "eshu.serviceAccountName" . -}}
-{{- end -}}
-{{- end -}}
-
-{{- define "eshu.vaultLiveCollectorServiceAccountName" -}}
-{{- $serviceAccount := default dict .Values.vaultLiveCollector.serviceAccount -}}
-{{- if $serviceAccount.name -}}
-{{- $serviceAccount.name -}}
-{{- else if $serviceAccount.create -}}
-{{- include "eshu.vaultLiveCollectorFullname" . -}}
-{{- else -}}
-{{- include "eshu.serviceAccountName" . -}}
 {{- end -}}
 {{- end -}}
 
@@ -392,71 +255,6 @@ app.kubernetes.io/component: vault-live-collector
 {{- end }}
 {{- end -}}
 
-{{- define "eshu.renderConfluenceCollectorEnv" -}}
-- name: ESHU_CONFLUENCE_BASE_URL
-  value: {{ .Values.confluenceCollector.baseUrl | quote }}
-{{- with .Values.confluenceCollector.spaceId }}
-- name: ESHU_CONFLUENCE_SPACE_ID
-  value: {{ . | quote }}
-{{- end }}
-{{- with .Values.confluenceCollector.spaceIds }}
-- name: ESHU_CONFLUENCE_SPACE_IDS
-  value: {{ join "," . | quote }}
-{{- end }}
-{{- with .Values.confluenceCollector.spaceKey }}
-- name: ESHU_CONFLUENCE_SPACE_KEY
-  value: {{ . | quote }}
-{{- end }}
-{{- with .Values.confluenceCollector.rootPageId }}
-- name: ESHU_CONFLUENCE_ROOT_PAGE_ID
-  value: {{ . | quote }}
-{{- end }}
-{{- with .Values.confluenceCollector.pageLimit }}
-- name: ESHU_CONFLUENCE_PAGE_LIMIT
-  value: {{ . | quote }}
-{{- end }}
-{{- with .Values.confluenceCollector.pollInterval }}
-- name: ESHU_CONFLUENCE_POLL_INTERVAL
-  value: {{ . | quote }}
-{{- end }}
-{{- if .Values.confluenceCollector.credentials.bearerTokenKey }}
-- name: ESHU_CONFLUENCE_BEARER_TOKEN
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.confluenceCollector.credentials.secretName }}
-      key: {{ .Values.confluenceCollector.credentials.bearerTokenKey }}
-{{- else }}
-- name: ESHU_CONFLUENCE_EMAIL
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.confluenceCollector.credentials.secretName }}
-      key: {{ .Values.confluenceCollector.credentials.emailKey }}
-- name: ESHU_CONFLUENCE_API_TOKEN
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.confluenceCollector.credentials.secretName }}
-      key: {{ .Values.confluenceCollector.credentials.apiTokenKey }}
-{{- end }}
-{{- end -}}
-
-{{- define "eshu.renderOCIRegistryCollectorEnv" -}}
-{{- include "eshu.renderClaimPlaneURLEnv" . }}
-- name: ESHU_OCI_REGISTRY_COLLECTOR_INSTANCE_ID
-  value: {{ .Values.ociRegistryCollector.instanceId | quote }}
-- name: ESHU_OCI_REGISTRY_POLL_INTERVAL
-  value: {{ .Values.ociRegistryCollector.pollInterval | quote }}
-- name: ESHU_OCI_REGISTRY_TARGETS_JSON
-  value: {{ required "ociRegistryCollector.targets must contain at least one target when ociRegistryCollector.enabled=true" .Values.ociRegistryCollector.targets | toJson | quote }}
-{{- with .Values.ociRegistryCollector.aws.region }}
-- name: AWS_REGION
-  value: {{ . | quote }}
-- name: AWS_DEFAULT_REGION
-  value: {{ . | quote }}
-{{- end }}
-{{- with .Values.ociRegistryCollector.extraEnv }}
-{{ toYaml . }}
-{{- end }}
-{{- end -}}
 {{- define "eshu.renderAuthSecretEncKeyEnv" -}}
 {{- $auth := default dict .Values.auth -}}
 {{- $dek := default dict $auth.secretEncKey -}}

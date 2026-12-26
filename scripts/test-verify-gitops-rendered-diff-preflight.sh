@@ -133,15 +133,19 @@ require_output "${nornicdb_output}" 'schemaBootstrap.useHelmHooks=true requires 
 
 collector_values="${tmp_root}/bad-collector.yaml"
 cat >"${collector_values}" <<'YAML'
-securityAlertCollector:
+vulnerabilityIntelligenceCollector:
   enabled: true
-  instanceId: security-alert-primary
+  instanceId: vulnerability-intelligence-primary
   collectorInstances:
-    - collector_kind: security_alert
-      instance_id: security-alert-primary
-      mode: claim_driven
+    - collector_kind: vulnerability_intelligence
+      instance_id: vulnerability-intelligence-primary
+      mode: continuous
       enabled: true
       claims_enabled: true
+      configuration:
+        targets:
+          - source: cisa_kev
+            scope_id: vuln-intel://cisa/kev
 YAML
 collector_output="${tmp_root}/bad-collector.out"
 expect_fail "${collector_output}" --values "${valid_values}" --values "${collector_values}"

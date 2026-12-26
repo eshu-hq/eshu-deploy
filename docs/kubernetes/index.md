@@ -66,4 +66,5 @@ Unsupported graph backends are not official.
 8. [Collector Cutover Hygiene](collector-cutover-hygiene.md) when migrating
    from legacy in-tree collectors to extracted satellites.
 9. [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
-   when provisioning IRSA and the read-only IAM policy for `awsCloudCollector`.
+   when provisioning IRSA and the read-only IAM policy for the extracted AWS
+   cloud collector satellite.

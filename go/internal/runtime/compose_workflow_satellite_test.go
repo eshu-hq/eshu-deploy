@@ -182,29 +182,13 @@ func TestComposeWorkflowSatelliteWiring(t *testing.T) {
 func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 	t.Parallel()
 
-	t.Run("remote-e2e hosted and component-extension collectors", func(t *testing.T) {
+	t.Run("remote-e2e component-extension collectors", func(t *testing.T) {
 		t.Parallel()
 
 		doc := renderComposeConfig(t,
 			"--env-file", ".env.remote-e2e.example",
 			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
-			"--profile", "pagerduty",
-			"--profile", "jira",
 		)
-		hostedCollectors := []string{
-			"collector-terraform-state",
-			"collector-oci-registry",
-			"collector-package-registry",
-			"collector-sbom-attestation",
-			"collector-security-alerts",
-			"scanner-worker",
-			"collector-aws-cloud",
-			"collector-pagerduty",
-			"collector-jira",
-		}
-		for _, name := range hostedCollectors {
-			assertRenderedClaimPlaneCollector(t, doc, name)
-		}
 		assertRenderedComponentExtensionCutover(
 			t, doc,
 			"collector-vulnerability-intelligence",
@@ -220,14 +204,9 @@ func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 			"--env-file", ".env.remote-e2e.example",
 			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
 			"-f", filepath.Join("compose", "docker-compose.remote-e2e.observability.yaml"),
-			"--profile", "grafana",
-			"--profile", "prometheus-mimir",
 			"--profile", "loki",
 			"--profile", "tempo",
 		)
-		for _, name := range []string{"collector-grafana", "collector-prometheus-mimir"} {
-			assertRenderedClaimPlaneCollector(t, doc, name)
-		}
 		assertRenderedComponentExtensionCutover(t, doc, "collector-loki", "dev.eshu.collector.loki", "0.1.2")
 		assertRenderedComponentExtensionCutover(t, doc, "collector-tempo", "dev.eshu.collector.tempo", "0.1.3")
 	})

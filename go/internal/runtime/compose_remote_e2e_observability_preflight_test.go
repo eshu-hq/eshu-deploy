@@ -21,26 +21,6 @@ func TestRemoteE2EObservabilityComposeGatesCollectorsOnPreflight(t *testing.T) {
 		tenantValueEnvID string
 	}{
 		{
-			collector:     "grafana",
-			enableEnv:     "ESHU_REMOTE_E2E_GRAFANA_ENABLED",
-			baseURLEnv:    "ESHU_GRAFANA_BASE_URL",
-			preflight:     "collector-grafana-preflight",
-			profile:       "grafana",
-			tokenEnvRef:   "GRAFANA_TOKEN",
-			tokenValueEnv: "GRAFANA_TOKEN",
-		},
-		{
-			collector:        "prometheus_mimir",
-			enableEnv:        "ESHU_REMOTE_E2E_PROMETHEUS_MIMIR_ENABLED",
-			baseURLEnv:       "ESHU_PROMETHEUS_MIMIR_BASE_URL",
-			preflight:        "collector-prometheus-mimir-preflight",
-			profile:          "prometheus-mimir",
-			tokenEnvRef:      "${ESHU_PROMETHEUS_MIMIR_TOKEN_ENV:-}",
-			tenantIDEnvRef:   "${ESHU_PROMETHEUS_MIMIR_TENANT_ID_ENV:-}",
-			tokenValueEnv:    "PROMETHEUS_MIMIR_TOKEN",
-			tenantValueEnvID: "PROMETHEUS_MIMIR_TENANT_ID",
-		},
-		{
 			collector:        "loki",
 			enableEnv:        "ESHU_REMOTE_E2E_LOKI_ENABLED",
 			baseURLEnv:       "ESHU_LOKI_BASE_URL",

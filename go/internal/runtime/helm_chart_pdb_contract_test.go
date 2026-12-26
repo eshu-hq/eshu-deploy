@@ -249,26 +249,35 @@ func TestHelmPDBMaxUnavailableOverrideAndValidation(t *testing.T) {
 	t.Run("override propagates to optional collectors", func(t *testing.T) {
 		t.Parallel()
 
-		const jiraInstanceYAML = `  collectorInstances:
-    - instance_id: jira-primary
-      collector_kind: jira
+		const lokiInstanceYAML = `  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
       mode: continuous
       enabled: true
       claims_enabled: true
       configuration:
         targets:
-          - provider: jira_cloud
-            scope_id: jira:site:example
-            site_id: example.atlassian.net
-            base_url: https://example.atlassian.net
-            email_env: JIRA_EMAIL
-            token_env: JIRA_API_TOKEN
-            jql: project = OPS ORDER BY updated ASC
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.test
+            enabled: true
 `
 		valuesPath := writeComponentExtensionCollectorPDBValues(
 			t,
-			jiraInstanceYAML,
-			"jiraCollector:\n  enabled: true\n  instanceId: jira-primary\n"+jiraInstanceYAML,
+			lokiInstanceYAML,
+			`lokiCollector:
+  enabled: true
+  instanceId: loki-primary
+  componentId: dev.eshu.collector.loki
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
+  host:
+    sourceSystem: loki
+    scope:
+      id: "loki:prod"
+      kind: log_source
+`+lokiInstanceYAML,
 		)
 		manifests := renderHelmChart(
 			t,
@@ -276,7 +285,7 @@ func TestHelmPDBMaxUnavailableOverrideAndValidation(t *testing.T) {
 			"--set", "podDisruptionBudget.maxUnavailable=2",
 		)
 		for _, name := range []string{
-			"eshu-jira-collector",
+			"eshu-loki-collector",
 			"eshu-component-extension-collector",
 		} {
 			pdb := requireHelmManifest(t, manifests, "PodDisruptionBudget", name)
@@ -392,7 +401,7 @@ func TestHelmPDBTemplatesNeverEmitMinAvailable(t *testing.T) {
 		}
 	}
 
-	if totalPDBBlocks < 27 {
-		t.Fatalf("checked %d PodDisruptionBudget template blocks, want at least 27", totalPDBBlocks)
+	if totalPDBBlocks < 14 {
+		t.Fatalf("checked %d PodDisruptionBudget template blocks, want at least 14", totalPDBBlocks)
 	}
 }

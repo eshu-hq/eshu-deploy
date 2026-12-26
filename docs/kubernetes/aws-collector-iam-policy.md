@@ -1,7 +1,9 @@
 # AWS Cloud Collector IAM Policy And IRSA Setup
 
 Use this guide to provision the least-privilege AWS IAM read-only policy and
-EKS IAM Roles for Service Accounts (IRSA) binding for `awsCloudCollector`.
+EKS IAM Roles for Service Accounts (IRSA) binding for the extracted
+`eshu-collector-aws-cloud` satellite (run via
+`componentExtensionCollector.activations`).
 
 The policy below grants exact parity with the 114 read-only AWS IAM actions
 across all 26 supported services in the
@@ -27,11 +29,11 @@ match `target_scopes.account_id`.
 ### 1. Create the IAM role trust policy (EKS IRSA)
 
 Create a dedicated IAM role trusted only by the collector's Kubernetes
-ServiceAccount in your EKS cluster's OIDC provider. When
-`awsCloudCollector.serviceAccount.create: true` is set with an empty `name`,
-the chart creates `<fullname>-aws-cloud-collector` (`<release>-aws-cloud-collector`
-when `<release>` contains `eshu`, otherwise `<release>-eshu-aws-cloud-collector`;
-for example, `eshu-aws-cloud-collector` for release `eshu` in namespace `eshu`).
+ServiceAccount in your EKS cluster's OIDC provider. Match the `sub` condition
+to the namespace and ServiceAccount name used by the AWS collector activation
+pod (for example `system:serviceaccount:eshu:eshu-aws-cloud-collector` when
+using a dedicated pre-provisioned ServiceAccount, or the chart's shared
+ServiceAccount).
 
 ```json
 {
@@ -54,41 +56,19 @@ for example, `eshu-aws-cloud-collector` for release `eshu` in namespace `eshu`).
 }
 ```
 
-### 2. Wire `awsCloudCollector.serviceAccount.*` in Helm values
+### 2. Wire the IRSA ServiceAccount and satellite activation in Helm values
 
-Enable a dedicated ServiceAccount so AWS IAM permissions stay isolated to the
-collector pod instead of falling back to the chart's shared ServiceAccount.
-When `ecs` is included in `allowed_services`, also point
-`awsCloudCollector.redaction.secretName` at a Kubernetes Secret so the chart
-injects `ESHU_AWS_REDACTION_KEY` via `secretKeyRef`.
+The legacy in-tree `awsCloudCollector` block is retired (`awsCloudCollector.enabled=true`
+fails closed). Run `ghcr.io/eshu-hq/eshu-collector-aws-cloud` as a
+digest-pinned activation under `componentExtensionCollector.activations` (see
+[Run An Extracted Collector](run-an-extracted-collector.md)), annotate the
+collector pod's ServiceAccount with
+`eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/eshu-aws-collector-readonly`,
+and inject `ESHU_AWS_REDACTION_KEY` via `extraEnv` `secretKeyRef` when `ecs` is
+included in `allowed_services`.
 
-```yaml
-workflowCoordinator:
-  enabled: true
-  claimPlaneURL: http://eshu-workflow-claim-plane:8080
-  deploymentMode: active
-  claimsEnabled: true
-  # collectorInstances: [...]  # required when claimsEnabled: true
-
-awsCloudCollector:
-  enabled: true
-  instanceId: aws-cloud-primary
-  # collectorInstances: [...]  # required when enabled: true
-  serviceAccount:
-    create: true
-    name: ""
-    annotations:
-      eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/eshu-aws-collector-readonly
-  redaction:
-    secretName: eshu-aws-redaction
-    keyKey: redaction-key
-```
-
-If your platform pre-provisions ServiceAccounts outside Helm, set
-`awsCloudCollector.serviceAccount.create: false` and set
-`awsCloudCollector.serviceAccount.name` to that existing ServiceAccount name.
 See [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
-for the full `collectorInstances` and workflow-coordinator claim contract.
+for the workflow-coordinator claim contract and activation trust settings.
 
 ## Least-Privilege Read-Only IAM Policy (114 Actions, 26 Services)
 

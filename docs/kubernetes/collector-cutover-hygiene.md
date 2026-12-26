@@ -39,10 +39,10 @@ until the legacy producer is stopped and its leases have drained.
 ## 1. Disable the legacy in-tree collector
 
 1. In your Helm or GitOps values overlay:
-   - Set the legacy collector block to `enabled: false` (for example
-     `terraformStateCollector.enabled: false`, `awsCloudCollector.enabled: false`,
-     `kubernetesLiveCollector.enabled: false`, `pagerDutyCollector.enabled: false`,
-     `jiraCollector.enabled: false`, or `securityAlertCollector.enabled: false`).
+   - Remove the retired legacy collector block or set it to `enabled: false`
+     (the 16 legacy monolith blocks are removed from the chart: `enabled: false`
+     renders cleanly with zero workloads for upgrade compatibility, while
+     `enabled: true` fails closed at render time).
    - Remove the legacy `instance_id` from `workflowCoordinator.collectorInstances`.
 2. Render the chart before syncing and confirm the legacy Deployment is no
    longer rendered:
