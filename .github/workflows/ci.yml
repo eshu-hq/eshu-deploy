@@ -44,9 +44,8 @@
 # - The reusable publishes per-lane results via its always-succeeding
 #   lane-results job; scheduled-findings keeps its current generic body.
 #
-# Pinned actions (re-verify with git ls-remote when auditing; all action
-# and reusable SHA pins in this repo are re-pinned manually, no
-# .github/dependabot.yml exists here):
+# Pinned actions (re-verify with git ls-remote when auditing; Dependabot
+# github-actions proposes weekly grouped bumps via .github/dependabot.yml):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 #   eshu-hq/.github deploy-ci (eshu-hq/.github#23, 2026-12-25; manual re-pin)
