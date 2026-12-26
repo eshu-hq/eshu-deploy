@@ -150,6 +150,28 @@ services:
         if [ -s /tmp/eshuignore-source ]; then cp /tmp/eshuignore-source /data/repos/.eshuignore; fi
         chown -R 10001:10001 /data
 
+  git-satellite-seed:
+    image: ${ESHU_COLLECTOR_GIT_IMAGE:-ghcr.io/eshu-hq/eshu-collector-git:v0.1.0@sha256:726df0ab8b7ee773f1d0adc073ee8f20f8eba467bae5d027621254f135f85c91}
+    restart: "no"
+    user: "10001:10001"
+    healthcheck:
+      disable: true
+    volumes:
+      - type: volume
+        source: eshu_data
+        target: /data
+        volume:
+          nocopy: true
+    command:
+      - seed
+      - --dest
+      - /data/.eshu/collector-git
+      - --image-ref
+      - ${ESHU_COLLECTOR_GIT_IMAGE_REF:-ghcr.io/eshu-hq/eshu-collector-git@sha256:726df0ab8b7ee773f1d0adc073ee8f20f8eba467bae5d027621254f135f85c91}
+    depends_on:
+      workspace-setup:
+        condition: service_completed_successfully
+
   bootstrap-index:
     build:
       context: ${ESHU_REPO_ROOT:-.}
@@ -168,6 +190,7 @@ services:
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_HOME: /data/.eshu
       ESHU_REPOS_DIR: /data/repos
+      ESHU_COLLECTOR_GIT_SATELLITE_BINARY: ${ESHU_COLLECTOR_GIT_SATELLITE_BINARY:-/data/.eshu/collector-git/collector}
       ESHU_REPO_SOURCE_MODE: filesystem
       ESHU_FILESYSTEM_ROOT: /fixtures
       ESHU_FILESYSTEM_DIRECT: ${ESHU_FILESYSTEM_DIRECT:-}
@@ -205,6 +228,8 @@ services:
       db-migrate:
         condition: service_completed_successfully
       workspace-setup:
+        condition: service_completed_successfully
+      git-satellite-seed:
         condition: service_completed_successfully
 
   eshu:
@@ -370,6 +395,7 @@ services:
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_HOME: /data/.eshu
       ESHU_REPOS_DIR: /data/repos
+      ESHU_COLLECTOR_GIT_SATELLITE_BINARY: ${ESHU_COLLECTOR_GIT_SATELLITE_BINARY:-/data/.eshu/collector-git/collector}
       ESHU_REPO_SOURCE_MODE: filesystem
       ESHU_FILESYSTEM_ROOT: /fixtures
       ESHU_FILESYSTEM_DIRECT: ${ESHU_FILESYSTEM_DIRECT:-}
@@ -409,6 +435,8 @@ services:
       bootstrap-index:
         condition: service_completed_successfully
       workspace-setup:
+        condition: service_completed_successfully
+      git-satellite-seed:
         condition: service_completed_successfully
 
   # One-shot database setup for the extracted eshu-workflow satellite

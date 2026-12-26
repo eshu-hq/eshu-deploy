@@ -92,11 +92,11 @@ helm template eshu "${chart_path}" \
     --set observability.prometheus.enabled=true \
     --set observability.prometheus.serviceMonitor.enabled=true >"${helm_rendered}"
 
-for service in neo4j postgres db-migrate workspace-setup bootstrap-index eshu mcp-server ingester resolution-engine; do
+for service in neo4j postgres db-migrate workspace-setup git-satellite-seed bootstrap-index eshu mcp-server ingester resolution-engine; do
     require_line "${default_services}" "${service}" "missing default Compose service"
 done
 
-for service in eshu mcp-server ingester projector resolution-engine claim-plane workflow-coordinator webhook-satellite webhook-intake \
+for service in git-satellite-seed eshu mcp-server ingester projector resolution-engine claim-plane workflow-coordinator webhook-satellite webhook-intake \
     collector-vulnerability-intelligence; do
     require_line "${remote_services}" "${service}" "missing remote Compose service"
 done

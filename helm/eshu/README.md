@@ -420,6 +420,15 @@ workflow coordinator reconcile metrics, collector `/admin/status`, `/metrics`,
 health/readiness probes, failure classes, and workflow claim rows to diagnose
 component extension progress or denial.
 
+`ingester.gitSatellite` (default `enabled: true`) keeps `eshu-ingester` as a
+single StatefulSet pod sharing `/data`: a `git-satellite-seed` init container
+runs after `workspace-setup` using the digest-pinned `eshu-collector-git`
+release image (`v0.1.0`) to write `/data/.eshu/collector-git/collector` and
+`manifest.yaml`, and injects `ESHU_COLLECTOR_GIT_SATELLITE_BINARY` on the
+`ingester` container. Non-digest-pinned `ingester.gitSatellite.image` values
+fail closed; set `ingester.gitSatellite.enabled=false` to omit the init
+container and fall back to the image-bundled `/usr/local/bin/eshu-collector-git-satellite`.
+
 ## Related Docs
 
 - `docs/public/deploy/kubernetes/helm-quickstart.md`
