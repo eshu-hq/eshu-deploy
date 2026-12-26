@@ -1,11 +1,22 @@
 # Local binaries
 
-Use this path when you are developing Eshu, testing `eshu graph start`, or
-running one workspace with a local Eshu service.
+> **Unvalidated local runtime — use Docker Compose for now.** Eshu currently
+> uses **Neo4j** as its only validated graph backend. Running the embedded
+> workspace-local owner (`eshu graph start` and workspace-local
+> `eshu mcp start`) relies on embedded NornicDB, which is **not currently
+> validated**. Use [Docker Compose](docker-compose.md) with Neo4j for local
+> development (`compose/docker-compose.yaml` for pre-built images, or
+> `compose/docker-compose.neo4j.yml` with `ESHU_REPO_ROOT` to build from your
+> local `eshu` checkout) until NornicDB or another embedded graph backend is
+> qualified.
 
-This mode starts embedded Postgres, embedded NornicDB, the ingester, the
-reducer, and the local MCP helper under one local Eshu owner. It does not start
-the full HTTP API unless you run that separately.
+Use this page when you need locally built host helper binaries (`eshu index`,
+`eshu admin`) or when you are explicitly testing or qualifying the embedded
+NornicDB workspace owner.
+
+When launched, `eshu graph start` starts embedded Postgres, embedded NornicDB,
+the ingester, the reducer, and the local MCP helper under one local Eshu owner.
+It does not start the full HTTP API unless you run that separately.
 
 ## Full local end-to-end
 
@@ -88,13 +99,16 @@ service build for explicit process-mode testing.
 Eshu. `eshu mcp start` discovers `eshu-mcp-server` through `PATH` when you
 start the local MCP surface.
 
-## NornicDB runtime mode
+## NornicDB runtime mode (unvalidated)
 
-NornicDB is the default local graph backend. For normal local binary installs,
-there is nothing else to install: `eshu graph start` uses the embedded
-library-mode runtime in the `eshu` process.
+Neo4j is the only validated graph backend for Eshu today (used by both Helm
+deployments and local Docker Compose). NornicDB remains the unset runtime
+fallback for local binary installs, where `eshu graph start` uses the embedded
+library-mode runtime in the `eshu` process, but embedded NornicDB is not
+currently validated for local development.
 
-Use an external process only when you are testing a specific NornicDB build:
+Use an external process only when you are explicitly testing or qualifying a
+specific NornicDB build:
 
 ```bash
 ESHU_NORNICDB_RUNTIME=process \
