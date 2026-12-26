@@ -29,26 +29,21 @@ docker compose -f compose/docker-compose.neo4j.yml up -d --build
 
 The MCP service listens on `http://localhost:8081`:
 
-- `compose/docker-compose.yaml` runs `ghcr.io/eshu-hq/eshu-mcp:0.3.0`, serving
-  Streamable HTTP at `http://localhost:8081/mcp` (228 tools, 3-tool router).
-- `compose/docker-compose.neo4j.yml` builds `eshu/Dockerfile`, which currently
-  embeds `eshu-mcp` `0.2.18` over legacy HTTP+SSE at
-  `http://localhost:8081/sse` (180 tools, 2-tool router).
+- `compose/docker-compose.yaml` pins `ghcr.io/eshu-hq/eshu-mcp:0.3.0` with
+  `ESHU_MCP_TRANSPORT: http`, serving Streamable HTTP at
+  `http://localhost:8081/mcp`.
+- `compose/docker-compose.neo4j.yml` builds from `ESHU_REPO_ROOT`'s
+  `eshu/Dockerfile`; its embedded `eshu-mcp` version, transport path, and tool
+  surface follow that `eshu` checkout.
 
 ## Configure an MCP client
 
-For the default Compose stack (`http://localhost:8081/mcp`), print a client
-snippet with standalone [`eshu-cli`](https://github.com/eshu-hq/eshu-cli)
-(`v0.2.3+`):
-
-```bash
-eshu mcp setup --hosted --platform claude --auth shared-key
-```
-
-Add the printed configuration to your MCP client and restart it. See
-[Connect MCP](https://github.com/eshu-hq/eshu/blob/main/docs/public/mcp/index.md)
-for copy-paste configs (Streamable HTTP `/mcp`, source-build `/sse`, and hosted
-token/SSO endpoints).
+For the default Compose stack (`http://localhost:8081/mcp`), point your MCP
+client at `http://localhost:8081/mcp` with `Authorization: Bearer $ESHU_API_KEY`,
+or follow [Connect MCP](https://github.com/eshu-hq/eshu/blob/main/docs/public/mcp/index.md)
+in `eshu` for copy-paste client configs and `eshu-cli` setup commands (including
+source-build `eshu/Dockerfile` transport details and hosted token/SSO
+endpoints).
 
 ## Workspace-local owner (unvalidated embedded NornicDB)
 

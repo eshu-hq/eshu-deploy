@@ -40,7 +40,7 @@ another terminal:
 eshu graph stop --workspace-root "$PWD"
 ```
 
-No local NornicDB install is required for this default path. The script builds
+No local NornicDB install is required for this embedded path. The script builds
 the local `eshu` binary with embedded NornicDB and installs the service binaries
 that the local Eshu service needs to supervise.
 
