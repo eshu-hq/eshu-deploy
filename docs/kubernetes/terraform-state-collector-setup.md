@@ -25,7 +25,7 @@ credential-shaped keys and values.
 
 | Backend (`backend_kind` / `kind`) | Canonical Locator | Authentication Path | Least-Privilege Read-Only Permission | Optional Endpoint / Cloud Env |
 | --- | --- | --- | --- | --- |
-| AWS S3 (`s3`) | `s3://<bucket>/<key>` | EKS IRSA / ambient AWS credentials; optional cross-account `sts:AssumeRole` | `s3:ListBucket` (prefix listing only), `s3:GetObject`, optional `s3:GetObjectVersion`, optional `kms:Decrypt` (SSE-KMS), optional `sts:AssumeRole` | `AWS_S3_ENDPOINT`, `AWS_STS_ENDPOINT` |
+| AWS S3 (`s3`) | `s3://<bucket>/<key>` | EKS IRSA / ambient AWS credentials; optional cross-account `sts:AssumeRole` | `s3:ListBucket` (prefix listing only), `s3:GetObject`, optional `kms:Decrypt` (SSE-KMS), optional `sts:AssumeRole` | `AWS_S3_ENDPOINT`, `AWS_STS_ENDPOINT` |
 | Google Cloud Storage (`gcs`) | `gs://<bucket>/<object>` | GKE Workload Identity / Application Default Credentials (ADC), OAuth2 scope `https://www.googleapis.com/auth/devstorage.read_only` | `roles/storage.objectViewer` bound at the state bucket (or custom `storage.objects.get` for exact seeds only) | `ESHU_TFSTATE_GCS_ENDPOINT` |
 | Azure Blob Storage (`azurerm`) | `azurerm://<storage_account_name>/<container_name>/<key>` | AKS Workload Identity / Managed Identity via `azidentity.NewDefaultAzureCredential`, scope `https://storage.azure.com/.default` | `Storage Blob Data Reader` (`2a2b9908-6ea1-4ae2-8e65-a410df84e7d1`) scoped to the state container or storage account | `AZURE_ENVIRONMENT` (`public`, `usgovernment`, `china`), `ESHU_TFSTATE_AZURE_BLOB_ENDPOINT` |
 | HCP Terraform / TFE (`remote`, alias `cloud`) | `tfe://<hostname>/<organization>/<workspace>` (default host `app.terraform.io`) | Read-only Team API Token via Kubernetes Secret -> `extraEnv` (`TF_TOKEN_<HOST>` > `ESHU_TFSTATE_TFE_TOKEN` > `TFE_TOKEN`; never `~/.terraformrc`) | Dedicated Team API Token with workspace **Read state only** (no Variables, Runs, Lock/Unlock, or org admin) | `ESHU_TFSTATE_TFE_ENDPOINT` |
@@ -47,9 +47,9 @@ and `.tfstate.backup` files; explicit `.tflock` seeds fail validation closed.
 
 Attach a bucket-scoped read-only IAM policy. Omit `s3:ListBucket` when every
 target is configured as an exact seed (`discovery.seeds`) or keyed
-`discovery.backend_filters[].key`. Include `s3:GetObjectVersion` when your IAM
-baseline pairs versioned-bucket read access with `version_id` tracking, and add
-`kms:Decrypt` on the bucket CMK when the bucket uses SSE-KMS:
+`discovery.backend_filters[].key`. Add `kms:Decrypt` on the bucket CMK when the
+bucket uses SSE-KMS (the collector never sends a version selector, so
+`s3:GetObjectVersion` is not required):
 
 ```json
 {
@@ -64,10 +64,7 @@ baseline pairs versioned-bucket read access with `version_id` tracking, and add
     {
       "Sid": "ReadStateObjects",
       "Effect": "Allow",
-      "Action": [
-        "s3:GetObject",
-        "s3:GetObjectVersion"
-      ],
+      "Action": "s3:GetObject",
       "Resource": "arn:aws:s3:::example-terraform-state/env/*"
     }
   ]
@@ -75,12 +72,18 @@ baseline pairs versioned-bucket read access with `version_id` tracking, and add
 ```
 
 For cross-account scopes (`deployment_mode: central`,
-`credential_mode: central_assume_role` with `role_arn` and `external_id`),
-grant `sts:AssumeRole` on the central IRSA role scoped strictly to the target
-read-only role ARNs with a matching `sts:ExternalId` condition, and attach the
-bucket read-only policy to each target role. Never grant `s3:PutObject`,
-`s3:DeleteObject`, `kms:Encrypt`, `kms:GenerateDataKey`, or DynamoDB lock-table
-actions.
+`credential_mode: central_assume_role` with `role_arn` and `external_id`):
+
+- Attach an identity policy on the **workload IRSA role** allowing
+  `sts:AssumeRole` on the target central role ARN (optionally conditioned on
+  `sts:ExternalId`).
+- Attach a **trust policy** (`AssumeRolePolicyDocument`) on the **target
+  central role** that trusts the workload IRSA role ARN with a matching
+  `sts:ExternalId` condition, and attach the bucket read-only policy above to
+  the target central role.
+
+Never grant `s3:PutObject`, `s3:DeleteObject`, `kms:Encrypt`,
+`kms:GenerateDataKey`, or DynamoDB lock-table actions.
 
 ### 2. Google Cloud Storage (`gcs`)
 
@@ -260,7 +263,7 @@ componentExtensionCollector:
             provider: azure
             allowed_backends: [azurerm]
           - target_scope_id: hcp-prod
-            provider: terraform
+            provider: tfe
             allowed_backends: [remote]
             allowed_hostnames: [app.terraform.io]
       grants:
