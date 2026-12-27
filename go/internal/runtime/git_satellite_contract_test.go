@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	gitSatelliteDefaultDigest   = "sha256:726df0ab8b7ee773f1d0adc073ee8f20f8eba467bae5d027621254f135f85c91"
-	gitSatelliteDefaultImage    = "ghcr.io/eshu-hq/eshu-collector-git:v0.1.0@" + gitSatelliteDefaultDigest
+	gitSatelliteDefaultDigest   = "sha256:fd6ecdb23f8f298c6a7a827bde455b0514521fc7b4b8c755256371d2c17dc656"
+	gitSatelliteDefaultImage    = "ghcr.io/eshu-hq/eshu-collector-git:v0.3.0@" + gitSatelliteDefaultDigest
 	gitSatelliteDefaultImageRef = "ghcr.io/eshu-hq/eshu-collector-git@" + gitSatelliteDefaultDigest
 	gitSatelliteDefaultBinary   = "/data/.eshu/collector-git/collector"
 	gitSatelliteDefaultDestDir  = "/data/.eshu/collector-git"
@@ -186,12 +186,12 @@ func TestHelmIngesterGitSatelliteValidationFailsClosed(t *testing.T) {
 		},
 		{
 			name:    "malformed digest",
-			args:    []string{"--set-string", "ingester.gitSatellite.image.digest=v0.1.0"},
+			args:    []string{"--set-string", "ingester.gitSatellite.image.digest=v0.3.0"},
 			wantErr: "digest",
 		},
 		{
 			name:    "tag smuggled into repository",
-			args:    []string{"--set-string", "ingester.gitSatellite.image.repository=ghcr.io/eshu-hq/eshu-collector-git:v0.1.0"},
+			args:    []string{"--set-string", "ingester.gitSatellite.image.repository=ghcr.io/eshu-hq/eshu-collector-git:v0.3.0"},
 			wantErr: "repository",
 		},
 		{

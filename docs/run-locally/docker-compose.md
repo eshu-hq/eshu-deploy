@@ -257,7 +257,7 @@ The default stack runs the digest-pinned Neo4j image
 `ghcr.io/eshu-hq/eshu:0.1.0` (core services; override with `ESHU_IMAGE`),
 `ghcr.io/eshu-hq/eshu-api:0.7.0` (HTTP API; override with `ESHU_API_IMAGE`),
 `ghcr.io/eshu-hq/eshu-mcp:0.3.0` (MCP server; override with `ESHU_MCP_IMAGE`),
-and digest-pinned `ghcr.io/eshu-hq/eshu-collector-git:v0.1.0` (seeded into
+and digest-pinned `ghcr.io/eshu-hq/eshu-collector-git:v0.3.0` (seeded into
 `/data/.eshu/collector-git/collector` by `git-satellite-seed` for
 `bootstrap-index` and `ingester`; override with `ESHU_COLLECTOR_GIT_IMAGE` /
 `ESHU_COLLECTOR_GIT_IMAGE_REF` / `ESHU_COLLECTOR_GIT_SATELLITE_BINARY`).

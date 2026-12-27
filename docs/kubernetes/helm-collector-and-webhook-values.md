@@ -203,3 +203,4 @@ Rendering fails for:
 - [Run An Extracted Collector](run-an-extracted-collector.md)
 - [Routing And Storage Values](helm-routing-and-storage-values.md)
 - [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
+- [Terraform And OpenTofu Remote State Collector Setup](terraform-state-collector-setup.md)
