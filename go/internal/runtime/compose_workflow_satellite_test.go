@@ -262,6 +262,16 @@ func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 					t.Fatalf("%s %s command = %s, want --image-ref %s", tc.overlay, seedName, got, tfstateSatelliteImageRef)
 				}
 			}
+			cfgSvc, ok := doc.Services["workflow-coordinator-config"]
+			if !ok {
+				t.Fatalf("%s missing workflow-coordinator-config service", tc.overlay)
+			}
+			assertTier2CollectorInstanceIdentities(
+				t,
+				tc.overlay,
+				cfgSvc.Environment["ESHU_COLLECTOR_INSTANCES_JSON"],
+				tier2TFStateExpectedConfigHandles()[tc.overlay],
+			)
 		})
 	}
 
