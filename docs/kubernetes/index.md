@@ -68,3 +68,6 @@ Unsupported graph backends are not official.
 9. [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
    when provisioning IRSA and the read-only IAM policy for the extracted AWS
    cloud collector satellite.
+10. [Terraform And OpenTofu Remote State Collector Setup](terraform-state-collector-setup.md)
+    when wiring `eshu-collector-terraform-state v0.2.0` across S3, GCS,
+    AzureRM, or HCP Terraform/TFE remote state backends.

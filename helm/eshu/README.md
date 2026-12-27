@@ -423,14 +423,23 @@ component extension progress or denial.
 `ingester.gitSatellite` (default `enabled: true`) keeps `eshu-ingester` as a
 single StatefulSet pod sharing `/data`: a `git-satellite-seed` init container
 runs after `workspace-setup` using the digest-pinned `eshu-collector-git`
-release image (`v0.1.0`) to write `/data/.eshu/collector-git/collector` and
+release image (`v0.3.0`) to write `/data/.eshu/collector-git/collector` and
 `manifest.yaml`, and injects `ESHU_COLLECTOR_GIT_SATELLITE_BINARY` on the
 `ingester` container. Non-digest-pinned `ingester.gitSatellite.image` values
 fail closed; set `ingester.gitSatellite.enabled=false` to omit the init
 container and fall back to the image-bundled `/usr/local/bin/eshu-collector-git-satellite`.
 
+For enterprise Terraform/OpenTofu remote state collection (`s3`, `gcs`,
+`azurerm`, and HCP Terraform / TFE `remote`/`cloud`) using the digest-pinned
+`eshu-collector-terraform-state` (`v0.2.0`) satellite via
+`componentExtensionCollector.activations` (with embedded multi-major provider
+schemas, least-privilege workload identity or Secret token passthrough, and
+safe `ResultPartial` warnings for encrypted OpenTofu and legacy v3 states), see
+`docs/kubernetes/terraform-state-collector-setup.md`.
+
 ## Related Docs
 
+- `docs/kubernetes/terraform-state-collector-setup.md`
 - `docs/public/deploy/kubernetes/helm-quickstart.md`
 - `docs/public/deploy/kubernetes/helm-values.md`
 - `docs/public/deploy/kubernetes/helm-runtime-values.md`

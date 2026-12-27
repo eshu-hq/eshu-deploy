@@ -151,7 +151,7 @@ services:
         chown -R 10001:10001 /data
 
   git-satellite-seed:
-    image: ${ESHU_COLLECTOR_GIT_IMAGE:-ghcr.io/eshu-hq/eshu-collector-git:v0.1.0@sha256:726df0ab8b7ee773f1d0adc073ee8f20f8eba467bae5d027621254f135f85c91}
+    image: ${ESHU_COLLECTOR_GIT_IMAGE:-ghcr.io/eshu-hq/eshu-collector-git:v0.3.0@sha256:fd6ecdb23f8f298c6a7a827bde455b0514521fc7b4b8c755256371d2c17dc656}
     restart: "no"
     user: "10001:10001"
     healthcheck:
@@ -167,7 +167,7 @@ services:
       - --dest
       - /data/.eshu/collector-git
       - --image-ref
-      - ${ESHU_COLLECTOR_GIT_IMAGE_REF:-ghcr.io/eshu-hq/eshu-collector-git@sha256:726df0ab8b7ee773f1d0adc073ee8f20f8eba467bae5d027621254f135f85c91}
+      - ${ESHU_COLLECTOR_GIT_IMAGE_REF:-ghcr.io/eshu-hq/eshu-collector-git@sha256:fd6ecdb23f8f298c6a7a827bde455b0514521fc7b4b8c755256371d2c17dc656}
     depends_on:
       workspace-setup:
         condition: service_completed_successfully

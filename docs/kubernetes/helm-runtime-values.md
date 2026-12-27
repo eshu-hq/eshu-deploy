@@ -238,7 +238,9 @@ processes concurrent while bounding them across concurrent repository snapshots.
 deployments.
 
 `ingester.gitSatellite` (default `enabled: true`) seeds the digest-pinned
-`ghcr.io/eshu-hq/eshu-collector-git` satellite (`v0.1.0`) inside the single
+`ghcr.io/eshu-hq/eshu-collector-git` satellite (`v0.3.0`, adding OpenTofu
+`.tofu`/`.tofu.json`/`.tf.json`, `ephemeral`, `_wo`/sensitive redaction,
+`lifecycle.enabled`, and modern remote backend declarations) inside the single
 ingester StatefulSet pod via a `git-satellite-seed` init container (ordered
 after `workspace-setup`, sharing `/data` and `/tmp` under nonroot
 `initContainerSecurityContext`) and injects
@@ -246,7 +248,10 @@ after `workspace-setup`, sharing `/data` and `/tmp` under nonroot
 (default `/data/.eshu/collector-git/collector`). Non-digest-pinned images fail
 closed. Set `ingester.gitSatellite.enabled=false` (for air-gapped or
 bundled-only images) to omit `git-satellite-seed` and fall back to the
-image-bundled `/usr/local/bin/eshu-collector-git-satellite`.
+image-bundled `/usr/local/bin/eshu-collector-git-satellite`. For pairing this
+with the `eshu-collector-terraform-state v0.2.0` remote state collector across
+S3, GCS, AzureRM, and HCP Terraform/TFE backends, see
+[Terraform And OpenTofu Remote State Collector Setup](terraform-state-collector-setup.md).
 
 Set `ingester.replicas` above `1` to run charted horizontal ingesters. The
 chart maps `ESHU_REPO_SHARD_COUNT` to the replica count and maps
