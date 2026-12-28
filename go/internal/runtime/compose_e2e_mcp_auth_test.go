@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -165,8 +164,6 @@ func TestComposeE2EOidcStaticClientSecretMountRendered(t *testing.T) {
 	})
 }
 
-var e2eDigestedGHCRImageRE = regexp.MustCompile(`^ghcr\.io/eshu-hq/[^:@\s]+(?::[^@\s]+)?@sha256:[0-9a-f]{64}$`)
-
 func renderComposeConfigWithCleanEnv(t *testing.T, extraEnv map[string]string, args ...string) composeConfigDoc {
 	t.Helper()
 
@@ -221,9 +218,6 @@ func TestComposeE2EUsesPrebuiltDigestPinnedImages(t *testing.T) {
 	t.Parallel()
 
 	raw := readRepositoryFile(t, deployRepositoryRoot(t), "compose/docker-compose.e2e.yaml")
-	if strings.Contains(raw, "build:") {
-		t.Fatal("docker-compose.e2e.yaml must not declare any build: blocks")
-	}
 	if strings.Contains(raw, "!reset null") {
 		t.Fatal("docker-compose.e2e.yaml must not contain image: !reset null")
 	}
@@ -235,11 +229,25 @@ func TestComposeE2EUsesPrebuiltDigestPinnedImages(t *testing.T) {
 		wantCoreDefault       = "ghcr.io/eshu-hq/eshu:main@sha256:c675627187680bdc97ec3779d2b5dfdb7858edf0d0ff64b4551e1dfe1cc3896b"
 		wantAPIDefault        = "ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1"
 		wantMCPDefault        = "ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290"
-		wantMockOIDCDefault   = "ghcr.io/eshu-hq/eshu-mock-oidc-idp@sha256:88276bfd37023c237aefb08e41eb2e377ce419cc088e2e9fb7055f00db56b77f"
-		wantMockGitHubDefault = "ghcr.io/eshu-hq/eshu-mock-github@sha256:57dbe02a495c8b32f38ca733567c3529a53ee4b8a9ce54112f981b3e1ff6e736"
+		wantMockOIDCDefault   = "ghcr.io/eshu-hq/mock-oidc-idp:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:7523dc777e7b15e860e2bef30e5dbd9ae46648ada3ff92ca8bee32ad192c77a7"
+		wantMockGitHubDefault = "ghcr.io/eshu-hq/mock-github:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:886dfe78d4aa96e449c3ec65e83e9c6f99f19fb299c05a4ef1ca8f872f73d057"
 	)
 
 	rawDoc := readComposeDocument(t, "docker-compose.e2e.yaml")
+	mutationRawDoc := readComposeDocument(t, "docker-compose.e2e.mutation.yaml")
+	for _, parsed := range []struct {
+		file string
+		doc  composeDocument
+	}{
+		{file: "docker-compose.e2e.yaml", doc: rawDoc},
+		{file: "docker-compose.e2e.mutation.yaml", doc: mutationRawDoc},
+	} {
+		for name, svc := range parsed.doc.Services {
+			if svc.Build != nil {
+				t.Fatalf("%s service %q must not declare a build: block (got %#v)", parsed.file, name, svc.Build)
+			}
+		}
+	}
 	wantRawImages := map[string]string{
 		"db-migrate":          "${ESHU_IMAGE:-" + wantCoreDefault + "}",
 		"workspace-setup":     "${ESHU_IMAGE:-" + wantCoreDefault + "}",
@@ -301,7 +309,7 @@ func TestComposeE2EUsesPrebuiltDigestPinnedImages(t *testing.T) {
 			if svc.Image != want {
 				t.Fatalf("rendered %s image = %q, want %q", name, svc.Image, want)
 			}
-			if !e2eDigestedGHCRImageRE.MatchString(svc.Image) {
+			if !strings.HasPrefix(svc.Image, "ghcr.io/eshu-hq/") || !digestedImageRef.MatchString(svc.Image) {
 				t.Fatalf("rendered %s image %q is not a digest-pinned GHCR reference", name, svc.Image)
 			}
 		}
@@ -333,8 +341,8 @@ func TestComposeE2EUsesPrebuiltDigestPinnedImages(t *testing.T) {
 			"ESHU_IMAGE":             "ghcr.io/eshu-hq/eshu:custom@sha256:1111111111111111111111111111111111111111111111111111111111111111",
 			"ESHU_API_IMAGE":         "ghcr.io/eshu-hq/eshu-api:custom@sha256:2222222222222222222222222222222222222222222222222222222222222222",
 			"ESHU_MCP_IMAGE":         "ghcr.io/eshu-hq/eshu-mcp:custom@sha256:3333333333333333333333333333333333333333333333333333333333333333",
-			"ESHU_MOCK_OIDC_IMAGE":   "ghcr.io/eshu-hq/mock-oidc-idp@sha256:4444444444444444444444444444444444444444444444444444444444444444",
-			"ESHU_MOCK_GITHUB_IMAGE": "ghcr.io/eshu-hq/mock-github@sha256:5555555555555555555555555555555555555555555555555555555555555555",
+			"ESHU_MOCK_OIDC_IMAGE":   "ghcr.io/eshu-hq/mock-oidc-idp:custom@sha256:4444444444444444444444444444444444444444444444444444444444444444",
+			"ESHU_MOCK_GITHUB_IMAGE": "ghcr.io/eshu-hq/mock-github:custom@sha256:5555555555555555555555555555555555555555555555555555555555555555",
 		}
 		doc := renderComposeConfigWithCleanEnv(t, overrides, "-f", composeFile)
 		want := map[string]string{
@@ -357,12 +365,14 @@ func TestComposeE2EUsesPrebuiltDigestPinnedImages(t *testing.T) {
 		t.Parallel()
 
 		doc := renderComposeConfigWithCleanEnv(t, nil, "-f", composeFile, "-f", mutationFile)
+		for name, svc := range doc.Services {
+			if svc.Build.Context != "" || svc.Build.Dockerfile != "" {
+				t.Fatalf("mutated %s unexpectedly has build config: %+v", name, svc.Build)
+			}
+		}
 		mcp, ok := doc.Services["mcp-server"]
 		if !ok {
 			t.Fatal("missing mcp-server in rendered mutation config")
-		}
-		if mcp.Build.Context != "" || mcp.Build.Dockerfile != "" {
-			t.Fatalf("mutated mcp-server unexpectedly has build config: %+v", mcp.Build)
 		}
 		if mcp.Image != wantMCPDefault {
 			t.Fatalf("mutated mcp-server image = %q, want %q", mcp.Image, wantMCPDefault)

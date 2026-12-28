@@ -348,7 +348,7 @@ until an operator or test claims the sealed one-time bootstrap credential (see
 | `ESHU_E2E_MOCK_OIDC_GROUPS` | `member` | Comma-separated group claim values for the synthetic identity. |
 | `ESHU_IMAGE` | digest-pinned `ghcr.io/eshu-hq/eshu` | Core image override for `db-migrate` and `workspace-setup`. |
 | `ESHU_API_IMAGE` | digest-pinned `ghcr.io/eshu-hq/eshu-api` | Distroless API image override for `eshu`. |
-| `ESHU_MOCK_OIDC_IMAGE` | digest-pinned mock OIDC image | Image override for `mock-oidc-idp` and `mock-oidc-idp-admin`. |
+| `ESHU_MOCK_OIDC_IMAGE` | digest-pinned `ghcr.io/eshu-hq/mock-oidc-idp` | Image override for `mock-oidc-idp` and `mock-oidc-idp-admin`. |
 
 A browser-auth runner drives this stack end to end for all six SSO acceptance items: `npm run console:e2e:auth`
 (`apps/console/e2e/runAuthE2E.ts`, wrapped by `scripts/run-auth-e2e.sh`,
@@ -452,7 +452,7 @@ locally runnable with the single command above.
 | `ESHU_E2E_OIDC_STATIC_CONFIG_PATH` | `./apps/console/e2e/fixtures/oidc-static-config.json` | Path to the env/file OIDC provider fixture; the MCP suite points it at a port-5195 variant so its own dev server's callback resolves. |
 | `ESHU_E2E_OIDC_STATIC_CLIENT_SECRET_PATH` | `./apps/console/e2e/fixtures/oidc-static-client-secret` | Path to the client-secret file the env/file OIDC provider fixture references; point it at a variant secret alongside `ESHU_E2E_OIDC_STATIC_CONFIG_PATH` when a suite's variant config uses a different secret. |
 | `ESHU_MCP_IMAGE` | digest-pinned `ghcr.io/eshu-hq/eshu-mcp` | Distroless MCP image override for `mcp-server`. |
-| `ESHU_MOCK_GITHUB_IMAGE` | digest-pinned mock GitHub image | Image override for `mock-github`. |
+| `ESHU_MOCK_GITHUB_IMAGE` | digest-pinned `ghcr.io/eshu-hq/mock-github` | Image override for `mock-github`. |
 
 See `go/cmd/mock-github/README.md` for the stubbed GitHub endpoint contract and
 `apps/console/e2e/README-auth-mcp-e2e.md` for the suite's module map.

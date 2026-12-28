@@ -16,13 +16,15 @@ repository and one useful answer.
 The default Docker Compose stack (`compose/docker-compose.yaml`) pulls the
 published GA images (`ghcr.io/eshu-hq/eshu:0.1.0`, `eshu-api`, `eshu-mcp`) with
 Neo4j and Postgres and needs only a clone of this repo plus a local directory
-of repositories to index. Source-build Compose variants
-(`docker-compose.neo4j.yml`, demo, and E2E stacks) and host helper binaries
-require a checkout of [eshu](https://github.com/eshu-hq/eshu).
+of repositories to index; the SSO/MCP E2E stack (`compose/docker-compose.e2e.yaml`)
+likewise pulls digest-pinned pre-built GHCR images with no source build and no
+`eshu` checkout. Source-build Compose variants (`docker-compose.neo4j.yml`,
+demo, and remote-E2E stacks) and host helper binaries require a checkout of
+[eshu](https://github.com/eshu-hq/eshu).
 
 | Path | Tools | Backing services | Checkouts |
 | --- | --- | --- | --- |
-| Docker Compose (supported) | Docker with Compose | Postgres and Neo4j start as containers (published GA images by default; source-build overlays use `ESHU_REPO_ROOT`) | A clone of this repo (plus an `eshu` checkout only for source-build, demo, or E2E overlays) |
+| Docker Compose (supported) | Docker with Compose | Postgres and Neo4j start as containers (published pre-built images for the default and SSO/MCP E2E stacks; source-build overlays use `ESHU_REPO_ROOT`) | A clone of this repo (plus an `eshu` checkout only for source-build, demo, or remote-E2E overlays) |
 | Local binaries (unvalidated) | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process (not currently validated) | An `eshu` checkout only; `./scripts/install-local-binaries.sh` lives there |
 
 No satellite repository is needed for any local path.
@@ -50,12 +52,13 @@ No satellite repository is needed for any local path.
 
 ## Important setup difference
 
-The default Docker Compose stack pulls published GA images and runs Neo4j with
+The default Docker Compose stack and the SSO/MCP E2E stack
+(`docker-compose.e2e.yaml`) pull published pre-built images and run Neo4j with
 no source build; source-build overlays (`docker-compose.neo4j.yml`, demo, and
-E2E stacks) build containers from an `eshu` checkout. Host binary installs use
-`./scripts/install-local-binaries.sh`, run from the `eshu` checkout, because
-`go install .../cmd/eshu@latest` installs only the `eshu` binary, not the
-Eshu-prefixed helper binaries on `PATH`.
+remote-E2E stacks) build containers from an `eshu` checkout. Host binary
+installs use `./scripts/install-local-binaries.sh`, run from the `eshu`
+checkout, because `go install .../cmd/eshu@latest` installs only the `eshu`
+binary, not the Eshu-prefixed helper binaries on `PATH`.
 
 ## Next Steps
 

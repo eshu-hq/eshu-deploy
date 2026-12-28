@@ -280,7 +280,7 @@ services:
   # --host-resolver-rules flag is identically available to Playwright on any
   # Linux CI runner, so the same code path is what Phase 4's CI job will use.
   mock-oidc-idp:
-    image: ${ESHU_MOCK_OIDC_IMAGE:-ghcr.io/eshu-hq/eshu-mock-oidc-idp@sha256:88276bfd37023c237aefb08e41eb2e377ce419cc088e2e9fb7055f00db56b77f}
+    image: ${ESHU_MOCK_OIDC_IMAGE:-ghcr.io/eshu-hq/mock-oidc-idp:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:7523dc777e7b15e860e2bef30e5dbd9ae46648ada3ff92ca8bee32ad192c77a7}
     ports:
       - "${ESHU_E2E_BIND_ADDR:-127.0.0.1}:${ESHU_E2E_MOCK_OIDC_PORT:-28090}:8080"
     environment:
@@ -304,7 +304,7 @@ services:
   # an AllScopes=true SSO session. Same prebuilt image (ESHU_MOCK_OIDC_IMAGE)
   # as mock-oidc-idp, a different host port and identity only.
   mock-oidc-idp-admin:
-    image: ${ESHU_MOCK_OIDC_IMAGE:-ghcr.io/eshu-hq/eshu-mock-oidc-idp@sha256:88276bfd37023c237aefb08e41eb2e377ce419cc088e2e9fb7055f00db56b77f}
+    image: ${ESHU_MOCK_OIDC_IMAGE:-ghcr.io/eshu-hq/mock-oidc-idp:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:7523dc777e7b15e860e2bef30e5dbd9ae46648ada3ff92ca8bee32ad192c77a7}
     ports:
       - "${ESHU_E2E_BIND_ADDR:-127.0.0.1}:${ESHU_E2E_MOCK_OIDC_ADMIN_PORT:-28091}:8080"
     environment:
@@ -403,7 +403,7 @@ services:
   # host-published port>" flag, extending the same table
   # apps/console/e2e/authE2EOidcFlow.ts's chromiumLaunchArgs already builds.
   mock-github:
-    image: ${ESHU_MOCK_GITHUB_IMAGE:-ghcr.io/eshu-hq/eshu-mock-github@sha256:57dbe02a495c8b32f38ca733567c3529a53ee4b8a9ce54112f981b3e1ff6e736}
+    image: ${ESHU_MOCK_GITHUB_IMAGE:-ghcr.io/eshu-hq/mock-github:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:886dfe78d4aa96e449c3ec65e83e9c6f99f19fb299c05a4ef1ca8f872f73d057}
     ports:
       - "${ESHU_E2E_BIND_ADDR:-127.0.0.1}:${ESHU_E2E_MOCK_GITHUB_PORT:-29092}:8080"
     environment:
