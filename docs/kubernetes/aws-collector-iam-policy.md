@@ -8,7 +8,7 @@ EKS IAM Roles for Service Accounts (IRSA) binding for the extracted
 The policy below grants exact parity with the 114 read-only AWS IAM actions
 across all 26 supported services in the
 [AWS Cloud Collector IAM reference](https://github.com/eshu-hq/eshu-collector-aws-cloud/blob/main/docs/reference/iam-readonly-policy.md):
-90 baseline actions plus 24 attack-surface additions (`eshu-hq/eshu#12304`)
+90 baseline actions plus 24 attack-surface additions
 covering `autoscaling`, `cloudtrail`, `guardduty`, `opensearch`, `vpc`,
 `wafv2`, EC2 launch templates, ELBv2 attributes/target health, and Route 53
 private zone VPC associations. No Helm reducer lane changes are required for
@@ -74,7 +74,7 @@ for the workflow-coordinator claim contract and activation trust settings.
 
 Attach the policy below to the collector IAM role (or to each target
 cross-account read-only role). The JSON separates the 90 baseline actions from
-the 24 `#12304` attack-surface additions (`EshuCollectorAttackSurfaceAdditions`)
+the 24 attack-surface additions (`EshuCollectorAttackSurfaceAdditions`)
 so operators upgrading an existing role can add only the final statement, while
 fresh installs can attach the full document as a single AWS managed policy.
 
@@ -269,31 +269,31 @@ The collector rejects any `role_arn` whose account ID does not match
 | Service (`allowed_services`) | Release Group | AWS IAM Actions |
 | --- | --- | --- |
 | `apigateway` | Baseline | `apigateway:GET` |
-| `autoscaling` | New (`#12304`) | `autoscaling:DescribeAutoScalingGroups` |
+| `autoscaling` | Attack-surface addition | `autoscaling:DescribeAutoScalingGroups` |
 | `cloudfront` | Baseline | `cloudfront:ListDistributions` |
-| `cloudtrail` | New (`#12304`) | `cloudtrail:DescribeTrails`, `cloudtrail:GetTrailStatus` |
+| `cloudtrail` | Attack-surface addition | `cloudtrail:DescribeTrails`, `cloudtrail:GetTrailStatus` |
 | `cloudwatchlogs` | Baseline | `logs:DescribeLogGroups` |
 | `dynamodb` | Baseline | `dynamodb:ListTables`, `dynamodb:DescribeTable` |
-| `ec2` | Baseline + `#12304` | `ec2:DescribeVpcs`, `ec2:DescribeSubnets`, `ec2:DescribeSecurityGroups`, `ec2:DescribeSecurityGroupRules`, `ec2:DescribeNetworkInterfaces`, `ec2:DescribeInstances`, `ec2:DescribeImages`, `ec2:DescribeVolumes`; **`#12304`:** `ec2:DescribeLaunchTemplates`, `ec2:DescribeLaunchTemplateVersions` |
+| `ec2` | Baseline + attack-surface | `ec2:DescribeVpcs`, `ec2:DescribeSubnets`, `ec2:DescribeSecurityGroups`, `ec2:DescribeSecurityGroupRules`, `ec2:DescribeNetworkInterfaces`, `ec2:DescribeInstances`, `ec2:DescribeImages`, `ec2:DescribeVolumes`; **attack-surface:** `ec2:DescribeLaunchTemplates`, `ec2:DescribeLaunchTemplateVersions` |
 | `ecr` | Baseline | `ecr:DescribeRepositories`, `ecr:ListTagsForResource`, `ecr:DescribeImages`, `ecr:GetLifecyclePolicy` |
 | `ecs` | Baseline | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition` |
 | `eks` | Baseline | `eks:ListClusters`, `eks:DescribeCluster`, `eks:ListNodegroups`, `eks:DescribeNodegroup`, `eks:ListAddons`, `eks:DescribeAddon`, `iam:ListOpenIDConnectProviders`, `iam:GetOpenIDConnectProvider` |
-| `elbv2` | Baseline + `#12304` | `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeListeners`, `elasticloadbalancing:DescribeRules`, `elasticloadbalancing:DescribeTargetGroups`; **`#12304`:** `elasticloadbalancing:DescribeLoadBalancerAttributes`, `elasticloadbalancing:DescribeTargetHealth` |
+| `elbv2` | Baseline + attack-surface | `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeListeners`, `elasticloadbalancing:DescribeRules`, `elasticloadbalancing:DescribeTargetGroups`; **attack-surface:** `elasticloadbalancing:DescribeLoadBalancerAttributes`, `elasticloadbalancing:DescribeTargetHealth` |
 | `eventbridge` | Baseline | `events:ListEventBuses`, `events:ListRules` |
-| `guardduty` | New (`#12304`) | `guardduty:ListDetectors`, `guardduty:GetDetector`, `guardduty:ListPublishingDestinations`, `guardduty:DescribePublishingDestination` |
+| `guardduty` | Attack-surface addition | `guardduty:ListDetectors`, `guardduty:GetDetector`, `guardduty:ListPublishingDestinations`, `guardduty:DescribePublishingDestination` |
 | `iam` | Baseline | `iam:ListRoles`, `iam:GetRole`, `iam:ListAttachedRolePolicies`, `iam:ListRolePolicies`, `iam:GetRolePolicy`, `iam:ListUsers`, `iam:GetUser`, `iam:ListAttachedUserPolicies`, `iam:ListUserPolicies`, `iam:GetUserPolicy`, `iam:ListPolicies`, `iam:ListInstanceProfiles`, `iam:ListOpenIDConnectProviders`, `iam:GetOpenIDConnectProvider`, `iam:GetPolicy`, `iam:GetPolicyVersion` |
 | `kms` | Baseline | `kms:ListKeys`, `kms:DescribeKey`, `kms:ListAliases`, `kms:ListGrants`, `kms:ListResourceTags`, `kms:ListKeyPolicies`, `kms:GetKeyRotationStatus` |
 | `lambda` | Baseline | `lambda:ListFunctions`, `lambda:GetFunction`, `lambda:ListAliases`, `lambda:ListEventSourceMappings` |
-| `opensearch` | New (`#12304`) | `es:ListDomainNames`, `es:DescribeDomains` (OpenSearch Service uses the `es:` IAM prefix) |
+| `opensearch` | Attack-surface addition | `es:ListDomainNames`, `es:DescribeDomains` (OpenSearch Service uses the `es:` IAM prefix) |
 | `rds` | Baseline | `rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribeDBSubnetGroups` |
-| `route53` | Baseline + `#12304` | `route53:ListHostedZones`, `route53:ListResourceRecordSets`; **`#12304`:** `route53:GetHostedZone` |
+| `route53` | Baseline + attack-surface | `route53:ListHostedZones`, `route53:ListResourceRecordSets`; **attack-surface:** `route53:GetHostedZone` |
 | `s3` | Baseline | `s3:ListAllMyBuckets`, `s3:ListBucket`, `s3:GetBucketPolicy`, `s3:GetBucketPolicyStatus`, `s3:GetBucketOwnershipControls`, `s3:GetBucketPublicAccessBlock`, `s3:GetEncryptionConfiguration`, `s3:GetBucketVersioning`, `s3:GetBucketLogging`, `s3:GetReplicationConfiguration`, `s3:GetBucketWebsite`, `s3:GetBucketTagging` |
 | `secretsmanager` | Baseline | `secretsmanager:ListSecrets` |
 | `sns` | Baseline | `sns:ListTopics`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic` |
 | `sqs` | Baseline | `sqs:ListQueues` |
 | `ssm` | Baseline | `ssm:DescribeParameters`, `tag:GetResources`, `ssm:DescribeInstanceInformation`, `ssm:ListInventoryEntries` |
-| `vpc` | New (`#12304`) | `ec2:DescribeVpcEndpoints`, `ec2:DescribeVpcPeeringConnections`, `ec2:DescribeTransitGateways`, `ec2:DescribeTransitGatewayAttachments`, `ec2:DescribeRouteTables`, `ec2:DescribeFlowLogs` |
-| `wafv2` | New (`#12304`) | `wafv2:ListWebACLs`, `wafv2:GetWebACL`, `wafv2:ListResourcesForWebACL`, `wafv2:GetLoggingConfiguration` |
+| `vpc` | Attack-surface addition | `ec2:DescribeVpcEndpoints`, `ec2:DescribeVpcPeeringConnections`, `ec2:DescribeTransitGateways`, `ec2:DescribeTransitGatewayAttachments`, `ec2:DescribeRouteTables`, `ec2:DescribeFlowLogs` |
+| `wafv2` | Attack-surface addition | `wafv2:ListWebACLs`, `wafv2:GetWebACL`, `wafv2:ListResourcesForWebACL`, `wafv2:GetLoggingConfiguration` |
 
 ## Explicit Security Exclusions
 
@@ -338,7 +338,7 @@ role without breaking collection generations:
   `CLOUDFRONT` scope; OpenSearch `DescribeDomains`; individual VPC `Describe*`
   calls; CloudTrail `GetTrailStatus`; and GuardDuty detector/destination reads
   — mark the claim partial, emit `aws_warning` (`warning_kind: "permission_denied"`,
-  `error_class: "access_denied"` for `#12304` attack-surface loaders or
+  `error_class: "access_denied"` for attack-surface loaders or
   `"permission_denied"` for baseline optional loaders), and leave unread
   attributes unknown rather than reporting a security control as disabled.
 - **Operator visibility:** Durable `aws_warning` facts are emitted in the

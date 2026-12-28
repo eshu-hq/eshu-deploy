@@ -28,7 +28,7 @@ Whenever an enabled rendered workload's effective environment selects
 `nornicdb.capabilities.relationshipMergePropertyIdentity=true`. This applies to
 platform-owned external Bolt endpoints as well as the bundled Deployment. Set
 the acknowledgement only after verifying the selected immutable backend build
-includes orneryd/NornicDB#290 or a later compatible implementation.
+includes upstream relationship-merge property identity support.
 
 ## Bundled NornicDB
 
@@ -50,20 +50,6 @@ BM25/vector warming set to `lazy`, search index persistence off, and
 `GOMEMLIMIT=48GiB`. The chart preserves the image entrypoint and sets
 `NORNICDB_ADDRESS` from `nornicdb.bindAddress`; the default `0.0.0.0` makes the
 charted HTTP and Bolt ports reachable through the ClusterIP Service.
-
-No-Regression Evidence: Helm render proof on Kubernetes 1.32 showed the
-bundled NornicDB Deployment preserves the pinned image entrypoint, sets
-`NORNICDB_ADDRESS=0.0.0.0`, and exposes the charted HTTP and Bolt ports through
-the Service. A Linux amd64 Docker proof with the same pinned backend image and
-entrypoint-preserving environment reached HTTP health and accepted a Bolt TCP
-connection through published ports. This changes only the Kubernetes startup
-contract for the bundled graph backend; it does not change Eshu queue workers,
-graph query text, reducer batching, or API/MCP read paths.
-
-No-Observability-Change: the chart keeps the existing NornicDB HTTP health
-probes, named `http` and `bolt` container ports, and the existing Service
-targetPorts. Operators still diagnose this path through the same pod readiness,
-container logs, Service endpoints, and graph-backed Eshu readiness checks.
 
 The immutable index digest is the artifact identity. A container started from
 the v1.3.2 image reported `NornicDB v1.3.1` because upstream did not update the
@@ -183,8 +169,7 @@ provider, missing policy, broad egress opt-in, and extension revocation;
 
 ## Go-Reachability Scanner Egress
 
-The go-reachability scanner activation (`eshu.scanner.go-reachability`,
-`eshu-hq/eshu-deploy#40`) gets its own policy,
+The go-reachability scanner activation (`eshu.scanner.go-reachability`) gets its own policy,
 `scannerGoReachability.enabled`, because the per-activation Deployments the
 component-extension collector renders are outside the generic workload
 policies in `networkpolicy.yaml`. The dedicated

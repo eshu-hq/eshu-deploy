@@ -31,7 +31,7 @@ Deployments rather than raising reducer CPU or memory limits.
 `vulnerabilityIntelligenceCollector.enabled=true` renders a separate
 `eshu-vulnerability-intelligence-collector` Deployment that claims
 `vulnerability_intelligence` work from the workflow coordinator. No in-tree
-producer remains (eshu-hq/eshu#9999). The Eshu image stays the host and runs the
+producer remains. The Eshu image stays the host and runs the
 component-extension worker. A seed init container copies the collector binary
 and manifest out of the digest-pinned
 `ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence` release image, then
@@ -96,7 +96,7 @@ The v0.1.15 manifest declares `compatibleCore: ">=0.0.5 <0.2.0"`. With no
 `coreVersion` value the reconcile init container checks the version built
 into the image, so the chart renders with `coreVersion` unset when
 `image.tag` is a release inside that range — the default `image.tag`,
-`0.1.0`, qualifies (eshu-hq/eshu#9268). A release below the range, a
+`0.1.0`, qualifies. A release below the range, a
 prerelease, or a commit-SHA tag (not a semantic version) still requires an
 explicit `coreVersion`, or install refuses it and the pod stays in
 `Init:Error`. These values pass:
@@ -121,25 +121,10 @@ pod through `vulnerabilityIntelligenceCollector.extraEnv` Secret references;
 the collector process inherits the worker's environment. Never embed tokens in
 chart values.
 
-Observability Evidence: the Deployment exposes `/healthz`, `/readyz`,
-`/metrics`, and `/admin/status`. The extension host, not the collector process,
-reports each claim on the `eshu_dp_component_extension_*` family:
-`results_total` (by `state` and `failure_class`, so `unknown_scope` shows here),
-`status_records_total`, `reported_facts_total`, `reported_warnings_total`,
-`source_latency_seconds`, and `retry_after_seconds`. The shared claim loop adds
-`eshu_dp_workflow_claim_wait_seconds`, `eshu_dp_workflow_claim_retries_total`,
-`eshu_dp_workflow_claim_attempt_budget_exhausted_total`,
-`eshu_dp_workflow_claim_provider_throttle_total`, and
-`eshu_dp_workflow_claim_facts_emitted_total`. Source-state writes count on
-`eshu_dp_vulnerability_source_state_stale_writes_skipped_total` and
-`eshu_dp_vulnerability_source_state_write_failures_total`. Producer grants count
-on `eshu_dp_component_producer_grant_decisions_total`.
-
 ## Webhook Satellite
 
 Set `webhookSatellite.enabled=true` (default `false`) to deploy the extracted
-stateless `eshu-webhook` provider edge (Refs `eshu-hq/eshu-deploy#35`,
-`eshu-hq/eshu-deploy#36`, `eshu-hq/eshu-webhook#33`). Leaving
+stateless `eshu-webhook` provider edge. Leaving
 `webhookSatellite.enabled=false` keeps default renders unchanged. The retired
 in-tree webhook intake has been removed from the chart.
 
@@ -154,9 +139,8 @@ in-tree webhook intake has been removed from the chart.
 | `webhookSatellite.intake.secretKey` | `intake-token` | Key inside `webhookSatellite.intake.secretName`. Required non-empty when enabled. |
 
 **Image version note.** `v0.2.0` is the published launch pin. It includes
-`/metrics` scraping (`eshu-hq/eshu-webhook#37`) and `gcpFreshness.oidc`
-(`eshu-hq/eshu-webhook#51`), which postdated the `v0.1.0` baseline pin, so no
-override is needed for either feature.
+`/metrics` scraping and `gcpFreshness.oidc`, which postdated the `v0.1.0`
+baseline pin, so no override is needed for either feature.
 
 **Upgrade compatibility.** Upgrading from `<= 0.0.3-pre-release-42` with
 `helm upgrade --reuse-values` safely keeps `webhookSatellite` disabled when the

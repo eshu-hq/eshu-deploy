@@ -30,7 +30,7 @@ schema, graph schema, and worker behavior move together.
    numbered migration at or before the target tag makes the same change. If
    one is missing, hold the upgrade.
 
-   Since #7792 a unit test fails the build when Go DDL declares a column,
+   A unit test fails the build when Go DDL declares a column,
    index name, table, named constraint, trigger, function, sequence, view,
    materialized view, procedure, type, or domain that no numbered migration
    declares, or any `ALTER INDEX`, `ALTER SEQUENCE`, `ALTER TYPE`,
@@ -133,7 +133,7 @@ API, MCP, ingester, and resolution-engine workloads.
 
 ### Supply-chain impact fencing token
 
-The release that adds the supply-chain impact fencing token (#7142, Postgres
+The release that adds the supply-chain impact fencing token (Postgres
 migration 154) is a non-rolling reducer upgrade for the same reason as the
 relationship identity cutover. An old reducer never reads the new admission
 table, so a pass it commits after the last new pass for an idle scope and
@@ -155,7 +155,7 @@ generation does nothing.
 
 ### Infra read model rollout
 
-The release that adds the Postgres infra read model (#6793) is a normal
+The release that adds the Postgres infra read model is a normal
 rolling upgrade. Until every ingester, projector, and bootstrap-index pod runs
 the new release, an older pod can still write content rows without updating
 the read model. Postgres triggers mark each repository such a write touches,
@@ -254,6 +254,34 @@ source systems.
 Before relying on a rollback plan, run the rollout proof in rollback mode with a
 declaration that separately names the Helm rollback command, Postgres restore
 decision point, graph rebuild plan, and operator decision boundary.
+
+## Release rollout and chart immutability
+
+This repository owns rollout and recovery for the deployment assets it
+publishes. The release image, the schema-bootstrap and repair
+implementation, and durable-state ownership stay core-owned by
+`eshu-hq/eshu`; recovery of stored state uses the core-owned repair
+commands, never anything in this repository.
+
+1. Cut a chart release through `.github/workflows/chart-release.yml`: lint,
+   render, and the Compose/Helm parity verifier run first; packaging and the
+   OCI push (`scripts/ci/push-helm-chart.sh`) run only after they pass.
+2. Record the published chart version and every image pin in
+   `docs/compatibility-matrix.md` as a new tested pair.
+3. Deploy through the reviewed GitOps path (see `gitops/` and
+   `docs/kubernetes/argocd.md`). The `schema-bootstrap` Job renders the
+   pinned core image and must reach `Complete` before long-lived workloads
+   are trusted.
+
+Chart versions are immutable: a published version is never overwritten, and
+this repository moves no tags. Recovery restores a prior compatible
+chart version and its prior values and image pins in configuration, then
+redeploys through the same reviewed path. It never rewrites a release.
+
+After recovery, verify the `schema-bootstrap` Job reaches `Complete` and
+that API and graph reads agree with the pre-recovery state, then record the
+before and after image pins with the verification output in the cutover
+evidence.
 
 ## Related
 

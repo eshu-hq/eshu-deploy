@@ -30,7 +30,7 @@ were pre-releases, so always pass `--version`; the `version:` in
 [`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.1.0"
+export ESHU_CHART_VERSION="0.5.2"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \
@@ -52,10 +52,9 @@ rollout succeeds. On EKS, use the same install with the steps in
 
 ## On your laptop
 
-For a zero-credential look, run `eshu demo up` from
+For a zero-credential look, run `eshu demo up` from standalone `eshu-cli`
+(`scripts/install.sh`); see
 [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
-Currently available only in the pinned `v0.0.3-pre-release-21` core binary
-(not in core `v0.1.0`, tracked in `eshu-hq/eshu#13290`).
 
 For the full stack, you need Docker and a clone of this repo. The default
 stack pulls the published pre-built images, so there is nothing to compile

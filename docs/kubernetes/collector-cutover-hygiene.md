@@ -9,7 +9,7 @@ enabling cross-scope producer activation on the reducer.
 
 This repository owns Helm/GitOps deployment configuration and read-only
 verification queries. Durable-state mutations and rollback primitives stay in
-`eshu-hq/eshu` (see [Rollout and Recovery](../rollout-recovery.md)).
+`eshu-hq/eshu` (see [Upgrade and Rollback](upgrades-rollbacks.md#release-rollout-and-chart-immutability)).
 
 ## Why cutover hygiene matters
 
@@ -302,4 +302,3 @@ collector while the satellite still holds active claims or grants.
 - [Helm Runtime Values](helm-runtime-values.md)
 - [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
 - [Upgrade and Rollback](upgrades-rollbacks.md)
-- [Rollout and Recovery](../rollout-recovery.md)

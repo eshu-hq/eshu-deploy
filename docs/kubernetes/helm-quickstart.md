@@ -29,10 +29,10 @@ Always pass `--version` with the OCI chart so installs stay pinned.
 Versions before `0.1.0` were pre-releases such as `0.0.3-pre-release-58`.
 The `version:` field in [`helm/eshu/Chart.yaml`](../../helm/eshu/Chart.yaml)
 on `main` names the newest published chart. Chart versions are immutable;
-see [Rollout and Recovery](../rollout-recovery.md).
+see [Upgrade and Rollback](upgrades-rollbacks.md#release-rollout-and-chart-immutability).
 
 ```bash
-export ESHU_CHART_VERSION="0.2.0"  # version: in helm/eshu/Chart.yaml
+export ESHU_CHART_VERSION="0.5.2"  # version: in helm/eshu/Chart.yaml
 helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
 ```
 
@@ -246,7 +246,7 @@ rollout succeeds:
 
 Before upgrading to a newer chart or app version, review Eshu's
 [`CHANGELOG.md`](https://github.com/eshu-hq/eshu/blob/main/CHANGELOG.md) and
-[Rollout and Recovery](../rollout-recovery.md) for breaking changes, migration
+[Upgrade and Rollback](upgrades-rollbacks.md) for breaking changes, migration
 notes, and rollback procedures.
 
 ## 7. Add Optional Runtimes

@@ -139,12 +139,3 @@ The verifier writes:
 Review the JSON artifact before sharing it. It should contain only versions,
 safe image references, workload names, values digests, queue counters, truth or
 freshness summaries, and declaration text that is already safe to publish.
-
-No-Regression Evidence: `scripts/test-verify-hosted-helm-rollout-proof.sh`,
-`helm lint helm/eshu`, the strict MkDocs build, and `git diff --check`
-validate this proof gate, chart renderability, docs, and repository hygiene.
-
-No-Observability-Change: this gate changes no runtime, collector, reducer,
-query, graph, queue, API, MCP, or telemetry behavior. It records existing
-operator signals from Helm, `/healthz`, `/readyz`, `/admin/status`, and the
-configured bounded query path.

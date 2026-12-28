@@ -134,11 +134,3 @@ unsafe to publish. It rejects:
 5. Compare restored readback against the expected source-of-truth summary.
 6. Capture one bounded API read, one bounded MCP read, and first-query status.
 7. Produce only the aggregate JSON accepted by this gate.
-
-No-Regression Evidence: `scripts/test-verify-hosted-backup-restore-proof.sh`,
-`scripts/verify-hosted-backup-restore-proof.sh`, strict MkDocs build, and
-`git diff --check` validate the public restore-proof contract and docs.
-
-No-Observability-Change: this gate adds offline evidence validation only. It
-does not change runtime, query, collector, reducer, queue, graph, status,
-telemetry, API, MCP, Helm, Compose, GitOps, or credential-loading behavior.

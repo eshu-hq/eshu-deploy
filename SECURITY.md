@@ -16,8 +16,7 @@ Security fixes target the latest release only.
 
 ## Vulnerability response ownership
 
-Accountable owner for this stream: [@linuxdynasty](https://github.com/linuxdynasty)
-(owner-confirmed in `eshu-hq/eshu#8871`). Chart and image-pin updates that fix
+Accountable owner for this stream: [@linuxdynasty](https://github.com/linuxdynasty). Chart and image-pin updates that fix
 a deployment-surface vulnerability land here through the chart release lane
 (`.github/workflows/chart-release.yml`); fixes to the release image or to the
 schema-bootstrap and repair implementation land in `eshu-hq/eshu` and are
