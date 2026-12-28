@@ -447,6 +447,7 @@ locally runnable with the single command above.
 | `ESHU_E2E_MCP_PORT` | `29081` | MCP HTTP transport port (`mcp-server`). |
 | `ESHU_E2E_MOCK_GITHUB_PORT` | `29092` | Stubbed GitHub OAuth2/REST counterparty (`mock-github`) port. |
 | `ESHU_E2E_OIDC_STATIC_CONFIG_PATH` | `./apps/console/e2e/fixtures/oidc-static-config.json` | Path to the env/file OIDC provider fixture; the MCP suite points it at a port-5195 variant so its own dev server's callback resolves. |
+| `ESHU_E2E_OIDC_STATIC_CLIENT_SECRET_PATH` | `./apps/console/e2e/fixtures/oidc-static-client-secret` | Path to the client-secret file the env/file OIDC provider fixture references; point it at a variant secret alongside `ESHU_E2E_OIDC_STATIC_CONFIG_PATH` when a suite's variant config uses a different secret. |
 
 See `go/cmd/mock-github/README.md` for the stubbed GitHub endpoint contract and
 `apps/console/e2e/README-auth-mcp-e2e.md` for the suite's module map.
