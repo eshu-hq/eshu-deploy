@@ -46,9 +46,11 @@ func renderComposeOverlayConfig(t *testing.T, extraEnv map[string]string, args .
 	cmd.Dir = root
 
 	stripKeys := map[string]bool{
-		"ESHU_DEPLOY_CHECKOUT":      true,
-		"ESHU_REPO_ROOT":            true,
-		"ESHU_FILESYSTEM_HOST_ROOT": true,
+		"ESHU_DEPLOY_CHECKOUT":                    true,
+		"ESHU_REPO_ROOT":                          true,
+		"ESHU_FILESYSTEM_HOST_ROOT":               true,
+		"ESHU_E2E_OIDC_STATIC_CONFIG_PATH":        true,
+		"ESHU_E2E_OIDC_STATIC_CLIENT_SECRET_PATH": true,
 	}
 	env := make([]string, 0, len(os.Environ())+len(extraEnv))
 	for _, entry := range os.Environ() {
