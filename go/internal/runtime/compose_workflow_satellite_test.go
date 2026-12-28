@@ -182,29 +182,13 @@ func TestComposeWorkflowSatelliteWiring(t *testing.T) {
 func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 	t.Parallel()
 
-	t.Run("remote-e2e hosted and component-extension collectors", func(t *testing.T) {
+	t.Run("remote-e2e component-extension collectors", func(t *testing.T) {
 		t.Parallel()
 
 		doc := renderComposeConfig(t,
 			"--env-file", ".env.remote-e2e.example",
 			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
-			"--profile", "pagerduty",
-			"--profile", "jira",
 		)
-		hostedCollectors := []string{
-			"collector-terraform-state",
-			"collector-oci-registry",
-			"collector-package-registry",
-			"collector-sbom-attestation",
-			"collector-security-alerts",
-			"scanner-worker",
-			"collector-aws-cloud",
-			"collector-pagerduty",
-			"collector-jira",
-		}
-		for _, name := range hostedCollectors {
-			assertRenderedClaimPlaneCollector(t, doc, name)
-		}
 		assertRenderedComponentExtensionCutover(
 			t, doc,
 			"collector-vulnerability-intelligence",
@@ -220,14 +204,9 @@ func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 			"--env-file", ".env.remote-e2e.example",
 			"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
 			"-f", filepath.Join("compose", "docker-compose.remote-e2e.observability.yaml"),
-			"--profile", "grafana",
-			"--profile", "prometheus-mimir",
 			"--profile", "loki",
 			"--profile", "tempo",
 		)
-		for _, name := range []string{"collector-grafana", "collector-prometheus-mimir"} {
-			assertRenderedClaimPlaneCollector(t, doc, name)
-		}
 		assertRenderedComponentExtensionCutover(t, doc, "collector-loki", "dev.eshu.collector.loki", "0.1.2")
 		assertRenderedComponentExtensionCutover(t, doc, "collector-tempo", "dev.eshu.collector.tempo", "0.1.3")
 	})
@@ -255,6 +234,7 @@ func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 			},
 		},
 	}
+	const tfstateSatelliteImageRef = "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b"
 	for _, tc := range tier2Cases {
 		t.Run(tc.overlay, func(t *testing.T) {
 			t.Parallel()
@@ -268,9 +248,30 @@ func TestComposeWorkflowSatelliteCollectorsClaimFromPlane(t *testing.T) {
 					t, doc,
 					worker,
 					"dev.eshu.collector.terraform-state",
-					"0.1.0",
+					"0.2.0",
 				)
+				seedName := strings.Replace(worker, "collector-terraform-state-", "collector-terraform-state-seed-", 1)
+				seed, ok := doc.Services[seedName]
+				if !ok {
+					t.Fatalf("%s missing seed service %s", tc.overlay, seedName)
+				}
+				if seed.Image != tfstateSatelliteImageRef {
+					t.Fatalf("%s %s image = %q, want %q", tc.overlay, seedName, seed.Image, tfstateSatelliteImageRef)
+				}
+				if got := fmt.Sprint(seed.Command); !strings.Contains(got, tfstateSatelliteImageRef) {
+					t.Fatalf("%s %s command = %s, want --image-ref %s", tc.overlay, seedName, got, tfstateSatelliteImageRef)
+				}
 			}
+			cfgSvc, ok := doc.Services["workflow-coordinator-config"]
+			if !ok {
+				t.Fatalf("%s missing workflow-coordinator-config service", tc.overlay)
+			}
+			assertTier2CollectorInstanceIdentities(
+				t,
+				tc.overlay,
+				cfgSvc.Environment["ESHU_COLLECTOR_INSTANCES_JSON"],
+				tier2TFStateExpectedConfigHandles()[tc.overlay],
+			)
 		})
 	}
 

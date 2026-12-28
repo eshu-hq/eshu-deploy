@@ -66,6 +66,25 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+        {{- $gitSatellite := default dict .Values.ingester.gitSatellite }}
+        {{- if $gitSatellite.enabled }}
+        - name: git-satellite-seed
+          image: {{ include "eshu.ingesterGitSatelliteImage" . | quote }}
+          imagePullPolicy: {{ default "IfNotPresent" (default dict $gitSatellite.image).pullPolicy }}
+          args:
+            - seed
+            - --dest
+            - {{ include "eshu.ingesterGitSatelliteDestDir" . | quote }}
+            - --image-ref
+            - {{ include "eshu.ingesterGitSatelliteImageRef" . | quote }}
+          securityContext:
+            {{- toYaml .Values.initContainerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+        {{- end }}
       containers:
         - name: ingester
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -104,6 +123,12 @@ spec:
               value: {{ .Values.repoSync.source.cloneDepth | quote }}
             - name: ESHU_REPO_LIMIT
               value: {{ .Values.repoSync.source.limit | quote }}
+            {{- $gitSatellite := default dict .Values.ingester.gitSatellite }}
+            {{- $gitSatelliteBinaryPath := trim (default "" $gitSatellite.binaryPath) }}
+            {{- if and $gitSatellite.enabled (ne $gitSatelliteBinaryPath "") }}
+            - name: ESHU_COLLECTOR_GIT_SATELLITE_BINARY
+              value: {{ $gitSatelliteBinaryPath | quote }}
+            {{- end }}
             {{- $globalEnv := default (dict) .Values.env }}
             {{- $ingesterEnv := default (dict) .Values.ingester.env }}
             {{- if and (not (hasKey $globalEnv "SCIP_WORKERS")) (not (hasKey $ingesterEnv "SCIP_WORKERS")) }}

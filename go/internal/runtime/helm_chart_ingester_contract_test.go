@@ -8,107 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
-
-func TestHelmAWSCloudCollectorUsesDedicatedServiceAccount(t *testing.T) {
-	t.Parallel()
-
-	valuesPath := filepath.Join(t.TempDir(), "aws-values.yaml")
-	values := []byte(`
-serviceAccount:
-  annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/eshu-shared
-contentStore:
-  dsn: postgresql://eshu:secret@postgres:5432/eshu
-neo4j:
-  auth:
-    secretName: ""
-workflowCoordinator:
-  enabled: true
-  claimPlaneURL: http://eshu-workflow-claim-plane:8080
-  deploymentMode: active
-  claimsEnabled: true
-  collectorInstances:
-    - instance_id: aws-primary
-      collector_kind: aws
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        target_scopes:
-          - account_id: "123456789012"
-            allowed_regions: [us-east-1]
-            allowed_services: [iam]
-            credentials:
-              mode: local_workload_identity
-awsCloudCollector:
-  enabled: true
-  instanceId: aws-primary
-  serviceAccount:
-    create: true
-    annotations:
-      eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/eshu-aws-collector
-  collectorInstances:
-    - instance_id: aws-primary
-      collector_kind: aws
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        target_scopes:
-          - account_id: "123456789012"
-            allowed_regions: [us-east-1]
-            allowed_services: [iam]
-            credentials:
-              mode: local_workload_identity
-`)
-	if err := os.WriteFile(valuesPath, values, 0o600); err != nil {
-		t.Fatalf("write AWS collector values: %v", err)
-	}
-
-	manifests := renderHelmChart(t, "-f", valuesPath)
-	deployment := requireHelmManifest(t, manifests, "Deployment", "eshu-aws-cloud-collector")
-	podSpec := helmPodSpec(t, deployment)
-	if got, want := helmString(podSpec["serviceAccountName"]), "eshu-aws-cloud-collector"; got != want {
-		t.Fatalf("aws collector serviceAccountName = %q, want %q", got, want)
-	}
-
-	awsServiceAccount := requireHelmManifest(t, manifests, "ServiceAccount", "eshu-aws-cloud-collector")
-	awsAnnotations := helmMap(helmMap(awsServiceAccount["metadata"])["annotations"])
-	if got, want := helmString(awsAnnotations["eks.amazonaws.com/role-arn"]), "arn:aws:iam::123456789012:role/eshu-aws-collector"; got != want {
-		t.Fatalf("AWS collector IRSA annotation = %q, want %q", got, want)
-	}
-
-	sharedServiceAccount := requireHelmManifest(t, manifests, "ServiceAccount", "eshu")
-	sharedAnnotations := helmMap(helmMap(sharedServiceAccount["metadata"])["annotations"])
-	if got, want := helmString(sharedAnnotations["eks.amazonaws.com/role-arn"]), "arn:aws:iam::123456789012:role/eshu-shared"; got != want {
-		t.Fatalf("shared IRSA annotation = %q, want %q", got, want)
-	}
-}
-
-func TestHelmAWSCloudCollectorOwnsServiceAccountDefaults(t *testing.T) {
-	t.Parallel()
-
-	valuesPath := filepath.Join(deployRepositoryRoot(t), "helm", "eshu", "values.yaml")
-	content, err := os.ReadFile(valuesPath)
-	if err != nil {
-		t.Fatalf("read values.yaml: %v", err)
-	}
-	var values map[string]any
-	if err := yaml.Unmarshal(content, &values); err != nil {
-		t.Fatalf("decode values.yaml: %v", err)
-	}
-	awsCollector := helmMap(values["awsCloudCollector"])
-	if _, ok := awsCollector["serviceAccount"]; !ok {
-		t.Fatal("awsCloudCollector.serviceAccount missing from values.yaml")
-	}
-	terraformStateCollector := helmMap(values["terraformStateCollector"])
-	if _, ok := terraformStateCollector["serviceAccount"]; ok {
-		t.Fatal("terraformStateCollector.serviceAccount is present, want AWS-only service account defaults")
-	}
-}
 
 func TestHelmClaimDrivenCollectorsRequireWorkflowCoordinator(t *testing.T) {
 	t.Parallel()
@@ -118,90 +18,65 @@ func TestHelmClaimDrivenCollectorsRequireWorkflowCoordinator(t *testing.T) {
 		values string
 	}{
 		{
-			name: "terraform_state",
+			name: "loki",
 			values: `
-terraformStateCollector:
+componentExtensionCollector:
+  allowIds: dev.eshu.collector.loki
+lokiCollector:
   enabled: true
-  instanceId: terraform-state-primary
-  redaction:
-    secretName: tfstate-redaction
-    keyKey: redaction-key
-    rulesetVersion: schema-v1
+  instanceId: loki-primary
+  componentId: dev.eshu.collector.loki
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
+  host:
+    sourceSystem: loki
+    scope:
+      id: "loki:prod"
+      kind: log_source
   collectorInstances:
-    - instance_id: terraform-state-primary
-      collector_kind: terraform_state
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        target_scopes:
-          - target_scope_id: aws-prod
-            provider: aws
-            deployment_mode: central
-            credential_mode: local_workload_identity
-            allowed_regions: [us-east-1]
-            allowed_backends: [s3]
-`,
-		},
-		{
-			name: "aws_cloud",
-			values: `
-awsCloudCollector:
-  enabled: true
-  instanceId: aws-cloud-primary
-  collectorInstances:
-    - instance_id: aws-cloud-primary
-      collector_kind: aws
-      mode: continuous
-      enabled: true
-      claims_enabled: true
-      configuration:
-        target_scopes:
-          - target_scope_id: aws-dev
-            provider: aws
-            account_ids: ["123456789012"]
-            regions: [us-east-1]
-`,
-		},
-		{
-			name: "package_registry",
-			values: `
-packageRegistryCollector:
-  enabled: true
-  instanceId: package-registry-primary
-  collectorInstances:
-    - instance_id: package-registry-primary
-      collector_kind: package_registry
+    - instance_id: loki-primary
+      collector_kind: loki
       mode: continuous
       enabled: true
       claims_enabled: true
       configuration:
         targets:
-          - provider: npm
-            ecosystem: npm
-            registry: https://registry.npmjs.org
-            scope_id: npm://registry.npmjs.org/lodash
-            packages: [lodash]
-            package_limit: 1
-            version_limit: 2
-            metadata_url: https://registry.npmjs.org/lodash
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.test
+            enabled: true
 `,
 		},
 		{
-			name: "scanner_worker",
+			name: "tempo",
 			values: `
-scannerWorker:
+componentExtensionCollector:
+  allowIds: dev.eshu.collector.tempo
+tempoCollector:
   enabled: true
-  instanceId: scanner-worker-source
-  analyzer: source_analysis
+  instanceId: tempo-primary
+  componentId: dev.eshu.collector.tempo
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1
+  host:
+    sourceSystem: tempo
+    scope:
+      id: "tempo:prod"
+      kind: trace_source
   collectorInstances:
-    - instance_id: scanner-worker-source
-      collector_kind: scanner_worker
+    - instance_id: tempo-primary
+      collector_kind: tempo
       mode: continuous
       enabled: true
       claims_enabled: true
       configuration:
-        analyzer: source_analysis
+        targets:
+          - scope_id: tempo:prod
+            instance_id: prod
+            base_url: https://tempo.example.test
+            enabled: true
 `,
 		},
 		{
@@ -252,40 +127,32 @@ workflowCoordinator:
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:
-    - instance_id: package-registry-primary
-      collector_kind: package_registry
+    - instance_id: vulnerability-intelligence-primary
+      collector_kind: vulnerability_intelligence
       mode: continuous
       enabled: true
       claims_enabled: true
       configuration:
         targets:
-          - provider: npm
-            ecosystem: npm
-            registry: https://registry.npmjs.org
-            scope_id: npm://registry.npmjs.org/lodash
-            packages: [lodash]
-            package_limit: 1
-            version_limit: 2
-            metadata_url: https://registry.npmjs.org/lodash
-packageRegistryCollector:
+          - source: cisa_kev
+            scope_id: vuln-intel://cisa/kev
+componentExtensionCollector:
+  trustMode: allowlist
+  allowIds: dev.eshu.collector.vulnerability_intelligence
+  allowPublishers: eshu-hq
+vulnerabilityIntelligenceCollector:
   enabled: true
-  instanceId: package-registry-primary
+  instanceId: vulnerability-intelligence-primary
   collectorInstances:
-    - instance_id: package-registry-primary
-      collector_kind: package_registry
+    - instance_id: vulnerability-intelligence-primary
+      collector_kind: vulnerability_intelligence
       mode: continuous
       enabled: true
       claims_enabled: true
       configuration:
         targets:
-          - provider: npm
-            ecosystem: npm
-            registry: https://registry.npmjs.org
-            scope_id: npm://registry.npmjs.org/lodash
-            packages: [lodash]
-            package_limit: 1
-            version_limit: 2
-            metadata_url: https://registry.npmjs.org/lodash
+          - source: cisa_kev
+            scope_id: vuln-intel://cisa/kev
 `)
 	if err := os.WriteFile(valuesPath, values, 0o600); err != nil {
 		t.Fatalf("write active coordinator values: %v", err)
@@ -304,11 +171,11 @@ packageRegistryCollector:
 	assertHelmLiteralEnv(t, env, "WORKFLOW_COORDINATOR_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
 	instancesCM := requireHelmManifest(t, manifests, "ConfigMap", "eshu-workflow-coordinator-instances")
 	instancesJSON := helmString(helmMap(instancesCM["data"])["instances.json"])
-	if !strings.Contains(instancesJSON, `"collector_kind":"package_registry"`) {
-		t.Fatalf("instances.json = %q, want package_registry instance", instancesJSON)
+	if !strings.Contains(instancesJSON, `"collector_kind":"vulnerability_intelligence"`) {
+		t.Fatalf("instances.json = %q, want vulnerability_intelligence instance", instancesJSON)
 	}
-	pkgCollector := requireHelmManifest(t, manifests, "Deployment", "eshu-package-registry-collector")
-	assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, pkgCollector, "package-registry-collector")), "ESHU_WORKFLOW_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
+	vulnCollector := requireHelmManifest(t, manifests, "Deployment", "eshu-vulnerability-intelligence-collector")
+	assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, vulnCollector, "vulnerability-intelligence-collector")), "ESHU_WORKFLOW_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
 }
 
 func TestHelmPodSecurityContextUsesOnRootMismatch(t *testing.T) {

@@ -58,12 +58,39 @@ Unsupported graph backends are not official.
 3. [Helm Quickstart](helm-quickstart.md) for the install flow.
 4. [Helm Rollout Proof](helm-rollout-proof.md) for install, upgrade, rollback,
    API/MCP readback, queue-state, and first-query evidence.
-5. [Runtime Parity Matrix](runtime-parity-matrix.md) for Compose, remote E2E
-   Compose, and Helm service-contract checks.
+5. [Compatibility Matrix](../compatibility-matrix.md) for tested deployment
+   artifact pairs and Compose/Helm parity verification.
 6. [Hosted Operations Runbook](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/hosted-operations-runbook.md) for
    Compose, API/MCP, Kubernetes, GitOps, and steady-state proof order.
 7. [Production Checklist](production-checklist.md) before exposing the service.
 8. [Collector Cutover Hygiene](collector-cutover-hygiene.md) when migrating
    from legacy in-tree collectors to extracted satellites.
 9. [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
-   when provisioning IRSA and the read-only IAM policy for `awsCloudCollector`.
+   when provisioning IRSA and the read-only IAM policy for the extracted AWS
+   cloud collector satellite.
+10. [Terraform And OpenTofu Remote State Collector Setup](terraform-state-collector-setup.md)
+    when wiring `eshu-collector-terraform-state v0.2.0` across S3, GCS,
+    AzureRM, or HCP Terraform/TFE remote state backends.
+
+## Minimal manifests
+
+Use `gitops/manifests/minimal` when you need a small raw Kubernetes example.
+Use Helm for the supported split-service deployment.
+
+The minimal kustomize example creates:
+
+- a namespace
+- a config map
+- an example graph secret reference
+- one API-serving `StatefulSet`
+- one `ClusterIP` service
+
+Apply it with:
+
+```bash
+kubectl apply -k gitops/manifests/minimal
+```
+
+This is not the production shape. It does not include the MCP runtime,
+ingester, workflow coordinator, resolution engine, schema bootstrap Job, or
+`ServiceMonitor` resources.

@@ -9,7 +9,7 @@ enabling cross-scope producer activation on the reducer.
 
 This repository owns Helm/GitOps deployment configuration and read-only
 verification queries. Durable-state mutations and rollback primitives stay in
-`eshu-hq/eshu` (see [Rollout and Recovery](../rollout-recovery.md)).
+`eshu-hq/eshu` (see [Upgrade and Rollback](upgrades-rollbacks.md#release-rollout-and-chart-immutability)).
 
 ## Why cutover hygiene matters
 
@@ -39,10 +39,10 @@ until the legacy producer is stopped and its leases have drained.
 ## 1. Disable the legacy in-tree collector
 
 1. In your Helm or GitOps values overlay:
-   - Set the legacy collector block to `enabled: false` (for example
-     `terraformStateCollector.enabled: false`, `awsCloudCollector.enabled: false`,
-     `kubernetesLiveCollector.enabled: false`, `pagerDutyCollector.enabled: false`,
-     `jiraCollector.enabled: false`, or `securityAlertCollector.enabled: false`).
+   - Remove the retired legacy collector block or set it to `enabled: false`
+     (the 16 legacy monolith blocks are removed from the chart: `enabled: false`
+     renders cleanly with zero workloads for upgrade compatibility, while
+     `enabled: true` fails closed at render time).
    - Remove the legacy `instance_id` from `workflowCoordinator.collectorInstances`.
 2. Render the chart before syncing and confirm the legacy Deployment is no
    longer rendered:
@@ -302,4 +302,3 @@ collector while the satellite still holds active claims or grants.
 - [Helm Runtime Values](helm-runtime-values.md)
 - [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
 - [Upgrade and Rollback](upgrades-rollbacks.md)
-- [Rollout and Recovery](../rollout-recovery.md)

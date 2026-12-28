@@ -32,7 +32,7 @@ No satellite repository is needed for any local path.
 | Path | Status | Start here when | Runtime shape |
 | --- | --- | --- | --- |
 | [Docker Compose](docker-compose.md) | Supported | You are evaluating Eshu, developing Eshu locally, or need the HTTP API and MCP services running together. | Containers for Neo4j, Postgres, schema migration, bootstrap indexing, API, MCP server, ingester, reducer, and projector. Use `compose/docker-compose.yaml` for published images or `compose/docker-compose.neo4j.yml` to build from a local `eshu` checkout. |
-| [Local binaries](local-binaries.md) | Unvalidated (embedded NornicDB) | You are installing host helper binaries (`eshu index`, `eshu admin`) or explicitly validating NornicDB for future embedded local work. | The local `eshu` owner process starts embedded Postgres, embedded NornicDB, `eshu-ingester`, and `eshu-reducer`. Embedded NornicDB is not currently validated; use Docker Compose for local development instead. |
+| [Local binaries](local-binaries.md) | Unvalidated (embedded NornicDB) | You are installing host helper binaries (`eshu index`, `eshu admin`) or explicitly validating NornicDB for future embedded local work. | The local `eshu` owner process starts embedded Postgres, embedded NornicDB, the core-embedded ingester/projector (`eshu-ingester`), and `eshu-reducer` (built from `eshu-hq/eshu`, not a separate repository). Embedded NornicDB is not currently validated; use Docker Compose for local development instead. |
 
 ## Quick choice
 

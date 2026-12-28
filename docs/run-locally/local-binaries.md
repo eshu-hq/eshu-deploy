@@ -63,16 +63,18 @@ developing Eshu or running `eshu graph start` from a checkout:
 By default the script installs to `GOBIN`, or to `$(go env GOPATH)/bin` when
 `GOBIN` is unset.
 
-The script installs:
+The script installs these core binaries from `eshu-hq/eshu` (ingester and
+projector are core-embedded, not a separate repository):
 
 - owner and API binaries: `eshu`, `eshu-api`, `eshu-mcp-server`
-- indexing and runtime binaries: `eshu-bootstrap-index`, `eshu-ingester`,
-  `eshu-reducer`, `eshu-projector`
-- collector binaries: `eshu-collector-git`, `eshu-collector-package-registry`,
-  `eshu-collector-sbom-attestation`, `eshu-collector-pagerduty`,
-  `eshu-collector-gcp-cloud` (workflow coordination moved to the standalone
+- indexing and runtime binaries: `eshu-bootstrap-index`, `eshu-ingester`
+  (embeds source-local projection in deployed stacks), `eshu-reducer`,
+  `eshu-projector` (standalone local verification helper)
+- collector binaries: `eshu-collector-git`, `eshu-collector-component-extension`
+  (workflow coordination moved to the standalone
   [`eshu-workflow`](https://github.com/eshu-hq/eshu-workflow) satellite
-  `claim-plane` and `workflow-coordinator` binaries)
+  `claim-plane` and `workflow-coordinator` binaries, and extracted provider
+  collectors ship in their own satellite images)
 - operator helpers: `eshu-bootstrap-data-plane`, `eshu-admin-status`
 
 Set `ESHU_VERSION=<version>` before running the script when you want the

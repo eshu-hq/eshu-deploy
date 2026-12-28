@@ -19,8 +19,9 @@ only runs it.
   it never does.
 - [Diagrams](diagrams/README.md) — the Compose and Helm shapes, drawn and
   written out.
-- [Decisions](decisions/README.md) — decision records for this repo.
-  Format and index; none recorded yet.
+- [Decisions](https://github.com/eshu-hq/eshu/blob/main/docs/public/decisions/index.md) —
+  Eshu architecture decision records live in `eshu-hq/eshu` (no repo-local
+  deployment ADRs yet).
 - [Contributing](contributing/README.md) — local checks and pull requests.
   The full guide is the root [CONTRIBUTING.md](../CONTRIBUTING.md).
 
@@ -43,4 +44,5 @@ link into them.
   [Production Checklist](kubernetes/production-checklist.md).
 - [Deploy To EKS](eks/index.md) — the EKS variant of the Helm path.
 - [Compatibility Matrix](compatibility-matrix.md) — tested version pairs.
-- [Rollout and Recovery](rollout-recovery.md) — releases and recovery.
+- [Upgrade and Rollback](kubernetes/upgrades-rollbacks.md#release-rollout-and-chart-immutability) —
+  releases, chart immutability, and recovery.

@@ -45,7 +45,7 @@ x-collector-instances-v25: &tier2_v25_collector_instances
   # manifest_digest is sha256 of the seeded manifest.yaml from the pinned
   # satellite image; each config_handle is
   # component.ActivationConfigHandle("dev.eshu.collector.terraform-state",
-  # "0.1.0", activation{instance_id, config_path}) rendered by
+  # "0.2.0", activation{instance_id, config_path}) rendered by
   # facts.StableID. Recompute all three when the satellite pin changes.
   ESHU_COLLECTOR_INSTANCES_JSON: |
     [
@@ -66,10 +66,10 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           },
           "schema_version": "eshu.component.instance.v1",
           "component_id": "dev.eshu.collector.terraform-state",
-          "component_version": "0.1.0",
+          "component_version": "0.2.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
-          "config_handle": "component-config:0d3b4ac2d94c8efdd548ecc2a48c50190c46b2532c54ccd855f0ac54f6528776",
+          "manifest_digest": "9df0ff9b24fab4679911d3920e6b5f2188a52c79f0c5cba4546a7c8bdc2940aa",
+          "config_handle": "component-config:b86e18ab0f03c10632a8853f2dd62788b9e22e88685963555abbe3667e0f6311",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
             "adapter": "process"
@@ -93,10 +93,10 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           },
           "schema_version": "eshu.component.instance.v1",
           "component_id": "dev.eshu.collector.terraform-state",
-          "component_version": "0.1.0",
+          "component_version": "0.2.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
-          "config_handle": "component-config:41ff0d27972f51864ef1d89a0c9a51c063207ecc8b8647fcfe487c4aae6daea",
+          "manifest_digest": "9df0ff9b24fab4679911d3920e6b5f2188a52c79f0c5cba4546a7c8bdc2940aa",
+          "config_handle": "component-config:2c3e899eb82cee03f828ad7aeb08c7fa291877d29333f64ff50fe3aef817bc51",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
             "adapter": "process"
@@ -120,10 +120,10 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           },
           "schema_version": "eshu.component.instance.v1",
           "component_id": "dev.eshu.collector.terraform-state",
-          "component_version": "0.1.0",
+          "component_version": "0.2.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
-          "config_handle": "component-config:3c67ef03faefd2e0f7310df6aac3fec2a2ad4d76eecd8831df9f6654bee",
+          "manifest_digest": "9df0ff9b24fab4679911d3920e6b5f2188a52c79f0c5cba4546a7c8bdc2940aa",
+          "config_handle": "component-config:acba8ae9eb8d313a81c44e8a3f8833cbcef8850db373d246931ca5fb3d38535d",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
             "adapter": "process"
@@ -147,10 +147,10 @@ x-collector-instances-v25: &tier2_v25_collector_instances
           },
           "schema_version": "eshu.component.instance.v1",
           "component_id": "dev.eshu.collector.terraform-state",
-          "component_version": "0.1.0",
+          "component_version": "0.2.0",
           "publisher": "eshu-hq",
-          "manifest_digest": "92438071fb28a74687b78f9fa5a8608b942b3bfea7c47ae145b00acecd1842c1",
-          "config_handle": "component-config:8730df6df0de0cd6a00a8de7fdfbe4bd17af7f116d47c084e8338f8bcd7e355",
+          "manifest_digest": "9df0ff9b24fab4679911d3920e6b5f2188a52c79f0c5cba4546a7c8bdc2940aa",
+          "config_handle": "component-config:cfff2e3bde990c1d663d4635eac5aef351316187a0c18b26b25b3ad16ce239c9",
           "runtime": {
             "sdk_protocol": "collector-sdk/v1alpha1",
             "adapter": "process"
@@ -318,11 +318,11 @@ services:
   # reconciles chain gen1-c->gen1-f->gen2-c->gen2-f on purpose: they share
   # one registry file and concurrent writers corrupt it.
   collector-terraform-state-seed-gen1-c:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b"]
     volumes:
       - type: volume
         source: eshu_data
@@ -391,7 +391,7 @@ services:
       ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
       ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
       ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
-      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.2.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -421,11 +421,11 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-gen1-f:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen1-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b"]
     volumes:
       - type: volume
         source: eshu_data
@@ -496,7 +496,7 @@ services:
       ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
       ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
       ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
-      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.2.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -526,11 +526,11 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-gen2-c:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-c", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b"]
     volumes:
       - type: volume
         source: eshu_data
@@ -601,7 +601,7 @@ services:
       ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
       ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
       ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
-      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.2.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s
@@ -631,11 +631,11 @@ services:
         condition: service_completed_successfully
 
   collector-terraform-state-seed-gen2-f:
-    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced}
+    image: ${ESHU_TFSTATE_SATELLITE_IMAGE:-ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b}
     restart: "no"
     user: "0:0"
     entrypoint: ["/usr/local/bin/collector"]
-    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:081a3b6715073d694d64a82372f335f1ae904db6154f6e2e8f398e91f11beced"]
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/tier2-v25-terraform-state-gen2-f", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-terraform-state@sha256:42ee0dc70cd3b3ddb7700ef189c4267fea2848e3a8985ce5fe18ba2a2ae4815b"]
     volumes:
       - type: volume
         source: eshu_data
@@ -706,7 +706,7 @@ services:
       ESHU_WORKFLOW_CLAIM_PLANE_URL: ${ESHU_WORKFLOW_CLAIM_PLANE_URL:-http://claim-plane:8080}
       ESHU_EXTENSIONHOST_CUTOVER_ENABLED: "true"
       ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_ID: dev.eshu.collector.terraform-state
-      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.1.0
+      ESHU_EXTENSIONHOST_CUTOVER_PRODUCER_VERSION: 0.2.0
       ESHU_COMPONENT_COLLECTOR_POLL_INTERVAL: 2s
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: 60s
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: 10s

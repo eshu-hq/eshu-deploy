@@ -1,5 +1,6 @@
 {{- define "eshu.validate.core" -}}
 {{- include "eshu.validate.authSecretEncKey" . -}}
+{{- include "eshu.validate.ingesterGitSatellite" . -}}
 {{- if and .Values.exposure.ingress.enabled .Values.exposure.gateway.enabled -}}
 {{- fail "exposure.ingress.enabled and exposure.gateway.enabled cannot both be true" -}}
 {{- end -}}
@@ -37,7 +38,7 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- $globalOnlyWorkloads := list .Values.schemaBootstrap .Values.awsCloudCollector .Values.cicdRunCollector .Values.componentExtensionCollector .Values.confluenceCollector .Values.gcpCloudCollector .Values.grafanaCollector .Values.jiraCollector .Values.kubernetesLiveCollector .Values.lokiCollector .Values.ociRegistryCollector .Values.packageRegistryCollector .Values.pagerDutyCollector .Values.prometheusMimirCollector .Values.sbomAttestationCollector .Values.securityAlertCollector .Values.tempoCollector .Values.terraformStateCollector .Values.vaultLiveCollector .Values.vulnerabilityIntelligenceCollector .Values.scannerWorker -}}
+{{- $globalOnlyWorkloads := list .Values.schemaBootstrap .Values.componentExtensionCollector .Values.lokiCollector .Values.tempoCollector .Values.vulnerabilityIntelligenceCollector -}}
 {{- range $workload := $globalOnlyWorkloads -}}
 {{- if and $workload.enabled (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv)) "true") -}}
 {{- $nornicdbBackendSelected = true -}}
@@ -110,24 +111,45 @@
 {{- if and .Values.exposure.gateway.enabled (eq .Values.exposure.gateway.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
 {{- fail "exposure.gateway.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
 {{- end -}}
-{{- if and .Values.ociRegistryCollector.enabled (not .Values.ociRegistryCollector.targets) -}}
-{{- fail "ociRegistryCollector.targets must contain at least one target when ociRegistryCollector.enabled=true" -}}
 {{- end -}}
-{{- if .Values.terraformStateCollector.enabled -}}
-{{- if not .Values.terraformStateCollector.instanceId -}}
-{{- fail "terraformStateCollector.instanceId is required when terraformStateCollector.enabled=true" -}}
+
+{{- define "eshu.validate.ingesterGitSatellite" -}}
+{{- $ingester := default dict .Values.ingester -}}
+{{- $gs := default dict $ingester.gitSatellite -}}
+{{- if $gs.enabled -}}
+{{- $image := default dict $gs.image -}}
+{{- $repoRaw := toString (default "" $image.repository) -}}
+{{- $repo := trim $repoRaw -}}
+{{- if or (eq $repo "") (ne $repoRaw $repo) (not (regexMatch "^[a-z0-9][A-Za-z0-9._-]*(:[0-9]+(/[A-Za-z0-9._-]+)+|(/[A-Za-z0-9._-]+)*)$" $repo)) -}}
+{{- fail "ingester.gitSatellite.image.repository must be a valid OCI repository without tag or digest when ingester.gitSatellite.enabled=true" -}}
 {{- end -}}
-{{- if not .Values.terraformStateCollector.collectorInstances -}}
-{{- fail "terraformStateCollector.collectorInstances must contain at least one instance when terraformStateCollector.enabled=true" -}}
+{{- $tagRaw := toString (default "" $image.tag) -}}
+{{- $tag := trim $tagRaw -}}
+{{- if or (eq $tag "") (ne $tagRaw $tag) -}}
+{{- fail "ingester.gitSatellite.image.tag must be non-empty without whitespace when ingester.gitSatellite.enabled=true" -}}
 {{- end -}}
-{{- if not .Values.terraformStateCollector.redaction.secretName -}}
-{{- fail "terraformStateCollector.redaction.secretName is required when terraformStateCollector.enabled=true" -}}
+{{- $digestRaw := toString (default "" $image.digest) -}}
+{{- $digest := trim $digestRaw -}}
+{{- if or (ne $digestRaw $digest) (not (regexMatch "^sha256:[a-f0-9]{64}$" $digest)) -}}
+{{- fail "ingester.gitSatellite.image.digest must be a sha256:<64 lowercase hex> digest pin when ingester.gitSatellite.enabled=true" -}}
 {{- end -}}
-{{- if not .Values.terraformStateCollector.redaction.keyKey -}}
-{{- fail "terraformStateCollector.redaction.keyKey is required when terraformStateCollector.enabled=true" -}}
+{{- $binaryPathRaw := toString (default "" $gs.binaryPath) -}}
+{{- $binaryPath := trim $binaryPathRaw -}}
+{{- if ne $binaryPathRaw $binaryPath -}}
+{{- fail "ingester.gitSatellite.binaryPath must not have leading or trailing whitespace" -}}
 {{- end -}}
-{{- if not .Values.terraformStateCollector.redaction.rulesetVersion -}}
-{{- fail "terraformStateCollector.redaction.rulesetVersion is required when terraformStateCollector.enabled=true" -}}
+{{- if ne $binaryPath "" -}}
+{{- $cleanPath := clean $binaryPath -}}
+{{- if or (ne $cleanPath $binaryPath) (not (hasPrefix "/data/" $binaryPath)) (ne (base $binaryPath) "collector") (eq (dir $binaryPath) "/data") -}}
+{{- fail "ingester.gitSatellite.binaryPath must be a clean path under /data/<subdir>/collector (for example /data/.eshu/collector-git/collector) or empty" -}}
+{{- end -}}
+{{- if .Values.repoSync.enabled -}}
+{{- range $src := list (dict "label" "env" "m" (default dict .Values.env)) (dict "label" "ingester.env" "m" (default dict $ingester.env)) -}}
+{{- if hasKey $src.m "ESHU_COLLECTOR_GIT_SATELLITE_BINARY" -}}
+{{- fail (printf "ESHU_COLLECTOR_GIT_SATELLITE_BINARY in %s duplicates ingester.gitSatellite.binaryPath; configure ingester.gitSatellite.binaryPath or set ingester.gitSatellite.enabled=false" $src.label) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

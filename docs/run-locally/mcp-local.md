@@ -86,7 +86,7 @@ transport.
 
 Local `eshu mcp start --transport http` inherits whatever credential the
 running local owner is configured with (typically none, since local dev
-usually has no `ESHU_API_KEY` set). As of #5168 an HTTP MCP server with no
+usually has no `ESHU_API_KEY` set). An HTTP MCP server with no
 resolvable credential source refuses to start unless
 `ESHU_MCP_ALLOW_UNAUTHENTICATED=true` is set. When you bind a **loopback**
 host — `--host 127.0.0.1` (as shown above), `::1`, `localhost`, or the local

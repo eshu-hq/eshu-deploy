@@ -25,9 +25,9 @@ lane runs. The lane table lives in
   they are.
 - When you cut a release, record the new tested pair in the
   [Compatibility Matrix](../compatibility-matrix.md). See
-  [Rollout and Recovery](../rollout-recovery.md).
-- Hard-to-reverse deployment choices get a record in
-  [Decisions](../decisions/README.md).
+  [Upgrade and Rollback](../kubernetes/upgrades-rollbacks.md#release-rollout-and-chart-immutability).
+- Hard-to-reverse Eshu design decisions are recorded in
+  [eshu](https://github.com/eshu-hq/eshu/blob/main/docs/public/decisions/index.md).
 
 ## Ground rules
 

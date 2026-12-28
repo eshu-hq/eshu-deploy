@@ -1,5 +1,5 @@
 image:
-  tag: "v9.9.9"
+  tag: "9.9.9"
 
 contentStore:
   dsn: postgresql://postgres.platform.svc.cluster.local:5432/eshu

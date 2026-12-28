@@ -7,9 +7,9 @@
 # kubernetes-json-schema checkout (see versions.sh), never floating master.
 #
 # Skip list (short and explicit): Application (argoproj.io), ExternalSecret
-# (external-secrets.io), and PrometheusRule (monitoring.coreos.com) are CRDs
-# whose schemas ship with their operators; kubeconform parses these files and
-# reports them skipped instead of failing the lane. Non-Kubernetes YAML
+# (external-secrets.io), and PrometheusRule/ServiceMonitor (monitoring.coreos.com)
+# are CRDs whose schemas ship with their operators; kubeconform parses these
+# files and reports them skipped instead of failing the lane. Non-Kubernetes YAML
 # (Prometheus alert rule files, the OTel collector config, Helm values) is
 # judged by yamllint in the lint lane.
 set -euo pipefail
@@ -84,10 +84,13 @@ helm template eshu helm/eshu --namespace eshu \
   --set webhookSatellite.intake.secretName=eshu-webhook-intake > "${out_dir}/render-webhook-satellite.yaml"
 helm template eshu helm/eshu --namespace eshu \
   -f helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml > "${out_dir}/render-reducer-lanes.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  -f helm/eshu/ci/scanner-activations.values.yaml \
+  --set-string neo4j.auth.password=CI-Test-Value-1234 > "${out_dir}/render-scanner-activations.yaml"
 
 printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMIT}"
 "${kubeconform_bin}" -strict -summary \
-  -skip Application,ExternalSecret,PrometheusRule \
+  -skip Application,ExternalSecret,PrometheusRule,ServiceMonitor \
   -schema-location "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${SCHEMA_COMMIT}/{{ .NormalizedKubernetesVersion }}-standalone{{ .StrictSuffix }}/{{ .ResourceKind }}{{ .KindSuffix }}.json" \
   "${out_dir}/minimal.yaml" \
   "${out_dir}/argocd-base.yaml" \
@@ -98,6 +101,7 @@ printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMI
   "${out_dir}/render-extracted-api.yaml" \
   "${out_dir}/render-webhook-satellite.yaml" \
   "${out_dir}/render-reducer-lanes.yaml" \
+  "${out_dir}/render-scanner-activations.yaml" \
   observability/id-anchor-census-prometheus-rule.yaml \
   observability/graph-orphan-prometheus-rule.yaml \
   observability/hosted-operations-prometheus-rule.yaml \

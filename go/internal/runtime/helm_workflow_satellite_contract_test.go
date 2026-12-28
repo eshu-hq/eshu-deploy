@@ -282,7 +282,7 @@ derivedPlanner:
 	}
 
 	// OCI registry collector and claim-plane NetworkPolicy ports (R1 P1 #1 + P2-nb #3/#4).
-	ociManifests := renderHelmChart(t, "-f", writeComponentActivationValues(t, `
+	lokiManifests := renderHelmChart(t, "-f", writeComponentActivationValues(t, `
 contentStore:
   dsn: postgresql://eshu:secret@postgres:5432/eshu
 neo4j:
@@ -301,22 +301,47 @@ workflowCoordinator:
   deploymentMode: active
   claimsEnabled: true
   collectorInstances:
-    - instance_id: oci-primary
-      collector_kind: oci_registry
-      mode: scheduled
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
       enabled: true
       claims_enabled: true
-ociRegistryCollector:
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.test
+            enabled: true
+componentExtensionCollector:
+  allowIds: dev.eshu.collector.loki
+lokiCollector:
   enabled: true
-  instanceId: oci-primary
-  targets:
-    - provider: ghcr
-      registry: ghcr.io
-      repository: eshu-hq/eshu
+  instanceId: loki-primary
+  componentId: dev.eshu.collector.loki
+  componentVersion: "0.2.0"
+  seed:
+    image: ghcr.io/eshu-hq/eshu-collector-loki@sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e
+  host:
+    sourceSystem: loki
+    scope:
+      id: "loki:prod"
+      kind: log_source
+  collectorInstances:
+    - instance_id: loki-primary
+      collector_kind: loki
+      mode: continuous
+      enabled: true
+      claims_enabled: true
+      configuration:
+        targets:
+          - scope_id: loki:prod
+            instance_id: prod
+            base_url: https://loki.example.test
+            enabled: true
 `))
-	ociDeploy := requireHelmManifest(t, ociManifests, "Deployment", "eshu-oci-registry-collector")
-	assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, ociDeploy, "oci-registry-collector")), "ESHU_WORKFLOW_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
-	cpNP := requireHelmManifest(t, ociManifests, "NetworkPolicy", "eshu-workflow-claim-plane")
+	lokiDeploy := requireHelmManifest(t, lokiManifests, "Deployment", "eshu-loki-collector")
+	assertHelmLiteralEnv(t, helmEnvByName(requireHelmContainer(t, lokiDeploy, "loki-collector")), "ESHU_WORKFLOW_CLAIM_PLANE_URL", "http://eshu-workflow-claim-plane:8080")
+	cpNP := requireHelmManifest(t, lokiManifests, "NetworkPolicy", "eshu-workflow-claim-plane")
 	cpSpec := helmMap(cpNP["spec"])
 	ingressRules := helmMapSlice(cpSpec["ingress"])
 	var ingressPorts []int

@@ -1,62 +1,37 @@
 # Helm Collector And Satellite Runtime Values
 
-Use this page for optional worker, extracted collector, and webhook-satellite
-runtime values: `scannerWorker`, `vulnerabilityIntelligenceCollector`, and
-`webhookSatellite`. For core steady-state runtime values (`schemaBootstrap`,
-`env`, `resolutionEngine`, `repoSync`, `extractedApi`, `podDisruptionBudget`,
-and `ssmHostInventory`), see [Helm Runtime Values](helm-runtime-values.md). For
-high-level collector contracts and render checks, see
+Use this page for optional extracted collector and webhook-satellite runtime
+values: `vulnerabilityIntelligenceCollector`, `webhookSatellite`, and the
+retired `scannerWorker` migration path. For core steady-state runtime values
+(`schemaBootstrap`, `env`, `resolutionEngine`, `repoSync`, `extractedApi`,
+`podDisruptionBudget`, and `ssmHostInventory`), see
+[Helm Runtime Values](helm-runtime-values.md). For high-level collector
+contracts and render checks, see
 [Collector and Webhook Values](helm-collector-and-webhook-values.md).
 
-## Scanner Worker
+## Scanner Worker (Retired)
 
-`scannerWorker.enabled=true` renders a separate `eshu-scanner-worker`
-Deployment for CPU-heavy and memory-heavy security analyzers. It selects one
-claim-capable `scanner_worker` collector instance from
-`scannerWorker.collectorInstances`, applies analyzer resource limits, emits
-source facts only, and leaves user-facing vulnerability findings to reducers.
+The in-tree `scannerWorker` chart block is retired because
+`/usr/local/bin/eshu-scanner-worker` was removed from `ghcr.io/eshu-hq/eshu`.
+Leaving `scannerWorker` unset or `scannerWorker.enabled=false` renders cleanly
+for upgrade compatibility; setting `scannerWorker.enabled=true` fails closed at
+render time.
 
-Defaults: disabled, one replica, `instanceId=scanner-worker-source`,
-`analyzer=source_analysis`, `pollInterval=30s`, `claimLeaseTTL=5m`,
-`heartbeatInterval=55s`, `cpuMillis=4000`, `memoryBytes=4294967296`,
-`timeout=10m`, `maxInputBytes=2147483648`, `maxFiles=250000`, and
-`maxFacts=50000`. Kubernetes defaults request `cpu=1`, `memory=2Gi` and limit
-the pod at `cpu=4`, `memory=4Gi`.
-
-The chart rejects scanner-worker rendering unless the workflow coordinator is
-enabled with active claims:
-
-- `workflowCoordinator.enabled=true`
-- `workflowCoordinator.deploymentMode=active`
-- `workflowCoordinator.claimsEnabled=true`
-
-Use separate scanner-worker releases or values overlays when analyzer classes
-need different CPU, memory, timeout, input-size, file-count, or fact-count
-limits. Do not raise reducer resources to host SBOM generation, image
-unpacking, source analysis, OS package extraction, secret scanning, license
-scanning, or misconfiguration analysis.
-
-Analyzer-specific target configuration lives in
-`scannerWorker.collectorInstances[].configuration`. For
-`analyzer=sbom_generation`, configure `sbom_targets[]` with a bounded
-`scope_id`, runtime-local `root_path`, and optional `subject_digest`. The
-scanner-worker pod reads repository manifests from that root and emits
-`sbom.*` source facts only; reducers still own attachment and vulnerability
-finding truth. Do not put private repository paths in public docs, metrics, or
-failure payloads.
-
-Observability Evidence: the Deployment exposes `/healthz`, `/readyz`,
-`/metrics`, `/admin/status`, and optional private pprof through
-`ESHU_PPROF_ADDR`. Scanner-worker metrics include queue wait, scan duration,
-target count, result count, retry count, dead-letter count, CPU seconds, memory
-bytes, and source facts emitted.
+Run the extracted digest-pinned scanner satellites (`eshu.scanner.image`,
+`eshu.scanner.sbom`, `eshu.scanner.osruntime`, and
+`eshu.scanner.go-reachability`) through
+`componentExtensionCollector.activations`. See
+`helm/eshu/ci/scanner-activations.values.yaml` for a complete four-scanner
+configuration and [Run An Extracted Collector](run-an-extracted-collector.md)
+for the activation contract. Keep scanner workloads isolated from reducer
+Deployments rather than raising reducer CPU or memory limits.
 
 ## Vulnerability Intelligence Collector
 
 `vulnerabilityIntelligenceCollector.enabled=true` renders a separate
 `eshu-vulnerability-intelligence-collector` Deployment that claims
 `vulnerability_intelligence` work from the workflow coordinator. No in-tree
-producer remains (eshu-hq/eshu#9999). The Eshu image stays the host and runs the
+producer remains. The Eshu image stays the host and runs the
 component-extension worker. A seed init container copies the collector binary
 and manifest out of the digest-pinned
 `ghcr.io/eshu-hq/eshu-collector-vulnerability-intelligence` release image, then
@@ -121,7 +96,7 @@ The v0.1.15 manifest declares `compatibleCore: ">=0.0.5 <0.2.0"`. With no
 `coreVersion` value the reconcile init container checks the version built
 into the image, so the chart renders with `coreVersion` unset when
 `image.tag` is a release inside that range — the default `image.tag`,
-`0.1.0`, qualifies (eshu-hq/eshu#9268). A release below the range, a
+`0.1.0`, qualifies. A release below the range, a
 prerelease, or a commit-SHA tag (not a semantic version) still requires an
 explicit `coreVersion`, or install refuses it and the pod stays in
 `Init:Error`. These values pass:
@@ -146,25 +121,10 @@ pod through `vulnerabilityIntelligenceCollector.extraEnv` Secret references;
 the collector process inherits the worker's environment. Never embed tokens in
 chart values.
 
-Observability Evidence: the Deployment exposes `/healthz`, `/readyz`,
-`/metrics`, and `/admin/status`. The extension host, not the collector process,
-reports each claim on the `eshu_dp_component_extension_*` family:
-`results_total` (by `state` and `failure_class`, so `unknown_scope` shows here),
-`status_records_total`, `reported_facts_total`, `reported_warnings_total`,
-`source_latency_seconds`, and `retry_after_seconds`. The shared claim loop adds
-`eshu_dp_workflow_claim_wait_seconds`, `eshu_dp_workflow_claim_retries_total`,
-`eshu_dp_workflow_claim_attempt_budget_exhausted_total`,
-`eshu_dp_workflow_claim_provider_throttle_total`, and
-`eshu_dp_workflow_claim_facts_emitted_total`. Source-state writes count on
-`eshu_dp_vulnerability_source_state_stale_writes_skipped_total` and
-`eshu_dp_vulnerability_source_state_write_failures_total`. Producer grants count
-on `eshu_dp_component_producer_grant_decisions_total`.
-
 ## Webhook Satellite
 
 Set `webhookSatellite.enabled=true` (default `false`) to deploy the extracted
-stateless `eshu-webhook` provider edge (Refs `eshu-hq/eshu-deploy#35`,
-`eshu-hq/eshu-deploy#36`, `eshu-hq/eshu-webhook#33`). Leaving
+stateless `eshu-webhook` provider edge. Leaving
 `webhookSatellite.enabled=false` keeps default renders unchanged. The retired
 in-tree webhook intake has been removed from the chart.
 
@@ -179,9 +139,8 @@ in-tree webhook intake has been removed from the chart.
 | `webhookSatellite.intake.secretKey` | `intake-token` | Key inside `webhookSatellite.intake.secretName`. Required non-empty when enabled. |
 
 **Image version note.** `v0.2.0` is the published launch pin. It includes
-`/metrics` scraping (`eshu-hq/eshu-webhook#37`) and `gcpFreshness.oidc`
-(`eshu-hq/eshu-webhook#51`), which postdated the `v0.1.0` baseline pin, so no
-override is needed for either feature.
+`/metrics` scraping and `gcpFreshness.oidc`, which postdated the `v0.1.0`
+baseline pin, so no override is needed for either feature.
 
 **Upgrade compatibility.** Upgrading from `<= 0.0.3-pre-release-42` with
 `helm upgrade --reuse-values` safely keeps `webhookSatellite` disabled when the

@@ -9,8 +9,6 @@ see [Guides](../guides/README.md). For first install, see
 - [Compatibility Matrix](../compatibility-matrix.md) — the published
   cross-repository contract. It records the tested deployment artifact
   pairs. Check it before you mix versions.
-- [Runtime Parity Matrix](../kubernetes/runtime-parity-matrix.md) — Compose
-  and Helm parity detail behind the matrix.
 
 ## Helm values
 

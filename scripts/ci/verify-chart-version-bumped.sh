@@ -3,7 +3,7 @@
 # that is already published (eshu-hq/eshu-deploy#27, from #8).
 #
 # Published chart versions are immutable (see scripts/ci/push-helm-chart.sh and
-# docs/rollout-recovery.md). Without this check the drift only surfaced as a red
+# docs/kubernetes/upgrades-rollbacks.md). Without this check the drift only surfaced as a red
 # post-merge release run that is not a required check, and the push step is
 # skipped on pull_request events. The published chart is readable anonymously,
 # so this runs on PRs with no package access.

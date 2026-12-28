@@ -49,6 +49,11 @@ helm template eshu "${chart}" --namespace eshu \
 # (eshu-hq/eshu#11939).
 helm template eshu "${chart}" --namespace eshu \
   -f "${chart}/ci/reducer-four-plus-one-lanes.values.yaml" > /dev/null
+# The four digest-pinned scanner satellite activations render under
+# componentExtensionCollector.activations (eshu-hq/eshu-deploy#111).
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/ci/scanner-activations.values.yaml" \
+  --set-string neo4j.auth.password=CI-Test-Value-1234 > /dev/null
 
 # Published chart versions are immutable: a content change needs a version bump
 # (eshu-hq/eshu-deploy#27). The test is hermetic; the check reads the published

@@ -105,6 +105,13 @@ manifest declares, with the schema versions it emits:
   `work_item.field_metadata` and `work_item.metadata_warning`.
 - Confluence: `documentation_source`, `documentation_document`,
   `documentation_section` and `documentation_link`.
+- Terraform State (`v0.2.0`): `terraform_state_snapshot`,
+  `terraform_state_resource`, `terraform_state_output`,
+  `terraform_state_module`, `terraform_state_provider_binding`,
+  `terraform_state_tag_observation`, `terraform_state_warning`,
+  `incident_routing.applied_pagerduty_resource` and
+  `incident_routing.applied_alert_route` (see
+  [Terraform And OpenTofu Remote State Collector Setup](terraform-state-collector-setup.md)).
 
 Add a second entry to run a second instance, for example one per Jira site.
 Every entry needs its own `instanceId`.
@@ -194,8 +201,7 @@ satellite cannot resolve. See
 A `vulnerability_intelligence` activation plans more than its host scope. The
 coordinator reads `derive_from_owned_packages` and
 `derive_from_installed_evidence` from the activation's `config` block and plans
-one claim per derived OSV scope, the same way it does for an in-tree instance
-(#9311):
+one claim per derived OSV scope, the same way it does for an in-tree instance:
 
 - The coordinator reads the block from the file it already opens for `host`,
   and keeps it as an opaque `component_config` value for this kind only. The
@@ -255,7 +261,7 @@ under `store="owned_package_targets"`.
 ### Derived Target Rotation
 
 The owned-package read (shared by derived vulnerability and package-registry
-targets) gives every distinct target a fixed hash slot (#9422):
+targets) gives every distinct target a fixed hash slot:
 
 - The slot is `sha256(key)` mod P. The key is `ecosystem|package|version` for
   vulnerability targets and `ecosystem|package` for package-registry targets,
