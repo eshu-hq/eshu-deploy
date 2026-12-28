@@ -17,8 +17,9 @@ The default Docker Compose stack (`compose/docker-compose.yaml`) pulls the
 published GA images (`ghcr.io/eshu-hq/eshu:0.1.0`, `eshu-api`, `eshu-mcp`) with
 Neo4j and Postgres and needs only a clone of this repo plus a local directory
 of repositories to index; the SSO/MCP E2E stack (`compose/docker-compose.e2e.yaml`)
-likewise pulls digest-pinned pre-built GHCR images with no source build and no
-`eshu` checkout. Source-build Compose variants (`docker-compose.neo4j.yml`,
+likewise pulls digest-pinned pre-built GHCR images for its Eshu and mock
+services (alongside the base Postgres and Neo4j images) with no source build
+and no `eshu` checkout. Source-build Compose variants (`docker-compose.neo4j.yml`,
 demo, and remote-E2E stacks) and host helper binaries require a checkout of
 [eshu](https://github.com/eshu-hq/eshu).
 

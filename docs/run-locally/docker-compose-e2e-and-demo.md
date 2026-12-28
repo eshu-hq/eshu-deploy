@@ -301,10 +301,12 @@ docker compose -f compose/docker-compose.e2e.yaml up -d --wait
 ```
 
 The `extends:` entries anchor at `$ESHU_DEPLOY_CHECKOUT` so the same file
-renders from any project directory, and every service pulls an overridable
-digest-pinned GHCR image (`ESHU_IMAGE`, `ESHU_API_IMAGE`, `ESHU_MCP_IMAGE`,
-`ESHU_MOCK_OIDC_IMAGE`, `ESHU_MOCK_GITHUB_IMAGE`) with no source build and no
-`ESHU_REPO_ROOT` checkout required. Export `ESHU_DEPLOY_CHECKOUT` (absolute
+renders from any project directory, and every Eshu-built and mock service pulls
+an overridable digest-pinned GHCR image (`ESHU_IMAGE`, `ESHU_API_IMAGE`,
+`ESHU_MCP_IMAGE`, `ESHU_MOCK_OIDC_IMAGE`, `ESHU_MOCK_GITHUB_IMAGE`) with no
+source build and no `ESHU_REPO_ROOT` checkout required (`postgres`,
+`db-api-roles`, and `neo4j` keep their base compose images). Export
+`ESHU_DEPLOY_CHECKOUT` (absolute
 path) before any direct `docker compose -f compose/...` invocation; `compose.sh`
 exports it automatically for the render lane.
 
