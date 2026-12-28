@@ -108,7 +108,9 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 }
 
 // TestSourceBuiltStacksRestoreBuildContractOverPrebuiltDefault pins the
-// source-build contract of every stack that extends docker-compose.yaml.
+// source-build contract of every source-built stack that extends
+// docker-compose.yaml (demo and remote-e2e; docker-compose.e2e.yaml consumes
+// prebuilt digest-pinned images and is verified in compose_e2e_mcp_auth_test.go).
 // The default stack is prebuilt (published images, distroless entrypoint
 // commands, no curl healthchecks on eshu/mcp-server), so each extending
 // source-built service must reset the inherited image, restore
@@ -127,11 +129,6 @@ func TestSourceBuiltStacksRestoreBuildContractOverPrebuiltDefault(t *testing.T) 
 		args     []string
 		services []string
 	}{
-		{
-			name:     "e2e",
-			args:     []string{"-f", filepath.Join("compose", "docker-compose.e2e.yaml")},
-			services: []string{"db-migrate", "workspace-setup", "eshu", "mcp-server"},
-		},
 		{
 			name:     "demo",
 			args:     []string{"-f", filepath.Join("compose", "docker-compose.demo.yaml")},

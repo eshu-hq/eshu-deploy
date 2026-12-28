@@ -19,11 +19,12 @@ deferred until an embedded graph backend is qualified.
 ## What You Need
 
 - Docker with the Compose plugin.
-- For the default stack (`docker-compose.yaml`), nothing else: it pulls the
-  published pre-built images (`ghcr.io/eshu-hq/eshu`,
-  `ghcr.io/eshu-hq/eshu-api`, `ghcr.io/eshu-hq/eshu-mcp`), so there is no
-  source build and no [eshu](https://github.com/eshu-hq/eshu) checkout to
-  clone. The source-build stacks (`docker-compose.neo4j.yml`, the E2E and
+- For the default stack (`docker-compose.yaml`) and the SSO/MCP E2E stack
+  (`docker-compose.e2e.yaml`), nothing else: both pull published pre-built
+  images (`ghcr.io/eshu-hq/eshu`, `ghcr.io/eshu-hq/eshu-api`,
+  `ghcr.io/eshu-hq/eshu-mcp`, plus the mock identity images for E2E), so there
+  is no source build and no [eshu](https://github.com/eshu-hq/eshu) checkout to
+  clone. The source-build stacks (`docker-compose.neo4j.yml`, the demo and
   remote-E2E stacks) still build from an `eshu` checkout, as noted below.
 - Postgres and Neo4j run as containers inside the stack, so you do not
   provision them yourself.
@@ -41,12 +42,13 @@ export ESHU_FILESYSTEM_HOST_ROOT="/path/to/repos"
 docker compose -f compose/docker-compose.yaml up -d
 ```
 
-`docker-compose.neo4j.yml`, `docker-compose.e2e.yaml`, and
+`docker-compose.neo4j.yml` and
 `docker-compose.remote-e2e.runtime.yaml` resolve `eshu` source paths
 (`build.context`, `/app-src`, and default `/fixtures`) from `ESHU_REPO_ROOT`
-(defaulting to `.`), while `docker-compose.neo4j.yml` and
-`docker-compose.telemetry.yml` resolve `eshu-deploy` assets
-(`helm/eshu/files/api-role-grants`, `observability/otel-collector-config.yaml`)
+(defaulting to `.`), while `docker-compose.neo4j.yml`,
+`docker-compose.e2e.yaml`, and `docker-compose.telemetry.yml` resolve
+`eshu-deploy` assets (`compose/` extends targets,
+`helm/eshu/files/api-role-grants`, `observability/otel-collector-config.yaml`)
 from `ESHU_DEPLOY_CHECKOUT` (defaulting to `..` relative to `compose/`).
 
 Run `docker-compose.neo4j.yml` from the `eshu-deploy` root by setting
@@ -88,7 +90,7 @@ The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 | `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default stack. | You are testing webhook-driven freshness or external event ingestion locally. |
 | `docker-compose.remote-e2e.yaml` | Standalone remote proof stack with runtime services, preflight, workflow coordination, webhook satellite plus intake host, and cloud/package/registry collectors. | You are on an EC2 or VPN-attached host and need a full remote collector proof. |
 | `docker-compose.demo.yaml` | Standalone, credential-free demo stack: corpus staging, one-shot cassette collectors, a deferred-relationship maintenance orchestrator, API, and MCP. Answers the five `specs/demo-first-answers.v1.yaml` questions. | You want a working correlated-graph demo with zero credential env, or you are proving the first-five-minutes onboarding path. |
-| `docker-compose.e2e.yaml` | Standalone, minimal fresh-stack for the browser SSO auth E2E suite: Neo4j (the digest-pinned image from `docker-compose.neo4j.yml`), Postgres, migration, workspace setup, the API, and a synthetic mock OIDC IdP. No ingester, reducer, projector, or collectors, and zero seeded local identities. | You are proving the SSO login flow against a fresh, zero-corpus stack. |
+| `docker-compose.e2e.yaml` | Standalone, minimal pre-built fresh-stack for the browser SSO and MCP-identity auth E2E suites (overridable digest-pinned GHCR images, no source build): Neo4j (the digest-pinned image from `docker-compose.neo4j.yml`), Postgres, migration, workspace setup, the API, MCP server, synthetic mock OIDC IdPs, and mock GitHub. No ingester, reducer, projector, or collectors, and zero seeded local identities. | You are proving the SSO login or MCP-identity flow against a fresh, zero-corpus stack. |
 
 ## Default Stack
 
