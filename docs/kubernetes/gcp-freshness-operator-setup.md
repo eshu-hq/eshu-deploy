@@ -3,7 +3,7 @@
 This page walks an operator through provisioning the Google Cloud side of the
 GCP change feed — a Cloud Asset Inventory (CAI) feed, a Pub/Sub topic, and a
 push subscription — and enabling it on the Eshu side. Since `v0.2.0`,
-Eshu's webhook satellite (`eshu-webhook`, `eshu-hq/eshu-webhook#51`) verifies
+Eshu's webhook satellite (`eshu-webhook`) verifies
 Pub/Sub's own OIDC push token directly, so a native push subscription can point
 straight at `/webhook/gcp-freshness` without an intermediary forwarder. The
 chart's default `webhookSatellite.image` pin is `v0.2.0`, so no image override
@@ -197,7 +197,7 @@ than creating duplicate rescans.
 >    reachable Service URL.
 > 2. **`eshu-webhook` `v0.2.0` or later image (both `tag` and `digest`):**
 >    `webhookSatellite.gcpFreshness.oidc` requires `eshu-webhook` `v0.2.0` or
->    later (`eshu-hq/eshu-webhook#51`). The chart default already pins
+>    later. The chart default already pins
 >    `v0.2.0`. If your values still pin `v0.1.0`, overriding only `tag` still
 >    pulls the digest-pinned `v0.1.0` and returns `401` on OIDC-only pushes;
 >    set both `webhookSatellite.image.tag` and
@@ -215,7 +215,7 @@ webhookSatellite:
   enabled: true
   image:
     # Only needed on values still pinning v0.1.0: override BOTH tag and
-    # digest (or set digest: "") to v0.2.0 or later for OIDC support (#51).
+    # digest (or set digest: "") to v0.2.0 or later for OIDC support.
     # The chart default already pins v0.2.0.
     tag: PLACEHOLDER-TAG
     digest: sha256:PLACEHOLDER-DIGEST
@@ -270,8 +270,7 @@ the key used in `--from-literal`. The chart renders this token read-only into
 the webhook-satellite Deployment via `secretKeyRef` and does not log it. Route
 `/webhook/gcp-freshness` to the `<release>-webhook-satellite` Service only when
 an operator-managed Ingress or Gateway exposes the satellite externally, and
-note that `oidc` support in `eshu-webhook` requires `v0.2.0` or later
-(`eshu-hq/eshu-webhook#51`), which the chart pins by default. See
+note that `oidc` support in `eshu-webhook` requires `v0.2.0` or later, which the chart pins by default. See
 [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md#webhook-satellite)
 for the full `webhookSatellite` contract.
 
@@ -373,7 +372,7 @@ authenticates the provider's push. Its caller is the satellite, which presents
 the intake bearer, so the host cannot know whether the provider used OIDC or a
 shared token. Alert on `intake_failed` and watch the stored and coalesced rate
 from the intake host, alongside edge request metrics on the satellite
-(`/metrics`, `eshu-hq/eshu-webhook#37`).
+(`/metrics`).
 
 A satellite-to-core rejection (a wrong or missing intake bearer, an oversized
 or malformed body, an invalid trigger) is not an `intake_rejected` action. The

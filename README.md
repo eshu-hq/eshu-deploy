@@ -59,9 +59,8 @@ described in [Run an extracted collector](docs/kubernetes/run-an-extracted-colle
 ## Quickstart
 
 Just evaluating Eshu on a laptop? The fastest zero-credential path is
-`eshu demo up` in [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
-Currently available only in the pinned `v0.0.3-pre-release-21` core binary
-(not in core `v0.1.0`, tracked in `eshu-hq/eshu#13290`).
+`eshu demo up` from standalone `eshu-cli` (`scripts/install.sh`); see
+[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
 
 ### Shared service with the published Helm chart
 
@@ -79,7 +78,7 @@ always pass `--version`; the `version:` in
 [`helm/eshu/Chart.yaml`](helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.1.0"
+export ESHU_CHART_VERSION="0.5.2"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \
@@ -120,7 +119,7 @@ this repo on its own).
 
 > **Local development only:** The Compose stacks ship default `change-me`
 > passwords, a publicly known all-zero dev `ESHU_AUTH_SECRET_ENC_KEY`
-> placeholder ([`eshu-deploy#93`](https://github.com/eshu-hq/eshu-deploy/issues/93)),
+> placeholder,
 > and published host ports for workstation convenience. Never expose the
 > Compose stack on a shared or untrusted network — use the Helm chart on
 > Kubernetes for shared deployments.
@@ -154,7 +153,7 @@ Compose and Kubernetes shapes in plain words,
 | Install with Helm, step by step | [Helm Quickstart](docs/kubernetes/helm-quickstart.md) |
 | Run on Amazon EKS | [Deploy To EKS](docs/eks/index.md) |
 | Sync from Git with Argo CD | [Argo CD and GitOps](docs/kubernetes/argocd.md) |
-| See a tiny manifest example only | [Minimal manifests](docs/kubernetes/manifests.md) |
+| See a tiny manifest example only | [Minimal manifests](docs/kubernetes/index.md#minimal-manifests) |
 | Check tested version pairs | [Compatibility Matrix](docs/compatibility-matrix.md) |
 
 Once Eshu is running, head to

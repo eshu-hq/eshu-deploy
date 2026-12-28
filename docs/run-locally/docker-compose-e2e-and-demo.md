@@ -21,7 +21,7 @@ enable a profile.
 | `webhook` | `webhook-satellite` | Provider edge for GitHub, GitLab, Bitbucket, AWS, PagerDuty, and Jira freshness events on `18083`; verifies signatures and submits to the intake host. | You need to test webhook-driven refresh behavior. |
 | `webhook` | `webhook-intake` | Core intake host: authenticates the satellite and persists durable triggers in Postgres. Serves no provider-facing routes. | You need to test webhook-driven refresh behavior. |
 
-Port rename (#9950): the old `webhook-listener` service is gone with the
+Port rename: the old `webhook-listener` service is gone with the
 extracted satellite. `ESHU_WEBHOOK_LISTENER_HTTP_PORT` no longer has any effect;
 set `ESHU_WEBHOOK_SATELLITE_HTTP_PORT` (default `18083`) to move the satellite
 publish port.
@@ -107,21 +107,11 @@ the worker sends `host.scope.kind` in the SDK claim. OCI adapter execution is
 not implemented in this worker; use it only for process-adapter proof runs until
 the digest-pinned OCI adapter path lands.
 
-No-Observability-Change: `claim-plane` and `workflow-coordinator` expose
-Prometheus `/metrics`, `/healthz`, and `/readyz` on their admin listeners
-(`18086` and `18082`); the component extension worker reports process-backed
-claim state through the existing collector `/admin/status`, failure-class,
-commit counter, and metrics paths.
-
-No-Regression Evidence: Compose `eshu-workflow` satellite and component
-extension wiring is covered by
-`go test ./go/internal/runtime -run 'Test(DefaultComposeWiresComponentExtensionCollector|ComposeWorkflowSatellite)' -count=1`.
-
 ## Tier-2 Terraform State Overlays (retired)
 
 The Tier-2 and v2.5 Terraform state drift overlays
 (`docker-compose.tier2-tfstate.yaml`,
-`docker-compose.tier2-tfstate-v25.yaml`) were retired with the #8868 in-tree
+`docker-compose.tier2-tfstate-v25.yaml`) were retired with the in-tree
 collector removal: they drove the deleted in-tree binary against MinIO, which
 the extracted satellite does not serve. Tier 1 (handcrafted facts through the
 same reducer drift handler) remains; see
@@ -134,8 +124,8 @@ revival follow-up (linked from the removal evidence doc) lands.
 Use `docker-compose.remote-e2e.yaml` on a VPN-attached or account-local test
 machine for the default runtime plus the satellite-backed
 `collector-vulnerability-intelligence` worker (the 11 legacy in-tree monolith
-collector/scanner services and their preflights were retired in
-`eshu-hq/eshu-deploy#111` after those binaries were removed from
+collector/scanner services and their preflights were retired after those
+binaries were removed from
 `ghcr.io/eshu-hq/eshu`). Add `docker-compose.remote-e2e.observability.yaml`
 for the optional satellite-backed Loki and Tempo workers (`--profile loki`,
 `--profile tempo`; the legacy monolith Grafana and Prometheus/Mimir services
@@ -153,7 +143,7 @@ it. Those two one-shots exit 0 and stay stopped. Pulling the seed image needs
 Run `scripts/verify-compose-helm-runtime-parity.sh` before treating Compose and
 Helm deployment evidence as aligned. The verifier checks this stack against the
 static service-contract shape in
-[Runtime Parity Matrix](../kubernetes/runtime-parity-matrix.md).
+[Compatibility Matrix](../compatibility-matrix.md).
 Its vulnerability-intelligence derived target planner runs with
 `planning_mode=single_pass` so representative proofs stay bounded by the
 configured derived target budget instead of rotating through a new owned-package
@@ -178,19 +168,6 @@ deadline and a `5m` shard lease. The lease must exceed that deadline plus
 canonical-write timeout therefore remains inside the default safety budget.
 Any error, cycle deadline, or ambiguous commit quarantines only the affected shard until lease expiry (a process shutdown before the
 acceptance-unit transaction opened releases the lease at once; after that point the quarantine holds); other shards keep processing independent repositories.
-Performance Evidence: the #2624 baseline remote proof rendered file-scoped
-`code_calls` work but leased the domain with `partition_count=1`, while the
-queue held 3,454 distinct code-call partition keys and 18,857 pending
-file-scoped intents. After this configuration change,
-`docker compose --env-file .env.remote-e2e.example -f docker-compose.remote-e2e.yaml config`
-renders the code-call sidecar at 4 partitions and 2 workers for the runtime
-services. The terminal #2599 remote proof must confirm `code_calls`
-`partition_count > 1`, zero dead letters, and drained or bounded queue state on
-the pinned NornicDB backend.
-No-Observability-Change: this only wires reducer sidecar environment values.
-The existing shared-projection lease rows, queue status, reducer logs, metrics,
-and pprof surfaces remain the operator evidence for partition count,
-throughput, retries, and dead letters.
 
 For the service list, proof commands, AWS credential requirements, pprof ports,
 and acceptance evidence, see
@@ -235,12 +212,9 @@ either of two ways:
 Both modes anchor `eshu`-owned build contexts, fixture/cassette bind mounts,
 and orchestrator scripts on `ESHU_REPO_ROOT` (or `--project-directory`) while
 anchoring `include:`, `extends:`, and `db-api-roles` grants on
-`ESHU_DEPLOY_CHECKOUT`. You can also start the demo via `eshu demo up`
-([Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md));
-teaching `eshu demo up` (`ResolveComposeFile`) to probe
-`compose/docker-compose.demo.yaml` directly from an `eshu-deploy` root is
-tracked on the `eshu` CLI side in
-[`eshu-hq/eshu#13283`](https://github.com/eshu-hq/eshu/issues/13283).
+`ESHU_DEPLOY_CHECKOUT`. You can also start the demo via `eshu demo up` from
+standalone `eshu-cli` (`scripts/install.sh`); see
+[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
 
 The stack is standalone and defaults the Compose project to `eshu-demo`. The
 root file (`compose/docker-compose.demo.yaml`) is the operator entrypoint; it
@@ -251,7 +225,7 @@ service groups.
 | Service | Responsibility |
 | --- | --- |
 | `demo-corpus-staging` | One-shot: copies (not symlinks) each manifest-declared repo fixture into the shared source corpus dir `/data/corpus` (`ESHU_FILESYSTEM_ROOT`). bootstrap-index syncs from there into `/data/repos` (`ESHU_REPOS_DIR`); the two must differ because the non-direct filesystem mode cleans the repos dir before copying. The filesystem discovery walker does not follow symlinks, so a symlinked fixture collapses to a single scope and breaks cross-repo edges. |
-| `collector-kubernetes-live`, `collector-oci-registry`, `collector-gcp-cloud`, `collector-package-registry`, `collector-pagerduty`, `collector-tempo`, `collector-prometheus-mimir`, `collector-grafana` | `-mode=cassette` replays of `testdata/cassettes/<family>/supply-chain-demo.json`. Each replays its recorded fixture, commits its facts, then keeps its status server up (cassette collectors run as a hosted service, not a one-shot). The orchestrator gates on `service_healthy` and then verifies every collector's facts landed in `ingestion_scopes` before running bootstrap, so a collector that is up but has not yet committed cannot advance the pipeline on a partial corpus. Loki instead runs the host-image-plus-seed lane (#9202, see `docker-compose.demo.corpus.yaml`): the `collector-loki-seed` one-shot runs the satellite `collector seed` into a named component volume, the `collector-loki-reconcile` one-shot grants/installs/enables the allowlisted component, and `collector-loki` runs the component-extension worker. The credential-free demo ships no live Loki target so the worker idles healthy until an operator supplies live targets; the `testdata/cassettes/loki` bind is retained for the follow-up replay wiring. |
+| `collector-kubernetes-live`, `collector-oci-registry`, `collector-gcp-cloud`, `collector-package-registry`, `collector-pagerduty`, `collector-tempo`, `collector-prometheus-mimir`, `collector-grafana` | `-mode=cassette` replays of `testdata/cassettes/<family>/supply-chain-demo.json`. Each replays its recorded fixture, commits its facts, then keeps its status server up (cassette collectors run as a hosted service, not a one-shot). The orchestrator gates on `service_healthy` and then verifies every collector's facts landed in `ingestion_scopes` before running bootstrap, so a collector that is up but has not yet committed cannot advance the pipeline on a partial corpus. Loki instead runs the host-image-plus-seed lane (see `docker-compose.demo.corpus.yaml`): the `collector-loki-seed` one-shot runs the satellite `collector seed` into a named component volume, the `collector-loki-reconcile` one-shot grants/installs/enables the allowlisted component, and `collector-loki` runs the component-extension worker. The credential-free demo ships no live Loki target so the worker idles healthy until an operator supplies live targets; the `testdata/cassettes/loki` bind is retained for the follow-up replay wiring. |
 | `demo-corpus-orchestrator` | One-shot: `bootstrap-index` -> drain -> deferred-relationship maintenance pass x2 (`bootstrap-index` rerun + drain each), mirroring the golden-corpus gate's approximation of the ingester's continuous `RunDeferredRelationshipMaintenance` loop. Required for the cross-repo `DEPENDS_ON` (rc-3) and `RUNS_IMAGE` (rc-4) correlations Q2 and Q4 depend on to converge; a single bootstrap+reducer pass is not sufficient. |
 | `eshu` | HTTP API, gated on `demo-corpus-orchestrator` completion. |
 | `mcp-server` | MCP HTTP runtime, gated on `demo-corpus-orchestrator` completion. |
@@ -317,7 +291,7 @@ see
 ## SSO Auth E2E Stack
 
 Use `docker-compose.e2e.yaml` for the minimal fresh-stack the browser SSO auth
-E2E suite (issue #4971, epic #4962 closer) needs: proving Eshu's OIDC login
+E2E suite needs: proving Eshu's OIDC login
 flow against a real OIDC counterparty with zero corpus and zero seeded local
 identities.
 
@@ -373,8 +347,7 @@ until an operator or test claims the sealed one-time bootstrap credential (see
 | `ESHU_E2E_MOCK_OIDC_EMAIL` | `member.user@example.test` | Synthetic identity's `email` claim. |
 | `ESHU_E2E_MOCK_OIDC_GROUPS` | `member` | Comma-separated group claim values for the synthetic identity. |
 
-A browser-auth runner drives this stack end to end for all six #4971
-acceptance items: `npm run console:e2e:auth`
+A browser-auth runner drives this stack end to end for all six SSO acceptance items: `npm run console:e2e:auth`
 (`apps/console/e2e/runAuthE2E.ts`, wrapped by `scripts/run-auth-e2e.sh`,
 documented in `apps/console/README.md#browser-auth-e2e-gate`). On a fresh,
 zero-identity stack it proves the first-run setup wizard and
@@ -386,7 +359,7 @@ local break-glass; and runs a negative-secret-leakage scan
 (`apps/console/e2e/authE2ELeakage.ts`). The `require_sso` guardrail-rejection
 assertion passes (its earlier failure caught a real, since-fixed gap — missing
 `GET`/`PATCH /api/v0/auth/admin/sign-in-policy` entries in the API
-browser-session allowlist, fixed in #5004/#5006). The gate also runs in CI as the `auth-sso-e2e` job in
+browser-session allowlist). The gate also runs in CI as the `auth-sso-e2e` job in
 `.github/workflows/frontend.yml`. Its wrapper builds the exact-source `eshu`
 CLI once before launching the browser runner, then gives the direct credential
 read its own 15-second timeout; cold Go compilation is not charged to the
@@ -398,10 +371,10 @@ contract.
 ## MCP-Identity Auth E2E Stack
 
 The same `docker-compose.e2e.yaml` additionally defines an `mcp-server` and a
-`mock-github` service that a sibling suite (issue #5170) uses to prove the
+`mock-github` service that a sibling suite uses to prove the
 auth-identity story on the **MCP HTTP transport** (`GET /sse`,
 `POST /mcp/message`, `/.well-known/oauth-protected-resource`). These services
-are additive: the #4971 SSO suite above never starts them, so both suites can
+are additive: the SSO suite above never starts them, so both suites can
 run concurrently on one machine.
 
 ```bash
@@ -427,13 +400,13 @@ org-shape phases plus a negative-leakage module:
 > so the satellite serves the RFC 9728 discovery document with HTTP 200 from boot — the
 > "404 discovery" / "live discovery flip" phrasing in the Shape A, C, and B rows above describes the
 > retired in-tree server posture. The eshu-repo Shape A/C/B assertions are being updated to the
-> static posture in `eshu-hq/eshu#9731`.
+> static posture.
 
 > Core resource-URI note: the satellite verifies a caller's JWT at the edge and then forwards
 > the verbatim `Authorization` header to core on `tools/call`. Core verifies it again, and builds
 > its OIDC bearer resolver only when `ESHU_AUTH_RESOURCE_URI` is set, so the `eshu` service
 > carries the same `ESHU_AUTH_RESOURCE_URI` as `mcp-server`. Without it a JWT caller passes the
-> satellite's door and then gets `unauthenticated` from core (`eshu-hq/eshu#9760`). The resolver
+> satellite's door and then gets `unauthenticated` from core. The resolver
 > is built in `go/cmd/api/oidc_bearer_wiring.go` (eshu repo). Core also refreshes its provider
 > snapshot lazily on a 30 second TTL (`defaultTTL` in `go/internal/oidcbearer/resolver.go`, refresh
 > in `currentAndMaybeRebuild` in `go/internal/oidcbearer/cache.go`): the first JWT call after the

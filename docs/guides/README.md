@@ -27,11 +27,9 @@ probably wrong. Point it at your `eshu` checkout and try again.
 ## Upgrade, roll back, recover
 
 - [Upgrades and Rollbacks](../kubernetes/upgrades-rollbacks.md) — move to a
-  new chart or image, and come back if you must.
-- [Rollout and Recovery](../rollout-recovery.md) — how releases roll out
-  from this repo, and how recovery works. Note the line it draws: recovery
-  of stored state uses core-owned repair commands from `eshu`, never
-  anything in this repository.
+  new chart or image, come back if you must, and review chart immutability and
+  release rollout rules (stored-state recovery uses core-owned repair commands
+  from `eshu`, never anything in this repository).
 - [Backup and Restore Proof](../kubernetes/backup-restore-proof.md) — prove
   backup and restore before you need them for real.
 - [Helm Rollout Proof](../kubernetes/helm-rollout-proof.md) — evidence that

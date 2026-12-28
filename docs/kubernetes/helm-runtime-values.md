@@ -33,14 +33,6 @@ compatible schema fingerprint, and skips live DDL. Brand-new installs still
 create schema because inspection finds missing objects. Set
 `env.ESHU_GRAPH_SCHEMA_ADOPT_EXISTING: "false"` only to force live DDL.
 
-No-Regression Evidence: default Helm rendering emits one schema-bootstrap Job
-and no `db-migrate` init containers; the runtime DDL binary and environment
-contract remain unchanged.
-
-Observability Evidence: bootstrap logs emit schema start/apply/adoption events,
-and Kubernetes exposes bounded Job state through `activeDeadlineSeconds`,
-`backoffLimit`, and Job success/failure status.
-
 ## Env And Connection Tuning
 
 Global `env` renders first. Workload-specific `env` renders second and can
@@ -122,7 +114,7 @@ because lane domains must be owned per lane.
 
 Set `resolutionEngine.maintenance.enabled=true` alongside non-empty
 `resolutionEngine.lanes` to separate periodic maintenance loops from stateless
-worker lanes (Refs `eshu-hq/eshu#11939`). Leaving `maintenance.enabled=false`
+worker lanes. Leaving `maintenance.enabled=false`
 preserves single-Deployment and legacy custom-lane behavior.
 
 When enabled:
@@ -196,21 +188,17 @@ of waiting for the 24-hour audit leg.
 See [Collector Cutover Hygiene](collector-cutover-hygiene.md) for enabling this
 flag alongside satellite collector cutovers.
 
-Performance Impact Declaration: reducer lanes change queue claims from one
-optional domain equality to an optional `ANY(text[])` allowlist over
-`fact_work_items`. Expected cardinality is unchanged per lane. Stop threshold:
-if claim duration for the same queue shape regresses by more than 10% or queue
-age rises while workers are idle, profile the claim query and Postgres indexes
-before increasing replicas.
+### Lane Tuning And Stop Threshold
 
-No-Regression Evidence: focused reducer config, Postgres claim SQL, runtime
-wiring, and Helm lane render tests passed on 2026-05-15, followed by the full
-Go suite.
-
-No-Observability-Change: lanes reuse existing reducer queue and runtime signals:
-`reducer.batch_claim`, `eshu_dp_queue_claim_duration_seconds`,
+Reducer lanes change queue claims from one optional domain equality to an
+optional `ANY(text[])` allowlist over `fact_work_items`, leaving expected
+cardinality unchanged per lane. Monitor existing reducer queue signals
+(`reducer.batch_claim`, `eshu_dp_queue_claim_duration_seconds`,
 `eshu_dp_reducer_queue_wait_seconds`, `eshu_dp_queue_depth`,
-`eshu_dp_queue_oldest_age_seconds`, and `eshu_dp_reducer_executions_total`.
+`eshu_dp_queue_oldest_age_seconds`, and `eshu_dp_reducer_executions_total`): if
+claim duration for the same queue shape regresses by more than 10% or queue age
+rises while workers are idle, profile the claim query and Postgres indexes
+before increasing replicas.
 
 ## Repository Sync
 
@@ -311,8 +299,7 @@ listener via `api.commitListener`).
 ### Graceful Drain
 
 `eshu-api` drains on SIGTERM so in-flight requests and ledger keys finish
-before the pod exits (Refs eshu-hq/eshu-deploy#58, `#88`; binary side
-eshu-hq/eshu-api#507).
+before the pod exits.
 
 | Key | Default | Renders |
 | --- | --- | --- |
@@ -383,7 +370,7 @@ all skip or cut short the drain regardless of these values.
 All chart workload PodDisruptionBudgets (`pdb.yaml`,
 `pdb-component-extension-collector.yaml`, and `pdb-component-activation.yaml`)
 share `podDisruptionBudget.maxUnavailable` (default `1`; integer `>= 1`) and
-set `unhealthyPodEvictionPolicy: AlwaysAllow` (Refs eshu-hq/eshu-deploy#59).
+set `unhealthyPodEvictionPolicy: AlwaysAllow`.
 `extractedApi` keeps its own `extractedApi.podDisruptionBudget.maxUnavailable`
 documented above.
 
@@ -408,8 +395,7 @@ so the required `podDisruptionBudget` block is present.
 ## SSM Host Inventory Freshness (`ssmHostInventory`)
 
 `ssmHostInventory` configures the freshness bounds enforced by Eshu when
-materializing and querying AWS SSM host inventory views (Refs
-`eshu-hq/eshu-deploy#80`, `eshu-hq/eshu#12453`). The chart renders all three
+materializing and querying AWS SSM host inventory views. The chart renders all three
 variables onto standalone `eshu-api` (`eshu-extracted-api`), MCP server
 (`eshu-mcp-server`), and every resolution-engine Deployment (single Deployment,
 per-lane worker Deployments, and the singleton maintenance Deployment).

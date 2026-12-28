@@ -201,8 +201,7 @@ satellite cannot resolve. See
 A `vulnerability_intelligence` activation plans more than its host scope. The
 coordinator reads `derive_from_owned_packages` and
 `derive_from_installed_evidence` from the activation's `config` block and plans
-one claim per derived OSV scope, the same way it does for an in-tree instance
-(#9311):
+one claim per derived OSV scope, the same way it does for an in-tree instance:
 
 - The coordinator reads the block from the file it already opens for `host`,
   and keeps it as an opaque `component_config` value for this kind only. The
@@ -262,7 +261,7 @@ under `store="owned_package_targets"`.
 ### Derived Target Rotation
 
 The owned-package read (shared by derived vulnerability and package-registry
-targets) gives every distinct target a fixed hash slot (#9422):
+targets) gives every distinct target a fixed hash slot:
 
 - The slot is `sha256(key)` mod P. The key is `ecosystem|package|version` for
   vulnerability targets and `ecosystem|package` for package-registry targets,

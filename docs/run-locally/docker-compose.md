@@ -74,10 +74,8 @@ wherever you like and pass it explicitly with `--env-file`, for example
 `docker compose --env-file .env -f compose/docker-compose.yaml up -d`.
 
 The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
-`eshu demo up` from
+`eshu demo up` from standalone `eshu-cli` (`scripts/install.sh`); see
 [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
-Currently available only in the pinned `v0.0.3-pre-release-21` core binary
-(not in core `v0.1.0`, tracked in `eshu-hq/eshu#13290`).
 
 ## Choose A Compose File
 
@@ -90,7 +88,7 @@ Currently available only in the pinned `v0.0.3-pre-release-21` core binary
 | `--profile webhook` | Adds the webhook satellite (provider edge) and intake host (durable trigger store) to the default stack. | You are testing webhook-driven freshness or external event ingestion locally. |
 | `docker-compose.remote-e2e.yaml` | Standalone remote proof stack with runtime services, preflight, workflow coordination, webhook satellite plus intake host, and cloud/package/registry collectors. | You are on an EC2 or VPN-attached host and need a full remote collector proof. |
 | `docker-compose.demo.yaml` | Standalone, credential-free demo stack: corpus staging, one-shot cassette collectors, a deferred-relationship maintenance orchestrator, API, and MCP. Answers the five `specs/demo-first-answers.v1.yaml` questions. | You want a working correlated-graph demo with zero credential env, or you are proving the first-five-minutes onboarding path. |
-| `docker-compose.e2e.yaml` | Standalone, minimal fresh-stack for the browser SSO auth E2E suite: Neo4j (the digest-pinned image from `docker-compose.neo4j.yml`), Postgres, migration, workspace setup, the API, and a synthetic mock OIDC IdP. No ingester, reducer, projector, or collectors, and zero seeded local identities. | You are proving the SSO login flow against a fresh, zero-corpus stack (issue #4971). |
+| `docker-compose.e2e.yaml` | Standalone, minimal fresh-stack for the browser SSO auth E2E suite: Neo4j (the digest-pinned image from `docker-compose.neo4j.yml`), Postgres, migration, workspace setup, the API, and a synthetic mock OIDC IdP. No ingester, reducer, projector, or collectors, and zero seeded local identities. | You are proving the SSO login flow against a fresh, zero-corpus stack. |
 
 ## Default Stack
 
@@ -122,7 +120,7 @@ content, and recovery data. The MCP server speaks Streamable HTTP at
 | `mcp-server` | MCP HTTP runtime on `localhost:8081`. |
 | `ingester` | Continuous repository sync, discovery, parsing, and fact emission. |
 | `resolution-engine` | Reducer queue drain, graph projection, repair, and shared materialization. |
-| `projector` | Always-on source-local projector, gated only on schema + workspace setup (NOT bootstrap-index). Drains stranded `retrying` projector work items that bootstrap-index leaves behind on a canonical-write failure, so a failed bootstrap cannot permanently wedge convergence (#4727). Matches the Helm ungated-ingester topology. |
+| `projector` | Always-on source-local projector, gated only on schema + workspace setup (NOT bootstrap-index). Drains stranded `retrying` projector work items that bootstrap-index leaves behind on a canonical-write failure, so a failed bootstrap cannot permanently wedge convergence. Matches the Helm ungated-ingester topology. |
 
 On a fresh Compose database, `db-migrate` sets
 `ESHU_DEFER_CONTENT_SEARCH_INDEXES=true`. It creates the content tables without
@@ -132,11 +130,11 @@ MCP all-repository substring searches return `503` while the durable lifecycle
 is `not_built`, `building`, or `failed`; repository-scoped content reads remain
 available. Existing indexes are never dropped, so preserved-volume restarts
 and upgrades keep their steady-state read path. A failed or interrupted final
-build is retried idempotently by the next `bootstrap-index` run. The default `postgres:18-alpine` tag floats and is below PostgreSQL 18.7 at the time of writing (check `SHOW server_version`); while it is, a code-topic or change-surface request whose topic expands to 16 search terms answers a permanent `503` (`snapshot_export_unqualified`, #7957) until you declare the exact build; see [Shared-snapshot export qualification](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
+build is retried idempotently by the next `bootstrap-index` run. The default `postgres:18-alpine` tag floats and is below PostgreSQL 18.7 at the time of writing (check `SHOW server_version`); while it is, a code-topic or change-surface request whose topic expands to 16 search terms answers a permanent `503` (`snapshot_export_unqualified`) until you declare the exact build; see [Shared-snapshot export qualification](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
 
 ## Bootstrap Admin Credential
 
-`ESHU_AUTH_BOOTSTRAP_MODE` defaults to `generated` (#4963): on first boot, with
+`ESHU_AUTH_BOOTSTRAP_MODE` defaults to `generated`: on first boot, with
 no local identities yet, the `eshu` service seals a freshly generated
 one-time admin username/password/recovery-code bundle with
 `ESHU_AUTH_SECRET_ENC_KEY`, a base64-encoded 32-byte data-encryption key (see
@@ -235,20 +233,6 @@ use the governed provider-profile and source-policy path, with credentials
 supplied by Kubernetes Secrets, Vault-style handles, or workload identity rather
 than shell history or Compose command lines.
 
-No-Regression Evidence: `go test ./internal/runtime -run
-'TestDefaultComposePassesSemanticSearchConfigToReadersAndVectorBuilder|TestDockerComposeDocsDescribeSemanticProviderModes'
--count=1` proves the default Compose stack enables deterministic local hash
-search vectors for API, MCP, and reducer, passes optional semantic profile,
-policy, and search-provider selector config only when set, and keeps bootstrap
-and ingester on deterministic no-provider defaults.
-
-Observability Evidence: local hash and provider-backed vector builds are still
-surfaced through bounded search-vector build results, Postgres query/exec spans,
-semantic-search route spans, retrieval state fields, and vector metadata failure
-classes. Provider-backed profiles additionally report redacted provider profile
-status. Compose adds no raw prompt, credential, endpoint, provider body, path,
-or document id to logs or metric labels.
-
 ### Pinned Neo4j and pre-built images
 
 The default stack runs the digest-pinned Neo4j image
@@ -333,16 +317,6 @@ that `DEEPSEEK_API_KEY` is exported and the profile JSON is valid).
 `provider_traffic_disabled` means the profile loaded but narration was not
 opened (`ESHU_ASK_NARRATION_ENABLED` is unset or not `true`).
 
-No-Regression Evidence: default Compose behaviour (no env vars set) is
-unchanged — the `${VAR:-}` passthrough expands to empty string, which is
-equivalent to the variable being absent. `ESHU_ASK_ENABLED` unset or empty
-causes `IsAskEnabled` in `go/internal/askwiring/askwiring.go` to return false
-and the handler to remain in its default 503 state.
-
-No-Observability-Change: these are optional passthrough variables. No new
-metrics, spans, or log fields are added by this change. Existing ask-path
-telemetry surfaces only when `ESHU_ASK_ENABLED=true` is explicitly set.
-
 ## Neo4j Stack (Matches Production)
 
 Start the Neo4j-backed stack from the root of this repository with
@@ -370,7 +344,7 @@ your `eshu` checkout while matching `docker-compose.yaml`'s Neo4j backend
 (the `neo4j` graph service, `ESHU_GRAPH_BACKEND=neo4j`, and the `neo4j`
 database). Service shape and host ports match the default stack. It adds the
 `workflow-coordinator` profile, omits `webhook`, and forwards
-`ESHU_CANONICAL_WRITE_TIMEOUT` (the transaction timeout, `300s` default on Neo4j since #7471)
+`ESHU_CANONICAL_WRITE_TIMEOUT` (the transaction timeout, `300s` default on Neo4j)
 and `ESHU_GRAPH_WRITE_MAX_IN_FLIGHT` (default 8, measured on NornicDB only) to
 every graph writer. Use it when you want local development to match Neo4j, the
 sole supported deployed graph backend.
