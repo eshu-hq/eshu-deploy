@@ -274,6 +274,37 @@ helm lint ./deploy/helm/eshu
 
 ## Notes
 
+- **Horizontal ingester sharding and workspace setup:** Charted horizontal
+  ingesters (`ingester.replicas > 1`) require each replica to keep a
+  StatefulSet-owned workspace claim on Kubernetes 1.32 or newer, rendering
+  `ESHU_REPO_SHARD_COUNT` from the replica count and `ESHU_REPO_SHARD_INDEX`
+  from `metadata.labels['apps.kubernetes.io/pod-index']` while rejecting static
+  shard env overrides and shared `ingester.persistence.existingClaim` storage.
+  The `workspace-setup` init container runs as UID/GID `10001` with `drop: ALL`,
+  creates `/data/.eshu` and `/data/repos`, and atomically replaces `.eshuignore`
+  via a same-PVC temp file before `mv -f`.
+- **Hosted projection concurrency defaults:** Resolution-engine pods render
+  `ESHU_SHARED_PROJECTION_PARTITION_COUNT=8`,
+  `ESHU_SHARED_PROJECTION_WORKERS=8`,
+  `ESHU_CODE_CALL_PROJECTION_PARTITION_COUNT=8`, and
+  `ESHU_CODE_CALL_PROJECTION_WORKERS=4` by default. Diagnose code-call partition
+  throughput, retries, and dead letters through resolution-engine logs,
+  `/admin/status`, partition-lease backlog, graph-write metrics, and pprof.
+- **SCIP worker concurrency and signals:** Charted ingesters render
+  `SCIP_WORKERS=4` from `ingester.scipWorkers` by default as a concurrency cap.
+  SCIP language/package-root indexing remains opt-in via `SCIP_INDEXER=1`,
+  `true`, `yes`, or `on` (set `SCIP_WORKERS=1` to run serially). Monitor SCIP
+  saturation and fallback through `eshu_dp_scip_process_wait_seconds{language}`,
+  `eshu_dp_scip_snapshot_attempts_total`, parse stage summaries, and collector
+  fact counters.
+- **Component extension activations:** `componentExtensionCollector` defaults to
+  disabled and `componentExtensionCollector.activations` defaults to `[]`. When
+  enabled, each activation worker exposes `/metrics`, `/healthz`, and `/readyz`
+  with an `eshu.dev/component-instance` metrics Service label, and init
+  containers log grant, install, and enable results (`kubectl logs <pod> -c
+  reconcile-<instanceId>` on workers, `kubectl logs <pod> -c
+  reconcile-activations` on the workflow coordinator).
+
 The `api.extraVolumes` / `api.extraVolumeMounts` and `mcpServer.extraVolumes` /
 `mcpServer.extraVolumeMounts` hooks are additive and default to `[]`, so the
 rendered API/MCP runtime is byte-identical unless an operator opts in by

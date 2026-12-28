@@ -188,6 +188,18 @@ of waiting for the 24-hour audit leg.
 See [Collector Cutover Hygiene](collector-cutover-hygiene.md) for enabling this
 flag alongside satellite collector cutovers.
 
+### Lane Tuning And Stop Threshold
+
+Reducer lanes change queue claims from one optional domain equality to an
+optional `ANY(text[])` allowlist over `fact_work_items`, leaving expected
+cardinality unchanged per lane. Monitor existing reducer queue signals
+(`reducer.batch_claim`, `eshu_dp_queue_claim_duration_seconds`,
+`eshu_dp_reducer_queue_wait_seconds`, `eshu_dp_queue_depth`,
+`eshu_dp_queue_oldest_age_seconds`, and `eshu_dp_reducer_executions_total`): if
+claim duration for the same queue shape regresses by more than 10% or queue age
+rises while workers are idle, profile the claim query and Postgres indexes
+before increasing replicas.
+
 ## Repository Sync
 
 `repoSync` controls how the ingester discovers repositories.
