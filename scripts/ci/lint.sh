@@ -47,5 +47,6 @@ done
 printf 'lint: dashboard metrics vs pinned telemetry registry\n'
 bash scripts/verify-dashboard-metrics.sh
 bash scripts/test-verify-dashboard-metrics.sh
+bash scripts/ci/lint_test.sh
 
 printf 'lint: pass\n'
