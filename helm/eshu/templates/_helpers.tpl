@@ -260,8 +260,6 @@ app.kubernetes.io/component: vulnerability-intelligence-collector
   value: {{ .Values.observability.otel.logsExporter | quote }}
 - name: OTEL_METRIC_EXPORT_INTERVAL
   value: {{ mul (int .Values.observability.otel.metricExportIntervalSeconds) 1000 | quote }}
-- name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
-  value: {{ join "," .Values.observability.otel.excludedUrls | quote }}
 - name: OTEL_RESOURCE_ATTRIBUTES
   value: {{ include "eshu.joinStringMap" .Values.observability.otel.resourceAttributes | quote }}
 {{- end }}

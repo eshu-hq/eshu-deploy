@@ -143,7 +143,7 @@ make_dashboard "${case_table}/grafana/dashboards" "tbl.json" \
   eshu_dp_facts_emitted_total eshu_dp_reducer_run_duration_seconds_bucket
 if run_verifier "${case_table}" --table; then
   out="$(cat /tmp/eshu-dashboard-metrics.out)"
-  if printf '%s' "${out}" | rg -q '^\| Dashboard \| Metric \| Found'; then
+  if printf '%s' "${out}" | grep -Eq '^\| Dashboard \| Metric \| Found'; then
     record_pass "--table outputs a markdown coverage table"
   else
     record_fail "--table outputs a markdown coverage table"
@@ -232,6 +232,43 @@ printf '%s\n' '' '// Usage example (not a registration):' \
   >>"${case_gocomment}/go/internal/telemetry/instruments.go"
 expect_fail "fails when only a .go comment names the dashboard metric" \
   "${case_gocomment}"
+
+# ---------------------------------------------------------------------------
+# Case 10: pinned registry snapshot (specs/telemetry-registry.v1.json) is the
+# registry source in the standalone repo, with no Go telemetry package.
+# ---------------------------------------------------------------------------
+case_registry="$(init_fixture case-registry)"
+make_dashboard "${case_registry}/grafana/dashboards" "registry.json" \
+  eshu_dp_facts_emitted_total eshu_dp_reducer_run_duration_seconds_bucket
+rm -rf "${case_registry}/go/internal/telemetry"
+mkdir -p "${case_registry}/specs"
+cat >"${case_registry}/specs/telemetry-registry.v1.json" <<'JSON'
+{"schema_version": "v1", "data_plane_metrics": ["eshu_dp_facts_emitted_total", "eshu_dp_reducer_run_duration_seconds"], "runtime_metrics": []}
+JSON
+expect_pass "passes against the pinned registry snapshot without a Go telemetry package" \
+  "${case_registry}"
+
+case_registry_orphan="$(init_fixture case-registry-orphan)"
+make_dashboard "${case_registry_orphan}/grafana/dashboards" "registry-orphan.json" \
+  eshu_dp_facts_emitted_total eshu_dp_ghost_metric_total
+rm -rf "${case_registry_orphan}/go/internal/telemetry"
+mkdir -p "${case_registry_orphan}/specs"
+cat >"${case_registry_orphan}/specs/telemetry-registry.v1.json" <<'JSON'
+{"schema_version": "v1", "data_plane_metrics": ["eshu_dp_facts_emitted_total"], "runtime_metrics": []}
+JSON
+expect_fail "fails when a dashboard metric is absent from the pinned registry snapshot" \
+  "${case_registry_orphan}"
+
+# ---------------------------------------------------------------------------
+# Case 11: neither the pinned snapshot nor a Go telemetry package exists →
+# fail closed (the pre-#125 script silently skipped and exited 0 here).
+# ---------------------------------------------------------------------------
+case_missing_registry="$(init_fixture case-missing-registry)"
+make_dashboard "${case_missing_registry}/grafana/dashboards" "missing.json" \
+  eshu_dp_facts_emitted_total
+rm -rf "${case_missing_registry}/go/internal/telemetry"
+expect_fail "fails closed when the metric registry is missing" \
+  "${case_missing_registry}"
 
 # ---------------------------------------------------------------------------
 # Results.

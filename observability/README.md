@@ -2,14 +2,17 @@
 
 ## Purpose
 
-`deploy/observability` holds optional local and Kubernetes observability assets:
+`observability/` holds optional local and Kubernetes observability assets:
 Prometheus alert rules and a small OpenTelemetry Collector config.
 
 ## Ownership Boundary
 
 These files package alert and collector wiring. They do not define metric
-contracts, runtime health semantics, or operator runbooks. Metric names live in
-`go/internal/telemetry`; public guidance lives under `docs/public/reference/telemetry`.
+contracts, runtime health semantics, or operator runbooks. Metric names are
+owned by [eshu](https://github.com/eshu-hq/eshu); this repo pins them in
+[`specs/telemetry-registry.v1.json`](../specs/telemetry-registry.v1.json)
+(see [`specs/README.md`](../specs/README.md)). Deployment-side guidance lives
+in [`docs/reference/telemetry.md`](../docs/reference/telemetry.md).
 
 ## Surface
 
@@ -46,16 +49,19 @@ contracts, runtime health semantics, or operator runbooks. Metric names live in
 - `id-anchor-census-prometheus-rule.yaml` wraps the id-anchor census alerts
   (`EshuGraphIDAnchorUnreachableNodes`, `EshuGraphIDAnchorCensusStale`)
   for Prometheus Operator environments; `alerts.yaml` carries the same rules in
-  `eshu.pipeline`, and the census alert rule test in
-  `go/internal/reducer/maintenance/census` keeps the two aligned.
+  `eshu.pipeline`, and the census alert rule test in the `eshu` repository
+  keeps the two aligned.
 - `otel-collector-config.yaml` receives OTLP, batches telemetry, exports traces
-  to Jaeger, and exposes Prometheus metrics.
+  to Jaeger, and exposes Prometheus metrics. The Compose telemetry overlay
+  that runs it is [`compose/docker-compose.telemetry.yml`](../compose/docker-compose.telemetry.yml).
 - The freshness/convergence dashboard lives at
-  `../grafana/dashboards/eshu-freshness-convergence.json`; its panel-to-metric
-  map is documented in `docs/public/operate/freshness-convergence.md`.
+  [`grafana/dashboards/eshu-freshness-convergence.json`](../grafana/dashboards/eshu-freshness-convergence.json);
+  its operator guide is `docs/public/operate/freshness-convergence.md` in the
+  `eshu` repository.
 - The hosted operations dashboard lives at
-  `../grafana/dashboards/eshu-hosted-operations.json`; its alert and dashboard
-  contract is documented in `docs/public/operate/hosted-ops-alert-pack.md`.
+  [`grafana/dashboards/eshu-hosted-operations.json`](../grafana/dashboards/eshu-hosted-operations.json);
+  its operator guidance lives under `docs/public/operate/` in the `eshu`
+  repository.
 
 ## Gotchas / Invariants
 
@@ -68,14 +74,16 @@ contracts, runtime health semantics, or operator runbooks. Metric names live in
 ## Verification
 
 After changing this directory, validate YAML with the target deployment tool,
-confirm rule groups load, and check referenced metrics against
-`go/internal/telemetry/instruments.go`.
+confirm rule groups load, and check dashboard metrics against the pinned
+registry with `bash scripts/verify-dashboard-metrics.sh` (the lint lane runs
+it, and it fails closed when the snapshot is missing).
 
 ## Related Docs
 
-- `docs/public/reference/telemetry/index.md`
-- `docs/public/reference/telemetry/metrics.md`
-- `docs/public/reference/telemetry/runtime-signals.md`
-- `docs/public/operate/index.md`
-- `docs/public/operate/freshness-convergence.md`
-- `docs/public/operate/hosted-ops-alert-pack.md`
+- [`docs/reference/telemetry.md`](../docs/reference/telemetry.md) — Helm
+  `observability.*` values, `ServiceMonitor` inventory, Compose telemetry
+  stack, and the pinned registry update workflow.
+- [`specs/README.md`](../specs/README.md) — provenance of the pinned
+  `telemetry-registry.v1.json` snapshot.
+- In the `eshu` repository: `docs/public/reference/telemetry/` (metric and
+  runtime-signal contracts) and `docs/public/operate/` (operator runbooks).

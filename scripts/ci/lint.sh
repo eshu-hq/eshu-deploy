@@ -44,4 +44,9 @@ for dashboard in grafana/dashboards/*.json; do
   python3 -m json.tool "${dashboard}" >/dev/null
 done
 
+printf 'lint: dashboard metrics vs pinned telemetry registry\n'
+bash scripts/verify-dashboard-metrics.sh
+bash scripts/test-verify-dashboard-metrics.sh
+bash scripts/ci/lint_test.sh
+
 printf 'lint: pass\n'

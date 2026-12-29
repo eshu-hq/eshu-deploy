@@ -63,3 +63,29 @@ services:
   projector:
     environment: *eshu-otel-env
     depends_on: *eshu-telemetry-deps
+
+  core-api:
+    environment: *eshu-otel-env
+    depends_on: *eshu-telemetry-deps
+
+  # Profile-gated services from docker-compose.yaml repeat their base
+  # profile here: on stacks without them (docker-compose.neo4j.yml) the
+  # entry stays inactive instead of becoming an image-less service, and on
+  # docker-compose.yaml the profile is unchanged.
+  webhook-satellite:
+    profiles:
+      - webhook
+    environment: *eshu-otel-env
+    depends_on: *eshu-telemetry-deps
+
+  webhook-intake:
+    profiles:
+      - webhook
+    environment: *eshu-otel-env
+    depends_on: *eshu-telemetry-deps
+
+  component-extension-collector:
+    profiles:
+      - component-extension-collector
+    environment: *eshu-otel-env
+    depends_on: *eshu-telemetry-deps
