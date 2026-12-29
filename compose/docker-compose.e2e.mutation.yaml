@@ -32,7 +32,9 @@
 #
 # This override is NEVER applied by the normal suite (scripts/run-auth-mcp-e2e.sh
 # lists only docker-compose.e2e.yaml); only the sensitivity script layers it in,
-# and restores the real service immediately after.
+# and restores the real service immediately after. It layers directly over the
+# prebuilt distroless ghcr.io/eshu-hq/eshu-mcp service in
+# docker-compose.e2e.yaml with no source build required.
 name: ${ESHU_E2E_PROJECT_NAME:-eshu-e2e-auth-mcp}
 
 services:

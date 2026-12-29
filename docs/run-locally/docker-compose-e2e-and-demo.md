@@ -297,16 +297,18 @@ identities.
 
 ```bash
 export ESHU_DEPLOY_CHECKOUT="$(git rev-parse --show-toplevel)"
-export ESHU_REPO_ROOT="$HOME/src/eshu"
-docker compose -f compose/docker-compose.e2e.yaml up -d --build --wait
+docker compose -f compose/docker-compose.e2e.yaml up -d --wait
 ```
 
-The `extends:` entries anchor at `$ESHU_DEPLOY_CHECKOUT` and service builds at
-`$ESHU_REPO_ROOT`, so the same file renders from any project directory and
-builds Eshu source from the Eshu checkout. Export both (absolute paths)
-before any direct `docker compose -f compose/...` invocation; `compose.sh`
-exports `ESHU_DEPLOY_CHECKOUT` for the render lane (builds only run where an
-Eshu checkout provides `ESHU_REPO_ROOT`).
+The `extends:` entries anchor at `$ESHU_DEPLOY_CHECKOUT` so the same file
+renders from any project directory, and every Eshu-built and mock service pulls
+an overridable digest-pinned GHCR image (`ESHU_IMAGE`, `ESHU_API_IMAGE`,
+`ESHU_MCP_IMAGE`, `ESHU_MOCK_OIDC_IMAGE`, `ESHU_MOCK_GITHUB_IMAGE`) with no
+source build and no `ESHU_REPO_ROOT` checkout required (`postgres`,
+`db-api-roles`, and `neo4j` keep their base compose images). Export
+`ESHU_DEPLOY_CHECKOUT` (absolute
+path) before any direct `docker compose -f compose/...` invocation; `compose.sh`
+exports it automatically for the render lane.
 
 The stack is standalone and defaults the Compose project to `eshu-e2e`.
 Reused services extend `docker-compose.yaml` (`neo4j` extends `docker-compose.neo4j.yml`);
@@ -346,6 +348,9 @@ until an operator or test claims the sealed one-time bootstrap credential (see
 | `ESHU_E2E_MOCK_OIDC_SUBJECT` | `member-user-1` | Synthetic identity's `sub` claim. |
 | `ESHU_E2E_MOCK_OIDC_EMAIL` | `member.user@example.test` | Synthetic identity's `email` claim. |
 | `ESHU_E2E_MOCK_OIDC_GROUPS` | `member` | Comma-separated group claim values for the synthetic identity. |
+| `ESHU_IMAGE` | digest-pinned `ghcr.io/eshu-hq/eshu` | Core image override for `db-migrate` and `workspace-setup`. |
+| `ESHU_API_IMAGE` | digest-pinned `ghcr.io/eshu-hq/eshu-api` | Distroless API image override for `eshu`. |
+| `ESHU_MOCK_OIDC_IMAGE` | digest-pinned `ghcr.io/eshu-hq/mock-oidc-idp` | Image override for `mock-oidc-idp` and `mock-oidc-idp-admin`. |
 
 A browser-auth runner drives this stack end to end for all six SSO acceptance items: `npm run console:e2e:auth`
 (`apps/console/e2e/runAuthE2E.ts`, wrapped by `scripts/run-auth-e2e.sh`,
@@ -383,7 +388,7 @@ bash scripts/run-auth-mcp-e2e.sh
 
 The runner (`apps/console/e2e/runAuthMcpE2E.ts`, wrapped by
 `scripts/run-auth-mcp-e2e.sh`) owns the full stack lifecycle (fresh
-`up --build --wait`, then `down -v`) on an **isolated Compose project
+`up --wait`, then `down -v`) on an **isolated Compose project
 (`eshu-e2e-auth-mcp`) and 29xxx port block**, disjoint from the SSO suite's
 `eshu-e2e-auth` / 28xxx block. It drives one stack through three sequential
 org-shape phases plus a negative-leakage module:
@@ -448,6 +453,8 @@ locally runnable with the single command above.
 | `ESHU_E2E_MOCK_GITHUB_PORT` | `29092` | Stubbed GitHub OAuth2/REST counterparty (`mock-github`) port. |
 | `ESHU_E2E_OIDC_STATIC_CONFIG_PATH` | `./apps/console/e2e/fixtures/oidc-static-config.json` | Path to the env/file OIDC provider fixture; the MCP suite points it at a port-5195 variant so its own dev server's callback resolves. |
 | `ESHU_E2E_OIDC_STATIC_CLIENT_SECRET_PATH` | `./apps/console/e2e/fixtures/oidc-static-client-secret` | Path to the client-secret file the env/file OIDC provider fixture references; point it at a variant secret alongside `ESHU_E2E_OIDC_STATIC_CONFIG_PATH` when a suite's variant config uses a different secret. |
+| `ESHU_MCP_IMAGE` | digest-pinned `ghcr.io/eshu-hq/eshu-mcp` | Distroless MCP image override for `mcp-server`. |
+| `ESHU_MOCK_GITHUB_IMAGE` | digest-pinned `ghcr.io/eshu-hq/mock-github` | Image override for `mock-github`. |
 
 See `go/cmd/mock-github/README.md` for the stubbed GitHub endpoint contract and
 `apps/console/e2e/README-auth-mcp-e2e.md` for the suite's module map.

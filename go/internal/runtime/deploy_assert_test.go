@@ -30,6 +30,7 @@ type composeDocument struct {
 }
 
 type composeService struct {
+	Build       any            `yaml:"build"`
 	Command     any            `yaml:"command"`
 	Extends     any            `yaml:"extends"`
 	Entrypoint  any            `yaml:"entrypoint"`
