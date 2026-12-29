@@ -9,7 +9,7 @@ lint_script="${repo_root}/scripts/ci/lint.sh"
 verifier="${repo_root}/scripts/verify-dashboard-metrics.sh"
 
 for needle in 'bash scripts/verify-dashboard-metrics.sh' 'bash scripts/test-verify-dashboard-metrics.sh'; do
-  if ! rg -Fq "${needle}" "${lint_script}"; then
+  if ! grep -Fq -- "${needle}" "${lint_script}"; then
     printf 'lint_test: FAIL: scripts/ci/lint.sh does not run: %s\n' "${needle}" >&2
     exit 1
   fi

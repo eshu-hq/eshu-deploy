@@ -143,7 +143,7 @@ make_dashboard "${case_table}/grafana/dashboards" "tbl.json" \
   eshu_dp_facts_emitted_total eshu_dp_reducer_run_duration_seconds_bucket
 if run_verifier "${case_table}" --table; then
   out="$(cat /tmp/eshu-dashboard-metrics.out)"
-  if printf '%s' "${out}" | rg -q '^\| Dashboard \| Metric \| Found'; then
+  if printf '%s' "${out}" | grep -Eq '^\| Dashboard \| Metric \| Found'; then
     record_pass "--table outputs a markdown coverage table"
   else
     record_fail "--table outputs a markdown coverage table"
