@@ -78,7 +78,7 @@ always pass `--version`; the `version:` in
 [`helm/eshu/Chart.yaml`](helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.5.2"
+export ESHU_CHART_VERSION="0.5.3"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \
@@ -147,6 +147,7 @@ Compose and Kubernetes shapes in plain words,
 | Understand what runs where | [Concepts](docs/concepts/README.md) and [Diagrams](docs/diagrams/README.md) |
 | Operate, upgrade, or recover | [Guides](docs/guides/README.md) |
 | Look up versions and settings | [Reference](docs/reference/README.md) |
+| Wire traces, metrics, and scraping | [Telemetry](docs/reference/telemetry.md) |
 | Run Eshu on your laptop | [Run locally](docs/run-locally/index.md) |
 | Run the full local stack | [Docker Compose](docs/run-locally/docker-compose.md) |
 | Run a shared Kubernetes service | [Deploy to Kubernetes](docs/kubernetes/index.md) |

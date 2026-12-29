@@ -149,9 +149,16 @@ func TestHelmComponentActivationsRenderOneDeploymentEach(t *testing.T) {
 			t.Fatalf("%s selector = %#v, want instance label %q", tc.name, selector, tc.instance)
 		}
 	}
-	// One ServiceMonitor and NetworkPolicy select every activation by component
-	// label, so parity with the single worker holds without duplicating them.
-	requireHelmManifest(t, manifests, "ServiceMonitor", "eshu-component-extension-collector-metrics")
+	// Each activation owns an explicit ServiceMonitor selecting its own
+	// metrics Service by instance label (#125); the legacy single-worker
+	// ServiceMonitor stays out of activations mode so nothing scrapes twice.
+	// Selector/endpoint detail is pinned in
+	// TestHelmComponentActivationServiceMonitors.
+	if helmManifestExists(manifests, "ServiceMonitor", "eshu-component-extension-collector-metrics") {
+		t.Fatal("activations mode kept the legacy single-worker ServiceMonitor")
+	}
+	requireHelmManifest(t, manifests, "ServiceMonitor", "eshu-cx-pagerduty-a-metrics")
+	requireHelmManifest(t, manifests, "ServiceMonitor", "eshu-cx-jira-b-metrics")
 	requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-component-extension-collector")
 	if helmManifestExists(manifests, "Service", "eshu-component-extension-collector-metrics") {
 		t.Fatal("activations mode kept the shared metrics Service, which would scrape every pod twice")

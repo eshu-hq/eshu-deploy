@@ -93,6 +93,8 @@ spec:
             - name: CLAIMPLANE_CORE_COMMIT_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "workflow-claim-plane") | nindent 12 }}
+            {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- include "eshu.renderEnvMap" (default dict $cp.env) | nindent 12 }}
             {{- with $cp.extraEnv }}
             {{- toYaml . | nindent 12 }}

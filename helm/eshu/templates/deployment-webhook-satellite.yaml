@@ -166,6 +166,8 @@ spec:
                   name: {{ default "" $jira.secretName | trim | quote }}
                   key: {{ default "" $jira.secretKey | trim | quote }}
             {{- end }}
+            {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "webhook-satellite") | nindent 12 }}
+            {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- with .Values.webhookSatellite.env }}
             {{- include "eshu.renderEnvMap" . | nindent 12 }}
             {{- end }}

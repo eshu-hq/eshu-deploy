@@ -1350,10 +1350,6 @@
               "type": "object",
               "additionalProperties": { "type": "string" }
             },
-            "excludedUrls": {
-              "type": "array",
-              "items": { "type": "string" }
-            },
             "metricExportIntervalSeconds": {
               "type": "integer",
               "minimum": 1

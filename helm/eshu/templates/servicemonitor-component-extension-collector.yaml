@@ -1,4 +1,4 @@
-{{- if and .Values.observability.prometheus.enabled .Values.observability.prometheus.serviceMonitor.enabled .Values.componentExtensionCollector.enabled }}
+{{- if and .Values.observability.prometheus.enabled .Values.observability.prometheus.serviceMonitor.enabled .Values.componentExtensionCollector.enabled (not (include "eshu.componentActivationsMode" .)) }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

@@ -120,6 +120,8 @@ spec:
           env:
             - name: WORKFLOW_COORDINATOR_CLAIM_PLANE_URL
               value: {{ include "eshu.workflowClaimPlaneURL" . | quote }}
+            {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "workflow-coordinator") | nindent 12 }}
+            {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- include "eshu.renderEnvMap" (default dict $wc.env) | nindent 12 }}
             {{- with $wc.extraEnv }}
             {{- toYaml . | nindent 12 }}

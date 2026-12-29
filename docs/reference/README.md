@@ -4,6 +4,12 @@ Facts to look up: tested versions, settings, and chart values. For steps,
 see [Guides](../guides/README.md). For first install, see
 [Getting started](../getting-started/README.md).
 
+## Telemetry
+
+- [Telemetry](telemetry.md) — `observability.*` Helm values, the
+  `ServiceMonitor` inventory, the Compose telemetry overlay, and how
+  dashboard metrics are verified against the pinned telemetry registry.
+
 ## Tested version pairs
 
 - [Compatibility Matrix](../compatibility-matrix.md) — the published
