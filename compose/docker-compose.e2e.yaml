@@ -92,7 +92,7 @@ services:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
       service: db-migrate
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:main@sha256:c675627187680bdc97ec3779d2b5dfdb7858edf0d0ff64b4551e1dfe1cc3896b}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:sha-aa07379faaf1fb6f157bf87d6299eaa21deefdec@sha256:6d3ef559ea530eb10ec506b10ab24622033b6863a8e4c6772f440c0553359507}
     depends_on: !override
       neo4j:
         condition: service_healthy
@@ -117,7 +117,7 @@ services:
     extends:
       file: ${ESHU_DEPLOY_CHECKOUT}/compose/docker-compose.yaml
       service: workspace-setup
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:main@sha256:c675627187680bdc97ec3779d2b5dfdb7858edf0d0ff64b4551e1dfe1cc3896b}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:sha-aa07379faaf1fb6f157bf87d6299eaa21deefdec@sha256:6d3ef559ea530eb10ec506b10ab24622033b6863a8e4c6772f440c0553359507}
     volumes:
       - type: volume
         source: eshu_e2e_data
