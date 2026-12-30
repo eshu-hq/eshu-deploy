@@ -44,5 +44,5 @@ GOVULNCHECK_VERSION=v1.9.0
 GOLANGCI_LINT_VERSION=v2.12.2
 # Go toolchain tarball, sha256-checked on download (go.dev/dl publishes the
 # checksum in its release JSON; re-verify there when auditing).
-GO_VERSION=1.26.11
-GO_SHA256=9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec
+GO_VERSION=1.26.12
+GO_SHA256=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
