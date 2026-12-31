@@ -69,10 +69,6 @@
 {{- $ports := default (list (dict "protocol" "TCP" "port" 7687)) $graph.ports -}}
 {{- if and $enabled (gt (len (default list $graph.to)) 0) -}}
 {{- include "eshu.networkPolicy.peerRule" (dict "peers" $graph.to "ports" $ports) -}}
-{{- else if and $enabled $root.Values.nornicdb.enabled -}}
-{{- $peers := list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" (include "eshu.name" $root) "app.kubernetes.io/instance" $root.Release.Name "app.kubernetes.io/component" "nornicdb"))) -}}
-{{- $nornicPorts := list (dict "protocol" "TCP" "port" $root.Values.nornicdb.ports.bolt) -}}
-{{- include "eshu.networkPolicy.peerRule" (dict "peers" $peers "ports" (default $nornicPorts $graph.ports)) -}}
 {{- end -}}
 {{- end -}}
 

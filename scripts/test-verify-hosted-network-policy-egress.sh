@@ -40,12 +40,6 @@ rg --fixed-strings --quiet "networkPolicy.egress.mode must be broad or restricte
 
 restricted_values="${tmp_dir}/restricted.yaml"
 cat >"${restricted_values}" <<'YAML'
-schemaBootstrap:
-  useHelmHooks: false
-nornicdb:
-  enabled: true
-  capabilities:
-    relationshipMergePropertyIdentity: true
 networkPolicy:
   egress:
     mode: restricted
@@ -54,6 +48,11 @@ networkPolicy:
         - podSelector:
             matchLabels:
               egress.eshu.io/class: datastore
+    graph:
+      to:
+        - podSelector:
+            matchLabels:
+              egress.eshu.io/class: graph
     classes:
       collectorProviders:
         to:

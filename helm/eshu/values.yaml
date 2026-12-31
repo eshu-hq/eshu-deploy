@@ -1,12 +1,24 @@
 image:
   repository: ghcr.io/eshu-hq/eshu
-  tag: "0.1.0"
+  tag: "0.1.1"
+  # Optional immutable digest pin (sha256:<64 hex>). When set, core workloads
+  # render <repository>@<digest> instead of <repository>:<tag>. When empty,
+  # templates fall back to image.tag (or Chart.appVersion when tag is empty).
+  digest: ""
   pullPolicy: IfNotPresent
+
+# Global imagePullSecrets applied to every chart workload PodSpec (array of
+# Kubernetes LocalObjectReference objects, e.g. [{ name: regcred }]).
+imagePullSecrets: []
 
 serviceAccount:
   create: true
   name: ""
   annotations: {}
+  # Default false: Eshu workloads do not talk to the Kubernetes API. Set true
+  # only if a custom extension or sidecar explicitly requires an in-cluster
+  # ServiceAccount token.
+  automountServiceAccountToken: false
 
 podAnnotations: {}
 podLabels: {}
@@ -77,10 +89,11 @@ schemaBootstrap:
   annotations: {}
   podAnnotations: {}
   # xmin-precheck init container image. The default pin follows
-  # docker-compose.yaml; override both fields for a private mirror.
+  # docker-compose.yaml; override repository/tag/digest for a private mirror.
   precheckImage:
     repository: docker.io/library/postgres
     tag: "18-alpine"
+    digest: ""
   resources:
     requests:
       cpu: 100m
@@ -207,18 +220,23 @@ auth:
     key: key
 
 api:
-  # Headless core-api mode (Refs eshu-hq/eshu#13260, eshu-hq/eshu-deploy#88).
-  # Default true runs /usr/local/bin/eshu-core-api with Postgres and telemetry
-  # only (zero Neo4j credentials, no :8080 API Service, liveness on /health).
-  # Set false only when pinning a legacy pre-#13260 monolith image.
+  # Legacy core-api Deployment (retired in eshu v0.1.1; eshu-hq/eshu#13520).
+  # Default false on v0.1.1+: standalone eshu-api (extractedApi.enabled=true)
+  # serves /api/* and owns the auth/session lifecycle, while eshu-ingester
+  # hosts the optional :8089 CommitClaimFacts listener (api.commitListener).
+  # Set api.enabled=true only when pinning a legacy pre-0.1.1 core image.
+  enabled: false
+  # Headless core-api mode when api.enabled=true on legacy pre-0.1.1 images.
   headless: true
   replicas: 1
   revisionHistoryLimit: 3
   bindAddress: 0.0.0.0
   port: 8080
-  # Optional :8089 CommitClaimFacts listener on headless eshu-core-api. Dark by
-  # default; enabling emits ESHU_COMMIT_* env vars, exposes port 8089, opens
-  # NetworkPolicy ingress on 8089, and renders Service/<release>-api-commit.
+  # Optional :8089 CommitClaimFacts listener (hosted by eshu-ingester on
+  # v0.1.1+ when api.enabled=false, or legacy headless eshu-core-api when
+  # api.enabled=true). Dark by default; enabling emits ESHU_COMMIT_* env vars,
+  # exposes port 8089, opens NetworkPolicy ingress on 8089, and renders
+  # Service/<release>-api-commit.
   commitListener:
     enabled: false
     listenAddr: "0.0.0.0:8089"
@@ -267,35 +285,32 @@ mcpServer:
   enabled: true
   replicas: 1
   revisionHistoryLimit: 3
-  # Full image reference override for the extracted eshu-mcp binary
-  # (Refs eshu-hq/eshu#9633, part of #6707; MCP cutover eshu-hq/eshu#8873 is
-  # closed and eshu-hq/eshu#9521 is closed, so the staging gate is gone).
-  # A set pin renders the extracted /eshu-mcp entrypoint with
-  # --core-base-url args below. Empty (the default) keeps the shared
-  # monolith image below.
-  image: ""
-  # Core read-API origin the extracted binary dispatches to (/eshu-mcp
-  # --core-base-url). Empty omits the flag and the binary fails closed at
-  # startup, mirroring the extractedApi edge; ignored on the monolith path.
+  # Standalone eshu-mcp satellite image (entrypoint /eshu-mcp, distroless).
+  # Default pins the published multi-arch v0.3.2 release by digest for core
+  # v0.1.1+ (the monolith `eshu` CLI was retired in eshu-hq/eshu#13520).
+  # Clear to "" only when pinning a legacy pre-0.1.1 monolith core image.
+  image: "ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04"
+  # Core read-API origin for /eshu-mcp --core-base-url. When empty and
+  # extractedApi.enabled=true, templates automatically wire
+  # http://<release>-extracted-api:<extractedApi.port>. When empty and
+  # extractedApi.enabled=false, the flag is omitted and /eshu-mcp fails closed
+  # at startup. Ignored when mcpServer.image is cleared on the legacy path.
   coreBaseURL: ""
   # MCP-only environment variables. To choose what tools/list advertises, set
-  # ESHU_MCP_TOOL_SURFACE here (issue #8758). Unset means full. A direct
-  # tools/call to a tool the surface hides still dispatches (the query profile's
-  # per-call gate is unchanged); an unknown value makes the pod refuse to
-  # start.
+  # ESHU_MCP_TOOL_SURFACE here. Unset means full. A direct tools/call to a tool
+  # the surface hides still dispatches (the query profile's per-call gate is
+  # unchanged); an unknown value makes the pod refuse to start.
   #
-  #   full         today's list, unchanged (default)
-  #   router       find_tool and call_tool only
-  #   core_router  a small core set plus find_tool and call_tool
+  #   full         all registered tools (default)
+  #   router       find_tool, call_tool, and batch_call_tools only
+  #   core_router  core high-traffic tools plus find_tool, call_tool, and batch_call_tools
   #
-  # A client can override the value with ?surface=<value>: on POST /mcp/message
-  # it applies to that request, and on GET /sse it applies to the whole SSE
-  # session. router and core_router serve find_tool with the lexical ranker,
-  # built once at startup on every surface (#8771); the server refuses to start
-  # on them without one. core_router advertises find_tool, call_tool, and the 10
-  # core tools listed in go/internal/mcp/router/core.go (#8759). full lists the
-  # same tools as before but also builds the ranker at startup (about 9 to 16 ms
-  # once, about 1.1 MB of heap).
+  # A client can override the value with ?surface=<value> on POST /mcp,
+  # POST /mcp/message, or GET /sse (applies to the whole SSE session). router
+  # and core_router serve find_tool with the lexical ranker built once at
+  # startup in eshu-hq/eshu-mcp; core_router advertises the router tools plus
+  # the curated core_router_names set in eshu-hq/eshu-mcp
+  # (contracts/tool-registry/v1/tool_definitions.json).
   # Example:
   #   env:
   #     ESHU_MCP_TOOL_SURFACE: router
@@ -391,7 +406,7 @@ extractedApi:
       key: audit-write-dsn
       maxConns: 2
   # Optional Neo4j read-only graph pool (ESHU_API_GRAPH_READ_*).
-  # Requires ESHU_GRAPH_BACKEND=neo4j (refused under NornicDB).
+  # Requires ESHU_GRAPH_BACKEND=neo4j.
   graphRead:
     enabled: false
     uri: ""
@@ -425,6 +440,7 @@ extractedApi:
     image:
       repository: docker.io/library/postgres
       tag: "18-alpine"
+      digest: ""
     roles:
       read: eshu_api_read
       authWrite: eshu_api_auth_write
@@ -825,7 +841,7 @@ scannerGoReachability:
     # policy in broad mode would still allow all) or enforce the names on
     # a CNI with FQDN
     # policy, or mirror the endpoints in-cluster — see
-    # docs/kubernetes/helm-routing-and-storage-values.md.
+    # docs/kubernetes/helm-values.md.
     # Default endpoints: gitClone github.com (the default
     # allowed_clone_hosts), moduleProxy proxy.golang.org (the default
     # GOPROXY), checksumDB sum.golang.org (the default GOSUMDB), vulnDB
@@ -1260,64 +1276,6 @@ neo4j:
     password: ""
     usernameKey: username
     passwordKey: password
-
-nornicdb:
-  enabled: false
-  # The bundled image below has passed the relationship MERGE identity proof.
-  # Keep the acknowledgement false by default because the same flag also covers
-  # operator-selected image overrides and external endpoints the chart cannot
-  # identify. Verify the effective immutable backend before enabling it.
-  capabilities:
-    relationshipMergePropertyIdentity: false
-  image:
-    repository: ghcr.io/eshu-hq/nornicdb-amd64-cpu
-    # Immutable eshu-hq linux/amd64 build from upstream main a3ebb74 (the
-    # v1.5.2-hotfix release commit); self-reports 1.5.2-hotfix. Strict
-    # constraint-vs-index semantics: Eshu schema must not emit a plain index
-    # alongside a uniqueness constraint on the same label+property
-    # (eshu-hq/eshu#11535). Aligned with Compose and the R-5 live replay gate.
-    tag: "v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5"
-    pullPolicy: IfNotPresent
-  ports:
-    http: 7474
-    bolt: 7687
-  bindAddress: 0.0.0.0
-  env:
-    NORNICDB_NO_AUTH: "true"
-    NORNICDB_DATA_DIR: /data
-    NORNICDB_ASYNC_WRITES_ENABLED: "false"
-    NORNICDB_HEIMDALL_ENABLED: "false"
-    NORNICDB_QDRANT_GRPC_ENABLED: "false"
-    NORNICDB_EMBEDDING_ENABLED: "false"
-    NORNICDB_SEARCH_BM25_ENABLED: "false"
-    NORNICDB_SEARCH_VECTOR_ENABLED: "false"
-    NORNICDB_SEARCH_BM25_WARMING: lazy
-    NORNICDB_SEARCH_VECTOR_WARMING: lazy
-    NORNICDB_PERSIST_SEARCH_INDEXES: "false"
-    GOMEMLIMIT: "48GiB"
-  resources:
-    requests:
-      cpu: 2000m
-      memory: 16Gi
-    limits:
-      cpu: 8000m
-      memory: 64Gi
-  persistence:
-    enabled: true
-    # Set only for an operator-provisioned, v1.3.3-compatible claim. The chart
-    # refuses its legacy pre-v1.3.2 claim because the on-disk format is unsafe
-    # to reuse across this upgrade boundary.
-    existingClaim: ""
-    # A live upgrade that discovers the legacy chart-owned claim fails closed
-    # until the operator has stopped NornicDB and protected the old graph.
-    allowFreshVolumeMigration: false
-    storageClass: ""
-    size: 500Gi
-  # The pinned image has live backend proof only on linux/amd64.
-  nodeSelector:
-    kubernetes.io/arch: amd64
-  tolerations: []
-  affinity: {}
 
 repoSync:
   enabled: true

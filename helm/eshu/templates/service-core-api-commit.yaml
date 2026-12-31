@@ -1,6 +1,8 @@
-{{- if and .Values.api.headless (default false (get (default dict .Values.api.commitListener) "enabled")) }}
-# Optional :8089 CommitClaimFacts Service for headless eshu-core-api
-# (Refs eshu-hq/eshu#13260, eshu-hq/eshu-deploy#88).
+{{- $commitEnabled := default false (get (default dict .Values.api.commitListener) "enabled") }}
+{{- if and $commitEnabled (or (and .Values.api.enabled .Values.api.headless) (and (not .Values.api.enabled) .Values.repoSync.enabled)) }}
+# Optional :8089 CommitClaimFacts Service (routed to eshu-ingester on v0.1.1+
+# when api.enabled=false, or legacy headless eshu-core-api when api.enabled=true;
+# Refs eshu-hq/eshu#13260, eshu-hq/eshu#13520, eshu-hq/eshu-deploy#88).
 apiVersion: v1
 kind: Service
 metadata:
@@ -11,7 +13,11 @@ metadata:
 spec:
   type: ClusterIP
   selector:
+    {{- if .Values.api.enabled }}
     {{- include "eshu.apiSelectorLabels" . | nindent 4 }}
+    {{- else }}
+    {{- include "eshu.ingesterSelectorLabels" . | nindent 4 }}
+    {{- end }}
   ports:
     - name: commit
       port: {{ default 8089 .Values.api.commitListener.port }}

@@ -30,6 +30,7 @@ spec:
       # eshu.extractedApiTerminationGracePeriodSeconds.
       terminationGracePeriodSeconds: {{ include "eshu.extractedApiTerminationGracePeriodSeconds" . }}
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- with .Values.nodeSelector }}

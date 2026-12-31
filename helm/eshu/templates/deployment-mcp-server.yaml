@@ -25,6 +25,7 @@ spec:
       {{- end }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- with .Values.nodeSelector }}
@@ -49,19 +50,20 @@ spec:
           {{- if .Values.mcpServer.image }}
           image: "{{ .Values.mcpServer.image }}"
           {{- else }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "eshu.coreImage" . }}"
           {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- if .Values.mcpServer.image }}
-          # The extracted binary is /eshu-mcp, not the monolith CLI: it
-          # takes --core-base-url. An empty coreBaseURL omits the flag
-          # and the binary fails closed at startup, mirroring the
-          # extracted-api edge (eshu-hq/eshu#9521).
+          # Standalone eshu-mcp satellite (/eshu-mcp): requires --core-base-url.
+          # Auto-wires to the in-chart extracted-api Service when
+          # mcpServer.coreBaseURL is empty and extractedApi.enabled=true; when
+          # both are empty/disabled, omits the flag so /eshu-mcp fails closed.
           command: ["/eshu-mcp"]
-          {{- if .Values.mcpServer.coreBaseURL }}
+          {{- $mcpCoreBaseURL := include "eshu.mcpServerCoreBaseURL" . }}
+          {{- if $mcpCoreBaseURL }}
           args:
             - --core-base-url
-            - {{ .Values.mcpServer.coreBaseURL | quote }}
+            - {{ $mcpCoreBaseURL | quote }}
           {{- end }}
           {{- else }}
           command: ["eshu", "mcp", "start", "--transport", "http"]

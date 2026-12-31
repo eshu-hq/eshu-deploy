@@ -211,9 +211,9 @@ either of two ways:
 Both modes anchor `eshu`-owned build contexts, fixture/cassette bind mounts,
 and orchestrator scripts on `ESHU_REPO_ROOT` (or `--project-directory`) while
 anchoring `include:`, `extends:`, and `db-api-roles` grants on
-`ESHU_DEPLOY_CHECKOUT`. You can also start the demo via `eshu demo up` from
-standalone `eshu-cli` (`scripts/install.sh`); see
-[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+`ESHU_DEPLOY_CHECKOUT`. You can also start the demo via `eshu demo up` using
+[`eshu/scripts/install.sh`](https://github.com/eshu-hq/eshu/blob/main/scripts/install.sh);
+see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
 
 The stack is standalone and defaults the Compose project to `eshu-demo`. The
 root file (`compose/docker-compose.demo.yaml`) is the operator entrypoint; it

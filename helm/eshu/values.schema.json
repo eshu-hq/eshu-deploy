@@ -195,15 +195,43 @@
         "repository": { "type": "string", "minLength": 1 },
         "tag": {
           "type": "string",
-          "minLength": 1,
           "not": {
             "pattern": "^v[0-9]"
           },
-          "description": "Core image tag (must not carry a leading v before a digit: GHCR publishes semver tags without it)."
+          "description": "Core image tag (must not carry a leading v before a digit: GHCR publishes semver tags without it). Falls back to Chart.appVersion when empty."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^(|sha256:[a-f0-9]{64})$",
+          "description": "Optional sha256:<64 hex> digest pin. When set, core workloads render <repository>@<digest> instead of <repository>:<tag>."
         },
         "pullPolicy": {
           "type": "string",
           "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "description": "Global imagePullSecrets applied to every chart workload PodSpec.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "type": "string" },
+        "annotations": { "type": "object" },
+        "automountServiceAccountToken": {
+          "type": "boolean",
+          "description": "Whether pods using the default ServiceAccount automatically mount a Kubernetes API token (default false)."
         }
       }
     },
@@ -318,7 +346,8 @@
           "required": [ "repository", "tag" ],
           "properties": {
             "repository": { "type": "string", "minLength": 1 },
-            "tag": { "type": "string", "minLength": 1 }
+            "tag": { "type": "string", "minLength": 1 },
+            "digest": { "type": "string", "pattern": "^(|sha256:[a-f0-9]{64})$" }
           }
         },
         "resources": { "type": "object" }
@@ -992,9 +1021,13 @@
     "api": {
       "type": "object",
       "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Default false on core v0.1.1+ (eshu-core-api retired; standalone extractedApi serves /api/* and owns auth/session lifecycle, while eshu-ingester hosts :8089 CommitClaimFacts). Set true only when pinning a legacy pre-0.1.1 core image."
+        },
         "headless": {
           "type": "boolean",
-          "description": "When true (default), runs headless /usr/local/bin/eshu-core-api with Postgres and telemetry only (no Neo4j credentials, no :8080 API Service, liveness on /health)."
+          "description": "When api.enabled=true and headless=true, runs legacy headless /usr/local/bin/eshu-core-api with Postgres and telemetry only."
         },
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
@@ -1038,11 +1071,11 @@
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
         "image": {
           "type": "string",
-          "description": "Full image reference override for the extracted eshu-mcp binary (Refs eshu-hq/eshu#9633, part of #6707; MCP cutover eshu-hq/eshu#8873 is closed and eshu-hq/eshu#9521 is closed, so the staging gate is gone). A set pin renders the extracted /eshu-mcp entrypoint with --core-base-url args. Empty (the default) keeps the shared monolith image."
+          "description": "Standalone eshu-mcp image reference (default digest-pinned ghcr.io/eshu-hq/eshu-mcp:0.3.2). Renders /eshu-mcp with --core-base-url. Clear to empty only when pinning a legacy pre-0.1.1 monolith image."
         },
         "coreBaseURL": {
           "type": "string",
-          "description": "Core read-API origin for /eshu-mcp --core-base-url. Empty omits the flag and the binary fails closed at startup; ignored on the monolith path."
+          "description": "Core read-API origin for /eshu-mcp --core-base-url. When empty and extractedApi.enabled=true, defaults to http://<release>-extracted-api:<extractedApi.port>. When empty and extractedApi.enabled=false, omits the flag so /eshu-mcp fails closed."
         },
         "env": {
           "type": "object",
@@ -1180,7 +1213,8 @@
               "required": ["repository", "tag"],
               "properties": {
                 "repository": { "type": "string", "minLength": 1 },
-                "tag": { "type": "string", "minLength": 1 }
+                "tag": { "type": "string", "minLength": 1 },
+                "digest": { "type": "string", "pattern": "^(|sha256:[a-f0-9]{64})$" }
               }
             },
             "roles": {
@@ -1418,64 +1452,6 @@
           }
         }
       }
-    },
-    "nornicdb": {
-      "type": "object",
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "capabilities": {
-          "type": "object",
-          "properties": {
-            "relationshipMergePropertyIdentity": { "type": "boolean" }
-          },
-          "required": ["relationshipMergePropertyIdentity"],
-          "additionalProperties": false
-        },
-        "image": {
-          "type": "object",
-          "properties": {
-            "repository": { "type": "string", "minLength": 1 },
-            "tag": { "type": "string", "minLength": 1 },
-            "pullPolicy": {
-              "type": "string",
-              "enum": ["Always", "IfNotPresent", "Never"]
-            }
-          }
-        },
-        "ports": {
-          "type": "object",
-          "properties": {
-            "http": { "type": "integer", "minimum": 1, "maximum": 65535 },
-            "bolt": { "type": "integer", "minimum": 1, "maximum": 65535 }
-          }
-        },
-        "bindAddress": { "type": "string", "minLength": 1 },
-        "env": {
-          "type": "object",
-          "additionalProperties": { "type": "string" }
-        },
-        "resources": { "type": "object" },
-        "persistence": {
-          "type": "object",
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "existingClaim": {
-              "type": "string",
-              "description": "Operator-provisioned v1.3.3-compatible PVC to mount instead of creating a managed claim."
-            },
-            "allowFreshVolumeMigration": {
-              "type": "boolean",
-              "description": "Acknowledges that a live upgrade may preserve the legacy PVC while creating fresh v1.3.3 storage for a graph rebuild."
-            },
-            "storageClass": { "type": "string" },
-            "size": { "type": "string", "minLength": 1 }
-          }
-        },
-        "nodeSelector": { "type": "object" },
-        "tolerations": { "type": "array" },
-        "affinity": { "type": "object" }
-      },
-      "required": ["enabled", "capabilities"]
     },
     "exposure": {
       "type": "object",

@@ -327,7 +327,6 @@ boundary with its own `instanceId`. Pair this satellite with
 ## Related Docs
 
 - [Run An Extracted Collector](run-an-extracted-collector.md)
-- [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
-- [Helm Runtime Values](helm-runtime-values.md)
+- [Helm Values Reference](helm-values.md)
 - [AWS Cloud Collector IAM Policy And IRSA Setup](aws-collector-iam-policy.md)
 - [Upstream Terraform State Collector Configuration](https://github.com/eshu-hq/eshu-collector-terraform-state/blob/v0.2.0/docs/reference/configuration.md)

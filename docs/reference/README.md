@@ -20,20 +20,12 @@ see [Guides](../guides/README.md). For first install, see
 
 The chart source of truth is
 [`helm/eshu/values.yaml`](../../helm/eshu/values.yaml),
-`values.schema.json`, and `templates/`. Start from
-[Helm Values](../kubernetes/helm-values.md), which routes you to:
-
-- [Routing and Storage Values](../kubernetes/helm-routing-and-storage-values.md)
-  and [Storage](../kubernetes/storage.md) — Postgres, graph backend, PVCs,
-  exposure, NetworkPolicy, observability.
-- [Runtime Values](../kubernetes/helm-runtime-values.md) — schema bootstrap,
-  global env, connection tuning, reducer lanes, repo sync, `extractedApi`, PDBs,
-  and SSM host inventory freshness.
-- [Collector Runtime Values](../kubernetes/helm-collector-runtime-values.md) —
-  scanner worker, vulnerability-intelligence collector, and webhook satellite
-  runtime details.
-- [Collector and Webhook Values](../kubernetes/helm-collector-and-webhook-values.md)
-  — workflow coordinator, optional collectors, webhook satellite.
+`values.schema.json`, and `templates/`. Use the single canonical
+[Helm Values Reference](../kubernetes/helm-values.md) together with
+[Helm Quickstart](../kubernetes/helm-quickstart.md),
+[Storage](../kubernetes/storage.md),
+[Upgrade and Rollback](../kubernetes/upgrades-rollbacks.md), and
+[Backup and Restore Proof](../kubernetes/backup-restore-proof.md).
 
 ## Settings you'll actually touch
 
@@ -44,7 +36,7 @@ Set only what your path needs. The full list lives in
 
 | Name | When you need it | What it does |
 | --- | --- | --- |
-| `image.repository` / `image.tag` | Helm | The core Eshu image most workloads run. Defaults to `ghcr.io/eshu-hq/eshu` at `0.1.0`. Pin your own build for production. |
+| `image.repository` / `image.tag` / `image.digest` | Helm | The core Eshu image most workloads run. Defaults to `ghcr.io/eshu-hq/eshu` at `0.1.1`. Set `image.digest` (and `imagePullSecrets`) for air-gap/private mirrors. |
 | `contentStore.secretName` / `contentStore.dsnKey` | Helm | Names the Secret and key that hold your Postgres connection string. |
 | `neo4j.uri` | Helm | The Bolt address of your graph backend. The name is historical. Both graph options use this shape. |
 | `ESHU_GRAPH_BACKEND` | Helm, in `env` | Picks your graph backend. Set it with the matching database names from the quickstart. |

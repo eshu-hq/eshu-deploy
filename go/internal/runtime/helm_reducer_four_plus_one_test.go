@@ -347,13 +347,12 @@ func TestHelmResolutionEngineMaintenanceRejectsInvalidConfigs(t *testing.T) {
 			want: "ESHU_GENERATION_RETENTION_ENABLED=false is not allowed",
 		},
 		{
-			name: "maintenance env selects NornicDB without relationship identity capability",
+			name: "maintenance env selects unsupported NornicDB backend",
 			args: []string{
 				"-f", fourPlusOne,
 				"--set-string", "resolutionEngine.maintenance.env.ESHU_GRAPH_BACKEND=nornicdb",
-				"--set", "nornicdb.capabilities.relationshipMergePropertyIdentity=false",
 			},
-			want: "nornicdb.capabilities.relationshipMergePropertyIdentity=true",
+			want: "ESHU_GRAPH_BACKEND=nornicdb is not supported",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

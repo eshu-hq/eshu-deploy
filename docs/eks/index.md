@@ -201,7 +201,7 @@ cloud collector satellite using the IAM guide below.
 
 Start with:
 
-- [Collector and Webhook Values](../kubernetes/helm-collector-and-webhook-values.md)
+- [Helm Values Reference](../kubernetes/helm-values.md)
 - [AWS Cloud Collector IAM Policy And IRSA Setup](../kubernetes/aws-collector-iam-policy.md)
 - [AWS Cloud Collector](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud.md)
 - [AWS Collector Security And Config](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud-security.md)

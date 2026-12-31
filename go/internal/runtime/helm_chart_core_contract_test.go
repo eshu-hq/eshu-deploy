@@ -7,15 +7,12 @@ import (
 	"testing"
 )
 
-func TestHelmNornicDBNoSecretPathKeepsBoltCredentials(t *testing.T) {
+func TestHelmNeo4jNoSecretPathKeepsBoltCredentials(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderHelmChart(
 		t,
-		"--set", "nornicdb.enabled=true",
-		"--set", "env.ESHU_GRAPH_BACKEND=nornicdb",
-		"--set", "nornicdb.capabilities.relationshipMergePropertyIdentity=true",
-		"--set", "schemaBootstrap.useHelmHooks=false",
+		"--set", "env.ESHU_GRAPH_BACKEND=neo4j",
 		"--set-string", "neo4j.auth.secretName=",
 	)
 	checked := 0
@@ -39,21 +36,69 @@ func TestHelmNornicDBNoSecretPathKeepsBoltCredentials(t *testing.T) {
 		}
 	}
 	if checked == 0 {
-		t.Fatal("bundled NornicDB render included no Bolt client containers")
+		t.Fatal("literal-credential Neo4j render included no Bolt client containers")
 	}
 }
 
 func TestHelmMCPDeploymentStartsHTTPTransport(t *testing.T) {
 	t.Parallel()
 
-	deployment := requireHelmManifest(t, renderHelmChart(t), "Deployment", "eshu-mcp-server")
-	container := requireHelmContainer(t, deployment, "mcp-server")
+	t.Run("default renders standalone /eshu-mcp with auto-wired extracted-api coreBaseURL", func(t *testing.T) {
+		t.Parallel()
 
-	command := helmStringSlice(container["command"])
-	want := []string{"eshu", "mcp", "start", "--transport", "http"}
-	if !stringSlicesEqual(command, want) {
-		t.Fatalf("mcp command = %#v, want %#v", command, want)
-	}
+		deployment := requireHelmManifest(t, renderHelmChart(t), "Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+
+		command := helmStringSlice(container["command"])
+		if !stringSlicesEqual(command, []string{"/eshu-mcp"}) {
+			t.Fatalf("mcp command = %#v, want [/eshu-mcp]", command)
+		}
+		args := helmStringSlice(container["args"])
+		wantArgs := []string{"--core-base-url", "http://eshu-extracted-api:8080"}
+		if !stringSlicesEqual(args, wantArgs) {
+			t.Fatalf("mcp args = %#v, want %#v", args, wantArgs)
+		}
+	})
+
+	t.Run("explicit mcpServer.coreBaseURL overrides auto-wired extracted-api origin", func(t *testing.T) {
+		t.Parallel()
+
+		deployment := requireHelmManifest(t,
+			renderHelmChart(t, "--set", "mcpServer.coreBaseURL=https://api.internal:8443"),
+			"Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+		args := helmStringSlice(container["args"])
+		wantArgs := []string{"--core-base-url", "https://api.internal:8443"}
+		if !stringSlicesEqual(args, wantArgs) {
+			t.Fatalf("mcp override args = %#v, want %#v", args, wantArgs)
+		}
+	})
+
+	t.Run("extractedApi disabled with empty coreBaseURL omits --core-base-url (fail-closed)", func(t *testing.T) {
+		t.Parallel()
+
+		deployment := requireHelmManifest(t,
+			renderHelmChart(t, "--set", "extractedApi.enabled=false"),
+			"Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+		if args := helmStringSlice(container["args"]); len(args) != 0 {
+			t.Fatalf("mcp args with extractedApi.enabled=false = %#v, want omitted (fail-closed)", args)
+		}
+	})
+
+	t.Run("clearing mcpServer.image restores legacy monolith command", func(t *testing.T) {
+		t.Parallel()
+
+		deployment := requireHelmManifest(t,
+			renderHelmChart(t, "--set-string", "mcpServer.image="),
+			"Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+		command := helmStringSlice(container["command"])
+		want := []string{"eshu", "mcp", "start", "--transport", "http"}
+		if !stringSlicesEqual(command, want) {
+			t.Fatalf("legacy mcp command = %#v, want %#v", command, want)
+		}
+	})
 }
 
 // TestHelmMCPDeploymentDisablesUnauthEscapeHatch is the issue #5168 review P1
@@ -75,14 +120,26 @@ func TestHelmHTTPRuntimesScrapeMetricsOnHTTPPort(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderHelmChart(t, "--set", "observability.prometheus.enabled=true")
-	for _, serviceName := range []string{"eshu-api-metrics", "eshu-mcp-server-metrics"} {
-		service := requireHelmManifest(t, manifests, "Service", serviceName)
-		ports := helmMapSlice(helmMap(service["spec"])["ports"])
-		if len(ports) != 1 {
-			t.Fatalf("%s ports = %d, want 1", serviceName, len(ports))
-		}
-		if got, want := ports[0]["targetPort"], "http"; got != want {
-			t.Fatalf("%s targetPort = %#v, want %q", serviceName, got, want)
-		}
+	service := requireHelmManifest(t, manifests, "Service", "eshu-mcp-server-metrics")
+	ports := helmMapSlice(helmMap(service["spec"])["ports"])
+	if len(ports) != 1 {
+		t.Fatalf("eshu-mcp-server-metrics ports = %d, want 1", len(ports))
+	}
+	if got, want := ports[0]["targetPort"], "http"; got != want {
+		t.Fatalf("eshu-mcp-server-metrics targetPort = %#v, want %q", got, want)
+	}
+	if helmManifestExists(manifests, "Service", "eshu-api-metrics") {
+		t.Fatal("default render unexpectedly included legacy Service/eshu-api-metrics while api.enabled=false")
+	}
+
+	legacyManifests := renderHelmChart(
+		t,
+		"--set", "api.enabled=true",
+		"--set", "observability.prometheus.enabled=true",
+	)
+	legacySvc := requireHelmManifest(t, legacyManifests, "Service", "eshu-api-metrics")
+	legacyPorts := helmMapSlice(helmMap(legacySvc["spec"])["ports"])
+	if len(legacyPorts) != 1 || legacyPorts[0]["targetPort"] != "http" {
+		t.Fatalf("legacy eshu-api-metrics ports = %#v, want single targetPort http", legacyPorts)
 	}
 }

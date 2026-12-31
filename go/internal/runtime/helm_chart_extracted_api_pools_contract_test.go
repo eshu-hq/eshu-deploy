@@ -322,12 +322,11 @@ func TestHelmExtractedApiUnifiedAuthAndGraphRead(t *testing.T) {
 			name: "graphRead refused under nornicdb",
 			args: []string{
 				"--set", "env.ESHU_GRAPH_BACKEND=nornicdb",
-				"--set", "nornicdb.capabilities.relationshipMergePropertyIdentity=true",
 				"--set", "extractedApi.graphRead.enabled=true",
 				"--set", "extractedApi.graphRead.uri=bolt://nornicdb:7687",
 				"--set", "extractedApi.graphRead.auth.secretName=eshu-graph-ro",
 			},
-			want: "requires effective ESHU_GRAPH_BACKEND=neo4j",
+			want: "ESHU_GRAPH_BACKEND=nornicdb is not supported",
 		},
 		{
 			name: "graphRead refuses system database",

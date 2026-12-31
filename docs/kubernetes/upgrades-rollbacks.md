@@ -62,15 +62,19 @@ git diff --stat "$FROM..$TO" \
   'go/*.go' ':!*_test.go' ':!go/internal/storage/postgres/migrations/'
 ```
 
-**Legacy NornicDB migration note (not supported for deployment — deprecated;
-disposable non-production experiments / legacy migration-off-NornicDB only):**
-when an existing non-production release still has the legacy
-`<release>-nornicdb-data` PVC, stop graph writers and protect that volume
-before rendering the v1.3.3 upgrade or migrating to Neo4j. The chart fails the
-live upgrade until `nornicdb.persistence.allowFreshVolumeMigration=true`
-acknowledges the fresh `<release>-nornicdb-v132-data` claim and graph rebuild.
-It keeps both managed claims so rollback never depends on reusing one binary's
-graph files with the other binary.
+**Chart `0.6.0` breaking changes (core `v0.1.1` lockstep):**
+
+- **NornicDB removed:** Bundled NornicDB templates and values are removed from
+  `helm/eshu`. Setting `nornicdb.enabled=true` or `ESHU_GRAPH_BACKEND=nornicdb`
+  fails closed at render time. Migrate any legacy non-production NornicDB setup
+  to external Neo4j and rebuild the graph from Postgres facts before upgrading.
+- **Retired `eshu-core-api`:** `api.enabled` now defaults to `false` because
+  `/usr/local/bin/eshu-core-api` was removed in core `v0.1.1`. Standalone
+  `extractedApi` (`/eshu-api`) serves `/api/*` and owns auth/session lifecycle,
+  and `eshu-ingester` hosts the optional `:8089` `CommitClaimFacts` listener.
+- **ServiceAccount token automount disabled by default:**
+  `serviceAccount.automountServiceAccountToken` defaults to `false`. Set it to
+  `true` only if a custom extension requires Kubernetes API access.
 
 ```bash
 helm template eshu ./helm/eshu \

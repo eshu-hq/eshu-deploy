@@ -399,10 +399,7 @@ derivedPlanner:
 	}
 	globalGraphManifests := renderHelmChart(t, "-f", writeComponentActivationValues(t, `
 env:
-  ESHU_GRAPH_BACKEND: nornicdb
-nornicdb:
-  capabilities:
-    relationshipMergePropertyIdentity: true
+  ESHU_GRAPH_BACKEND: neo4j
 workflowCoordinator:
   enabled: true
   claimPlaneURL: http://eshu-workflow-claim-plane:8080

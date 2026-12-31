@@ -2,12 +2,6 @@
 {{- fail "schemaBootstrap.argocdPreSync.enabled=true requires schemaBootstrap.enabled=true; the Job is the PreSync hook" }}
 {{- end }}
 {{- if .Values.schemaBootstrap.enabled }}
-{{- if and .Values.schemaBootstrap.useHelmHooks .Values.nornicdb.enabled }}
-{{- fail "schemaBootstrap.useHelmHooks=true requires the graph backend to exist before Helm pre-install hooks run; set nornicdb.enabled=false or deploy bundled NornicDB separately before enabling the schema bootstrap hook" }}
-{{- end }}
-{{- if and .Values.schemaBootstrap.argocdPreSync.enabled .Values.nornicdb.enabled }}
-{{- fail "schemaBootstrap.argocdPreSync.enabled=true requires the graph backend to exist before the ArgoCD PreSync hook runs; set nornicdb.enabled=false or deploy bundled NornicDB separately before enabling the schema bootstrap hook" }}
-{{- end }}
 {{- if and .Values.schemaBootstrap.useHelmHooks .Values.schemaBootstrap.argocdPreSync.enabled }}
 {{- fail "schemaBootstrap.useHelmHooks and schemaBootstrap.argocdPreSync.enabled are mutually exclusive; set useHelmHooks=false when ArgoCD owns the sync because ArgoCD also processes helm.sh/hook annotations" }}
 {{- end }}
@@ -56,6 +50,7 @@ spec:
       serviceAccountName: {{ .Values.schemaBootstrap.serviceAccountName | quote }}
       {{- end }}
       automountServiceAccountToken: false
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       restartPolicy: Never
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -87,7 +82,7 @@ spec:
         # schemaBootstrap.precheckImage); the catalog columns used here need
         # no psql-to-server version match.
         - name: xmin-precheck
-          image: "{{ .Values.schemaBootstrap.precheckImage.repository }}:{{ .Values.schemaBootstrap.precheckImage.tag }}"
+          image: "{{ include "eshu.schemaBootstrapPrecheckImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
             - sh
@@ -120,7 +115,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: schema-bootstrap
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "eshu.coreImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/usr/local/bin/eshu-bootstrap-data-plane"]
           terminationMessagePolicy: FallbackToLogsOnError

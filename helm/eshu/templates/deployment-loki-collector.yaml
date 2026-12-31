@@ -28,6 +28,7 @@ spec:
         {{- end }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       initContainers:
@@ -39,7 +40,7 @@ spec:
           # worker; the collector binary and manifest arrive from the
           # digest-pinned satellite seed image via the init containers above,
           # mirroring the live QA loki worker.
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "eshu.coreImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/usr/local/bin/eshu-collector-component-extension"]
           securityContext:

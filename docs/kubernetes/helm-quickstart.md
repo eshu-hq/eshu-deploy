@@ -32,13 +32,15 @@ on `main` names the newest published chart. Chart versions are immutable;
 see [Upgrade and Rollback](upgrades-rollbacks.md#release-rollout-and-chart-immutability).
 
 ```bash
-export ESHU_CHART_VERSION="0.5.3"  # version: in helm/eshu/Chart.yaml
+export ESHU_CHART_VERSION="0.6.0"  # version: in helm/eshu/Chart.yaml
 helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
 ```
 
 Check that the image tag the chart will run exists before you install, for
 example with `docker manifest inspect ghcr.io/eshu-hq/eshu:<tag>`. Set
-`image.tag` in your values when you need a different published image.
+`image.tag` or `image.digest` (and `imagePullSecrets` for private mirrors) in
+your values when you need a different published image; see
+[Helm Values Reference](helm-values.md#core-image-air-gap-and-security).
 
 ## 1. Create Namespace
 
@@ -193,7 +195,6 @@ API/MCP readback and upgrade or rollback declarations.
 
 ```bash
 kubectl -n eshu get pods
-kubectl -n eshu rollout status deployment/eshu-api
 kubectl -n eshu rollout status deployment/eshu-extracted-api
 kubectl -n eshu rollout status deployment/eshu-mcp-server
 kubectl -n eshu rollout status statefulset/eshu
@@ -201,14 +202,15 @@ kubectl -n eshu rollout status deployment/eshu-resolution-engine
 ```
 
 Exact resource names depend on the release name and chart helpers
-(`deployment/eshu-extracted-api` is rendered by default because
-`extractedApi.enabled=true`). Use logs, metrics, and `/admin/status` to
+(`deployment/eshu-extracted-api` runs standalone `eshu-api` by default on core
+`v0.1.1+`; legacy `deployment/eshu-api` is retired and defaults to
+`api.enabled=false`). Use logs, metrics, and `/admin/status` to
 diagnose ingester or resolution-engine progress; pod health alone does not
 prove indexing is complete.
 
 ## 6. Claim the Bootstrap Admin
 
-With the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`, `deploy/eshu-api`
+With the default `ESHU_AUTH_BOOTSTRAP_MODE=generated`, `deploy/eshu-extracted-api`
 generates a one-time admin credential on first boot and seals it in Postgres
 using `ESHU_AUTH_SECRET_ENC_KEY` (mounted from `auth.secretEncKey`). After
 rollout succeeds:
@@ -222,18 +224,18 @@ rollout succeeds:
    ```
 
 2. Retrieve the one-time credential either from the one-time startup banner in
-   API logs or by running `eshu admin initial-credential` inside the API pod:
+   API logs or by running `eshu-admin` against Postgres:
 
    ```bash
    # Option A: read the one-time startup banner from API logs
-   kubectl logs -n eshu deploy/eshu-api | grep -A 6 "BOOTSTRAP ADMIN CREDENTIAL"
+   kubectl logs -n eshu deploy/eshu-extracted-api | grep -A 6 "BOOTSTRAP ADMIN CREDENTIAL"
 
-   # Option B: read the sealed credential directly from the API pod
-   kubectl exec -n eshu deploy/eshu-api -- eshu admin initial-credential
+   # Option B: read the sealed credential using eshu-admin in the ingester pod
+   kubectl exec -n eshu statefulset/eshu -- /usr/local/bin/eshu-admin initial-credential
    ```
 
    If the credential needs to be rotated before completion, run
-   `kubectl exec -n eshu deploy/eshu-api -- eshu admin reset-initial-credential`.
+   `kubectl exec -n eshu statefulset/eshu -- /usr/local/bin/eshu-admin reset-initial-credential`.
 
 3. Complete initial admin claim and setup either through the Console UI (built
    from [`eshu`](https://github.com/eshu-hq/eshu) `apps/console` and deployed
@@ -257,5 +259,5 @@ through `webhookSatellite` and require a reachable core `eshu-webhook-intake`
 service deployed outside `helm/eshu` (`webhookSatellite.intake.url`), a
 dedicated intake bearer Secret, and the provider's verification Secret.
 
-Use [Collector and Webhook Values](helm-collector-and-webhook-values.md) for
+Use [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks) for
 those values and guardrails.

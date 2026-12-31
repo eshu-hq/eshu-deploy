@@ -3,6 +3,7 @@
 # single replica minAvailable: 1 allows zero evictions and blocks node drains.
 # AlwaysAllow lets a node drain evict pods that are running but not Ready (GA
 # in Kubernetes 1.31; beta and on by default since 1.27).
+{{- if .Values.api.enabled }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -17,6 +18,7 @@ spec:
     matchLabels:
       {{- include "eshu.apiSelectorLabels" . | nindent 6 }}
 ---
+{{- end }}
 {{- if .Values.mcpServer.enabled }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget

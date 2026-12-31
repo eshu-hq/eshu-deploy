@@ -228,7 +228,7 @@ func TestComposeE2EUsesPrebuiltDigestPinnedImages(t *testing.T) {
 	const (
 		wantCoreDefault       = "ghcr.io/eshu-hq/eshu:sha-aa07379faaf1fb6f157bf87d6299eaa21deefdec@sha256:6d3ef559ea530eb10ec506b10ab24622033b6863a8e4c6772f440c0553359507"
 		wantAPIDefault        = "ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1"
-		wantMCPDefault        = "ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290"
+		wantMCPDefault        = "ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04"
 		wantMockOIDCDefault   = "ghcr.io/eshu-hq/mock-oidc-idp:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:7523dc777e7b15e860e2bef30e5dbd9ae46648ada3ff92ca8bee32ad192c77a7"
 		wantMockGitHubDefault = "ghcr.io/eshu-hq/mock-github:sha-79c42914d444381a195db5fa19c3e68c93ea38ff@sha256:886dfe78d4aa96e449c3ec65e83e9c6f99f19fb299c05a4ef1ca8f872f73d057"
 	)

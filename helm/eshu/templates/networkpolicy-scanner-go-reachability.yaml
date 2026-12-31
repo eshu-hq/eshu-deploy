@@ -13,7 +13,7 @@ Kubernetes unions policies, so a broad allow-all elsewhere still applies.
 There is deliberately no allow-all rule here:
 vanilla Kubernetes NetworkPolicy cannot express the endpoint hostnames, so
 name enforcement needs a CNI with FQDN policy, or in-cluster mirrors behind
-the CIDR lists — see docs/kubernetes/helm-routing-and-storage-values.md.
+the CIDR lists — see docs/kubernetes/helm-values.md.
 */}}
 {{- if and .Values.networkPolicy.enabled .Values.scannerGoReachability.enabled }}
 {{- $instance := required "scannerGoReachability.instanceId is required when scannerGoReachability.enabled=true" .Values.scannerGoReachability.instanceId }}

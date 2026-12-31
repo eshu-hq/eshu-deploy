@@ -26,6 +26,7 @@ spec:
       {{- end }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- with .Values.nodeSelector }}
@@ -42,7 +43,7 @@ spec:
       {{- end }}
       initContainers:
         - name: workspace-setup
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "eshu.coreImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
             - sh
@@ -87,7 +88,7 @@ spec:
         {{- end }}
       containers:
         - name: ingester
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "eshu.coreImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/usr/local/bin/eshu-ingester"]
           securityContext:
@@ -150,6 +151,9 @@ spec:
             {{- include "eshu.renderOtelEnv" (dict "Values" .Values "component" "ingester") | nindent 12 }}
             {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" . | nindent 12 }}
+            {{- if not .Values.api.enabled }}
+            {{- include "eshu.renderCoreApiCommitEnv" . | nindent 12 }}
+            {{- end }}
             {{- include "eshu.renderEnvMaps" (list .Values.env .Values.ingester.env) | nindent 12 }}
             {{- if eq .Values.repoSync.auth.method "githubApp" }}
             - name: GITHUB_APP_ID
@@ -178,6 +182,11 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            {{- if and (not .Values.api.enabled) (default false (get (default dict .Values.api.commitListener) "enabled")) }}
+            - name: commit
+              containerPort: {{ default 8089 .Values.api.commitListener.port }}
+              protocol: TCP
+            {{- end }}
             {{- if .Values.observability.prometheus.enabled }}
             - name: metrics
               containerPort: {{ .Values.observability.prometheus.port }}

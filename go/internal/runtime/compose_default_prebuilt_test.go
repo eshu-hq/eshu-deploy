@@ -56,7 +56,7 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 	}
 
 	mcp := requireComposeService(t, doc, "mcp-server")
-	wantMCPImage := "${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290}"
+	wantMCPImage := "${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04}"
 	if mcp.Image != wantMCPImage {
 		t.Fatalf("mcp-server image = %q, want %q", mcp.Image, wantMCPImage)
 	}
@@ -68,11 +68,15 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 	}
 	assertComposeDependencyCondition(t, mcp, "eshu", "service_started")
 
-	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}"
+	if _, ok := doc.Services["core-api"]; ok {
+		t.Fatal("default compose still declares retired core-api service (removed in core v0.1.1)")
+	}
+
+	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}"
 	// workflow-coordinator runs the prebuilt eshu-workflow satellite image
 	// (verified in compose_workflow_satellite_test.go), not the core image.
 	for _, name := range []string{
-		"db-migrate", "workspace-setup", "bootstrap-index", "core-api",
+		"db-migrate", "workspace-setup", "bootstrap-index",
 		"ingester", "resolution-engine", "projector",
 		"component-extension-collector", "webhook-intake",
 	} {
@@ -81,6 +85,18 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 			t.Fatalf("%s image = %q, want %q", name, service.Image, wantCoreImage)
 		}
 	}
+
+	projector := requireComposeService(t, doc, "projector")
+	if got, want := fmt.Sprint(projector.Command), "[/usr/local/bin/eshu-ingester --role=project]"; got != want {
+		t.Fatalf("projector command = %s, want %s", got, want)
+	}
+	webhookIntake := requireComposeService(t, doc, "webhook-intake")
+	if got, want := fmt.Sprint(webhookIntake.Command), "[/usr/local/bin/eshu-ingester --role=project]"; got != want {
+		t.Fatalf("webhook-intake command = %s, want %s", got, want)
+	}
+	assertComposeEnv(t, webhookIntake, "ESHU_WEBHOOK_INTAKE_LISTEN", ":8088")
+	webhookSat := requireComposeService(t, doc, "webhook-satellite")
+	assertComposeEnv(t, webhookSat, "ESHU_WEBHOOK_INTAKE_URL", "http://webhook-intake:8088")
 
 	for _, name := range []string{"db-migrate", "bootstrap-index", "ingester", "resolution-engine", "projector"} {
 		service := requireComposeService(t, doc, name)

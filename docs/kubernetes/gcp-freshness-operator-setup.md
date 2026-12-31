@@ -9,7 +9,7 @@ straight at `/webhook/gcp-freshness` without an intermediary forwarder. The
 chart's default `webhookSatellite.image` pin is `v0.2.0`, so no image override
 is needed (an older `v0.1.0` pin supports only the shared-token path). It
 complements
-[Helm Collector and Webhook Values](helm-collector-and-webhook-values.md),
+[Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks),
 which documents the chart's `webhookSatellite.gcpFreshness` block, and
 [Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md),
 which documents the `ESHU_GCP_FRESHNESS_*` variables.
@@ -271,12 +271,12 @@ the webhook-satellite Deployment via `secretKeyRef` and does not log it. Route
 `/webhook/gcp-freshness` to the `<release>-webhook-satellite` Service only when
 an operator-managed Ingress or Gateway exposes the satellite externally, and
 note that `oidc` support in `eshu-webhook` requires `v0.2.0` or later, which the chart pins by default. See
-[Helm Collector and Webhook Values](helm-collector-and-webhook-values.md#webhook-satellite)
+[Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks)
 for the full `webhookSatellite` contract.
 
 Only the GCP collector's own workflow claim path (its `instanceId` and
 `collectorInstances` entry, documented in
-[Helm Collector and Webhook Values](helm-collector-and-webhook-values.md#collector-values))
+[Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks))
 needs to be active for a freshness trigger to result in a real rescan; the
 freshness route itself has no separate scope allowlist beyond the trigger's
 own `(parent_scope_kind, parent_scope_id, asset_type, location)` tuple
@@ -468,7 +468,7 @@ feed's own audit trail).
 enabled `collectorInstances` entry whose scope matches the trigger's
 `(parent_scope_kind, parent_scope_id, asset_type, location)` tuple, and that
 the same instance is present in `workflowCoordinator.collectorInstances`
-(see [Claim-Driven Contract](helm-collector-and-webhook-values.md#claim-driven-contract)).
+(see [Collectors, Workflow, and Webhooks](helm-values.md#collectors-workflow-and-webhooks)).
 A trigger with no matching collector scope is marked failed with reason
 `unauthorized_target` rather than silently dropped — check coordinator logs
 for that reason string.
@@ -484,7 +484,7 @@ even after the feed is verified working.
 
 ## Related docs
 
-- [Helm Collector and Webhook Values](helm-collector-and-webhook-values.md)
+- [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks)
 - [Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md)
 - [Incremental Freshness Model](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/incremental-freshness-model.md)
 - [Telemetry Coverage Contract](https://github.com/eshu-hq/eshu/blob/main/docs/internal/observability/telemetry-coverage.md)

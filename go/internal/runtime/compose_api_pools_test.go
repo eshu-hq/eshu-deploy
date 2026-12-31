@@ -87,7 +87,7 @@ func TestComposeStacksWireThreeCohesivePoolsAndRespectGraphReadGuard(t *testing.
 			name:          "default Neo4j compose",
 			args:          []string{"-f", filepath.Join("compose", "docker-compose.yaml")},
 			wantGraphRead: true,
-			wantCoreAPI:   true,
+			wantCoreAPI:   false,
 		},
 		{
 			name:          "Neo4j compose",

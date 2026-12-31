@@ -41,6 +41,7 @@ spec:
     spec:
       serviceAccountName: {{ include "eshu.webhookSatelliteServiceAccountName" . }}
       automountServiceAccountToken: {{ if hasKey $webhookSatelliteServiceAccount "automountServiceAccountToken" }}{{ $webhookSatelliteServiceAccount.automountServiceAccountToken }}{{ else }}false{{ end }}
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

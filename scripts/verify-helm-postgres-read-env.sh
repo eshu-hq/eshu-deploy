@@ -30,6 +30,7 @@ contentStore:
   secretName: writer-connection
   dsnKey: writer-dsn
 api:
+  enabled: true
   extraEnv:
     - name: ESHU_POSTGRES_READ_DSN
       valueFrom:
@@ -74,6 +75,7 @@ fi
 # for credential-bearing DSNs rather than enforced as the only source.
 cat >"${tmp}/plain-reader.yaml" <<'YAML'
 api:
+  enabled: true
   extraEnv:
     - name: ESHU_POSTGRES_READ_DSN
       value: host=reader dbname=eshu sslmode=verify-full
@@ -96,6 +98,7 @@ cat >"${tmp}/global-conflict.yaml" <<'YAML'
 env:
   ESHU_POSTGRES_READ_DSN: shared-reader
 api:
+  enabled: true
   extraEnv:
     - name: ESHU_POSTGRES_READ_DSN
       valueFrom:
@@ -120,6 +123,7 @@ expect_fail service-conflict "${tmp}/service-conflict.yaml" 'mcpServer.extraEnv 
 
 cat >"${tmp}/duplicate.yaml" <<'YAML'
 api:
+  enabled: true
   extraEnv:
     - name: ESHU_POSTGRES_READ_DSN
       valueFrom:

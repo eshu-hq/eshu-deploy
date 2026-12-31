@@ -110,14 +110,12 @@ for token in ESHU_GRAPH_BACKEND ESHU_POSTGRES_DSN NEO4J_URI; do
     require_pattern "${remote_config}" "${token}:" "remote Compose missing critical env"
 done
 
-for path in 'http://localhost:8080/health' 'http://localhost:8080/healthz'; do
-    require_pattern "${default_config}" "${path}" "default Compose missing accepted health probe"
-done
+require_pattern "${default_config}" 'http://localhost:8080/healthz' "default Compose missing /healthz probes"
 require_pattern "${remote_config}" 'http://localhost:8080/healthz' "remote Compose missing /healthz probes"
 require_pattern "${default_config}" '9464' "default Compose missing metrics port wiring"
 require_pattern "${remote_config}" '9464' "remote Compose missing metrics port wiring"
 
-for workload in 'Deployment/eshu-api' 'Deployment/eshu-extracted-api' 'Deployment/eshu-mcp-server' 'StatefulSet/eshu' 'Deployment/eshu-resolution-engine' 'Job/eshu-schema-bootstrap'; do
+for workload in 'Deployment/eshu-extracted-api' 'Deployment/eshu-mcp-server' 'StatefulSet/eshu' 'Deployment/eshu-resolution-engine' 'Job/eshu-schema-bootstrap'; do
     kind="${workload%%/*}"
     name="${workload##*/}"
     if ! awk -v kind="${kind}" -v name="${name}" '
@@ -129,7 +127,7 @@ for workload in 'Deployment/eshu-api' 'Deployment/eshu-extracted-api' 'Deploymen
     fi
 done
 
-for component in api extracted-api mcp-server ingester resolution-engine; do
+for component in extracted-api mcp-server ingester resolution-engine; do
     require_pattern "${helm_rendered}" "app.kubernetes.io/component: ${component}" "missing core ServiceMonitor coverage"
 done
 

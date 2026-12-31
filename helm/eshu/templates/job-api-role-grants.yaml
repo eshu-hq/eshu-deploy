@@ -8,6 +8,8 @@
 {{- $img := default dict $rg.image }}
 {{- $imgRepo := default "docker.io/library/postgres" $img.repository }}
 {{- $imgTag := default "18-alpine" $img.tag }}
+{{- $imgDigest := trim (toString (default "" $img.digest)) }}
+{{- $imgRef := ternary (printf "%s@%s" $imgRepo $imgDigest) (printf "%s:%s" $imgRepo $imgTag) (ne $imgDigest "") }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -52,6 +54,7 @@ spec:
       serviceAccountName: {{ $rg.serviceAccountName | quote }}
       {{- end }}
       automountServiceAccountToken: false
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       restartPolicy: Never
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -69,7 +72,7 @@ spec:
       {{- end }}
       containers:
         - name: api-role-grants
-          image: "{{ $imgRepo }}:{{ $imgTag }}"
+          image: "{{ $imgRef }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
             - sh

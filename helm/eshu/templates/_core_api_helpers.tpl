@@ -1,11 +1,13 @@
 {{/*
-Headless core-api helpers and validation (Refs eshu-hq/eshu#13260,
-eshu-hq/eshu-deploy#88).
+Core API and CommitClaimFacts helpers and validation (Refs eshu-hq/eshu#13260,
+eshu-hq/eshu#13520, eshu-hq/eshu-deploy#88).
 
-When api.headless=true (default), Deployment/<release>-api runs
-/usr/local/bin/eshu-core-api with Postgres + telemetry only (zero Neo4j
-credentials, no :8080 API Service, liveness on /health) and an optional
-:8089 CommitClaimFacts listener configured via api.commitListener.
+On core v0.1.1+ (api.enabled=false default), standalone eshu-api (extractedApi)
+serves /api/* and owns auth/session lifecycle, while eshu-ingester hosts the
+optional :8089 CommitClaimFacts listener configured via api.commitListener.
+When api.enabled=true on legacy pre-0.1.1 images with api.headless=true,
+Deployment/<release>-api runs /usr/local/bin/eshu-core-api with Postgres +
+telemetry only and optional :8089 CommitClaimFacts intake.
 */}}
 {{- define "eshu.coreApiCommitServiceName" -}}
 {{- printf "%s-api-commit" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
@@ -74,8 +76,11 @@ credentials, no :8080 API Service, liveness on /health) and an optional
 {{- define "eshu.validate.coreApi" -}}
 {{- $cl := default dict .Values.api.commitListener -}}
 {{- if $cl.enabled -}}
-{{- if not .Values.api.headless -}}
-{{- fail "api.commitListener.enabled=true requires api.headless=true" -}}
+{{- if and .Values.api.enabled (not .Values.api.headless) -}}
+{{- fail "api.commitListener.enabled=true requires api.headless=true when api.enabled=true" -}}
+{{- end -}}
+{{- if and (not .Values.api.enabled) (not .Values.repoSync.enabled) -}}
+{{- fail "api.commitListener.enabled=true with api.enabled=false requires repoSync.enabled=true (eshu-ingester hosts the :8089 CommitClaimFacts listener on v0.1.1+)" -}}
 {{- end -}}
 {{- $listen := trim (toString (default "" $cl.listenAddr)) -}}
 {{- if eq $listen "" -}}
@@ -85,7 +90,7 @@ credentials, no :8080 API Service, liveness on /health) and an optional
 {{- $emptyHostPattern := `^:[0-9]{1,5}$` -}}
 {{- $ipv6Pattern := `^\[[0-9a-fA-F:]+\]:[0-9]{1,5}$` -}}
 {{- if not (or (regexMatch $emptyHostPattern $listen) (regexMatch $ipv4Pattern $listen) (regexMatch $ipv6Pattern $listen)) -}}
-{{- fail (printf "api.commitListener.listenAddr=%q must be an empty host or literal IP with port (hostnames are refused by eshu-core-api)" $listen) -}}
+{{- fail (printf "api.commitListener.listenAddr=%q must be an empty host or literal IP with port (hostnames are refused by commit listener)" $listen) -}}
 {{- end -}}
 {{- $portStr := regexFind `[0-9]+$` $listen -}}
 {{- $listenPort := int $portStr -}}
@@ -105,14 +110,17 @@ credentials, no :8080 API Service, liveness on /health) and an optional
 {{- $commitKeys := list "ESHU_COMMIT_LISTEN" "ESHU_COMMIT_MANIFEST_PATH" "ESHU_COMMIT_GRANTS_PATH" "ESHU_COMMIT_CLAIM_PLANE_URL" "ESHU_COMMIT_SOURCE_SYSTEM" "ESHU_COMMIT_SCOPE_KIND" "ESHU_COMMIT_INSTANCE_ID" -}}
 {{- $globalEnv := default dict .Values.env -}}
 {{- $apiEnv := default dict .Values.api.env -}}
+{{- $ingesterEnv := default dict .Values.ingester.env -}}
 {{- $apiExtraEnv := default list .Values.api.extraEnv -}}
 {{- range $k := $commitKeys -}}
-{{- if or (hasKey $globalEnv $k) (hasKey $apiEnv $k) -}}
-{{- fail (printf "%s is owned by api.commitListener; remove it from env and api.env" $k) -}}
+{{- if or (hasKey $globalEnv $k) (and $.Values.api.enabled (hasKey $apiEnv $k)) (and (not $.Values.api.enabled) (hasKey $ingesterEnv $k)) -}}
+{{- fail (printf "%s is owned by api.commitListener; remove it from env, api.env, and ingester.env" $k) -}}
 {{- end -}}
+{{- if $.Values.api.enabled -}}
 {{- range $entry := $apiExtraEnv -}}
 {{- if and (kindIs "map" $entry) (eq (toString (get $entry "name")) $k) -}}
 {{- fail (printf "%s is owned by api.commitListener; remove it from api.extraEnv" $k) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

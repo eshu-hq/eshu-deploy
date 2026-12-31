@@ -135,7 +135,6 @@ func TestHelmDefaultPDBsAllowSingleReplicaDrain(t *testing.T) {
 	}
 	slices.Sort(names)
 	want := []string{
-		"eshu-api",
 		"eshu-extracted-api",
 		"eshu-ingester",
 		"eshu-mcp-server",
@@ -166,7 +165,6 @@ func TestHelmComponentAndOptionalPDBsAllowSingleReplicaDrain(t *testing.T) {
 			"--set", "extractedApi.enabled=true",
 		)
 		for _, name := range []string{
-			"eshu-api",
 			"eshu-mcp-server",
 			"eshu-resolution-engine",
 			"eshu-workflow-coordinator",
@@ -221,7 +219,6 @@ func TestHelmPDBMaxUnavailableOverrideAndValidation(t *testing.T) {
 			"--set", "extractedApi.enabled=true",
 		)
 		for _, name := range []string{
-			"eshu-api",
 			"eshu-mcp-server",
 			"eshu-resolution-engine",
 			"eshu-ingester",

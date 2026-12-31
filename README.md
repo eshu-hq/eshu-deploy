@@ -59,8 +59,9 @@ described in [Run an extracted collector](docs/kubernetes/run-an-extracted-colle
 ## Quickstart
 
 Just evaluating Eshu on a laptop? The fastest zero-credential path is
-`eshu demo up` from standalone `eshu-cli` (`scripts/install.sh`); see
-[Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+`eshu demo up` using
+[`eshu/scripts/install.sh`](https://github.com/eshu-hq/eshu/blob/main/scripts/install.sh);
+see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
 
 ### Shared service with the published Helm chart
 
@@ -78,7 +79,7 @@ always pass `--version`; the `version:` in
 [`helm/eshu/Chart.yaml`](helm/eshu/Chart.yaml) names the newest one:
 
 ```bash
-export ESHU_CHART_VERSION="0.5.3"
+export ESHU_CHART_VERSION="0.6.0"
 helm template eshu oci://ghcr.io/eshu-hq/charts/eshu \
   --version "$ESHU_CHART_VERSION" --namespace eshu -f values.eshu.yaml
 helm upgrade --install eshu oci://ghcr.io/eshu-hq/charts/eshu \

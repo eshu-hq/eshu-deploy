@@ -226,7 +226,7 @@ fi
 {{- end }}
 {{- end }}
 - name: reconcile-activations
-  image: "{{ $root.Values.image.repository }}:{{ $root.Values.image.tag }}"
+  image: "{{ include "eshu.coreImage" $root }}"
   imagePullPolicy: {{ $root.Values.image.pullPolicy }}
   command:
     - sh
