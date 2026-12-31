@@ -263,7 +263,7 @@ Deployment (or exclusively into `eshu-resolution-engine-maintenance` when
 `resolutionEngine.maintenance.enabled=true` in 4+1 lane mode; worker lanes stay
 pinned to `"false"`). Newly activated `state_snapshot:*` generations then reopen
 matching AWS drift runs automatically instead of waiting for the 24-hour audit
-leg. See [Helm Runtime Values](helm-runtime-values.md#producer-activation-consumer-resolutionengineproduceractivationconsumerenabled).
+leg. See [Helm Values Reference](helm-values.md#ingester-and-resolution-engine).
 
 Confirm obligations are draining after rollout:
 
@@ -299,6 +299,5 @@ collector while the satellite still holds active claims or grants.
 ## Related
 
 - [Run An Extracted Collector](run-an-extracted-collector.md)
-- [Helm Runtime Values](helm-runtime-values.md)
-- [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
+- [Helm Values Reference](helm-values.md)
 - [Upgrade and Rollback](upgrades-rollbacks.md)

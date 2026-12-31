@@ -1,12 +1,13 @@
 {{- if .Values.extractedApi.enabled }}
 # Standalone eshu-api HTTP Service (Refs eshu-hq/eshu-deploy#88).
+{{- $standalonePrimary := or (not .Values.api.enabled) .Values.api.headless }}
 {{- $svc := default dict .Values.extractedApi.service }}
 {{- $svcType := $svc.type }}
 {{- if not $svcType }}
-{{- $svcType = ternary .Values.service.type "ClusterIP" .Values.api.headless }}
+{{- $svcType = ternary .Values.service.type "ClusterIP" $standalonePrimary }}
 {{- end }}
 {{- $svcAnnotations := $svc.annotations }}
-{{- if and (not $svcAnnotations) .Values.api.headless }}
+{{- if and (not $svcAnnotations) $standalonePrimary }}
 {{- $svcAnnotations = .Values.service.annotations }}
 {{- end }}
 apiVersion: v1

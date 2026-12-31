@@ -1,7 +1,7 @@
 # Storage
 
 Use this page to choose the Kubernetes storage shape. Value names and render
-details live in [Routing and Storage Values](helm-routing-and-storage-values.md).
+details live in [Helm Values Reference](helm-values.md#storage-and-graph-backend).
 
 ## Postgres
 
@@ -42,48 +42,10 @@ neo4j:
     secretName: eshu-neo4j
 ```
 
-**NornicDB is not supported for deployment.** It is only for local development
-(for example, local embedded core `eshu graph start` or
-`compose/docker-compose.demo.yaml`).
-
-## Bundled NornicDB
-
-> **Not supported for deployment.** NornicDB is for local development only and
-> is not supported for deployed Kubernetes environments. Use external Neo4j
-> (above) for every shared or production cluster.
-
-The chart retains an opt-in `nornicdb.enabled` flag for disposable,
-non-production chart experiments only. Always store credentials in a Kubernetes
-Secret (`neo4j.auth.secretName` — for example `eshu-neo4j`), never inline
-passwords:
-
-```yaml
-nornicdb:
-  enabled: true
-  image:
-    repository: registry.example.com/platform/nornicdb
-    tag: "relationship-identity-verified@sha256:<immutable-digest>"
-  capabilities:
-    relationshipMergePropertyIdentity: true
-  bindAddress: 0.0.0.0
-
-neo4j:
-  uri: bolt://eshu-nornicdb:7687
-  auth:
-    secretName: eshu-neo4j
-
-schemaBootstrap:
-  useHelmHooks: false
-```
-
-The capability acknowledgement (`relationshipMergePropertyIdentity: true`) is
-required by the chart guard whenever `nornicdb.enabled=true` or an external
-NornicDB endpoint is selected. Do not use Helm hooks for schema bootstrap when
-the graph pod is created by the same release, because hooks run before the
-Service exists.
-
-If you are migrating an existing non-production cluster off a legacy
-`<release>-nornicdb-data` volume or rebuilding a graph on Neo4j, follow
+**NornicDB is not supported for deployment and was removed from the Helm chart
+in `0.6.0`.** Setting `nornicdb.enabled=true` or `ESHU_GRAPH_BACKEND=nornicdb`
+fails closed at render time. If you are migrating an older non-production
+cluster off a legacy NornicDB volume onto Neo4j, follow
 [Rebuild the graph from facts](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/graph-rebuild-from-facts.md)
 from the preserved Postgres fact store and verify terminal queues and API/MCP
 graph truth before cutting traffic over.

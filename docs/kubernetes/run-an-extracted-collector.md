@@ -196,7 +196,7 @@ coordinator plans from `workflowCoordinator.collectorInstances`. Set the derive
 sections there, and repeat them in that block's `config`. The chart refuses a
 render when `config` does not cover them, or when that instance plans a scope the
 satellite cannot resolve. See
-[Collector Runtime Values](helm-collector-runtime-values.md#vulnerability-intelligence-collector).
+[Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks).
 
 A `vulnerability_intelligence` activation plans more than its host scope. The
 coordinator reads `derive_from_owned_packages` and
@@ -392,7 +392,7 @@ A healthy run prints the grant, install and enable results. If the seeded
 manifest does not match `componentId` and `componentVersion`, the init container
 exits non-zero and says which pair it expected.
 
-See [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
+See [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks)
 for the rest of the collector values and
 [Component Package Manager](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/component-package-manager.md) for the
 CLI the init container uses.

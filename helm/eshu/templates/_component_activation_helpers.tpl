@@ -228,7 +228,7 @@ image, then a reconcile container from the Eshu image, per activation.
     - name: component-home
       mountPath: {{ $root.Values.componentExtensionCollector.componentHome | quote }}
 - name: reconcile-{{ $activation.instanceId }}
-  image: "{{ $root.Values.image.repository }}:{{ $root.Values.image.tag }}"
+  image: "{{ include "eshu.coreImage" $root }}"
   imagePullPolicy: {{ $root.Values.image.pullPolicy }}
   command:
     - sh

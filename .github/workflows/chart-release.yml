@@ -1,8 +1,10 @@
 name: Chart release
 # Pinned actions (re-verify with git ls-remote when auditing; Dependabot
 # github-actions proposes bumps, weekly grouped):
-#   actions/checkout v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1
-#   azure/setup-helm v5.0.0  dda3372f752e03dde6b3237bc9431cdc2f7a02a2
+#   actions/checkout v7.0.1                 3d3c42e5aac5ba805825da76410c181273ba90b1
+#   azure/setup-helm v5.1.0                 2f5e7bc67f1f9972ab16657bb795f36d8f04de0e
+#   sigstore/cosign-installer v4.1.4        881c63bd87e38389154debd8331404ce7ca8a3ab
+#   actions/attest-build-provenance v4.2.2  4d101475d8b20a2381f78447822ac1eab6504dd8
 "on":
   push:
     branches:
@@ -55,6 +57,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -62,6 +66,9 @@ jobs:
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e  # v5.1.0
         with:
           version: v4.2.3
+      - name: Install Cosign
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
       - name: Package Helm chart
         run: mkdir -p dist && helm package ${{ env.CHART_PATH }} --destination dist
       # Chart versions are immutable: a published version is never
@@ -70,7 +77,36 @@ jobs:
       # repository moves no tags. Rollback restores a prior chart version in
       # configuration; it never rewrites a release.
       - name: Push Helm chart to GHCR
+        id: push
         if: ${{ github.event_name != 'pull_request' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/push-helm-chart.sh
+      - name: Log in to GHCR for Cosign
+        if: ${{ github.event_name != 'pull_request' && steps.push.outputs.pushed == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "${GITHUB_TOKEN}" | docker login "${REGISTRY}" -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Sign OCI chart with keyless Cosign
+        if: ${{ github.event_name != 'pull_request' && steps.push.outputs.pushed == 'true' }}
+        env:
+          CHART_REF: ${{ steps.push.outputs.chart_ref }}
+          CHART_DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${CHART_REF}@${CHART_DIGEST}"
+      - name: Verify OCI chart Cosign OIDC signature
+        if: ${{ github.event_name != 'pull_request' && steps.push.outputs.pushed == 'true' }}
+        env:
+          CHART_REF: ${{ steps.push.outputs.chart_ref }}
+          CHART_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign verify \
+            --certificate-identity-regexp "^https://github\\.com/${GITHUB_REPOSITORY}/\\.github/workflows/chart-release\\.yml@" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${CHART_REF}@${CHART_DIGEST}"
+      - name: Attest OCI chart build provenance
+        if: ${{ github.event_name != 'pull_request' && steps.push.outputs.pushed == 'true' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.chart_ref }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

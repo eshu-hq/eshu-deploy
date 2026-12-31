@@ -43,17 +43,17 @@ func TestHelmDefaultCoreImageTagHasNoLeadingV(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderHelmChart(t)
-	apiContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "Deployment", "eshu-api"), "eshu")
-	if got := helmString(apiContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.0" {
-		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.1.0", got)
+	ingesterContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "StatefulSet", "eshu"), "ingester")
+	if got := helmString(ingesterContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.1" {
+		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.1.1", got)
 	}
 	output := renderHelmChartFailure(t, "--set-string", "image.tag=v0.0.3-pre-release-18")
 	if !strings.Contains(output, "schema") {
 		t.Fatalf("expected schema rejection for leading-v image.tag, got:\n%s", output)
 	}
-	output = renderHelmChartFailure(t, "--set-string", "image.tag=v0.1.0")
+	output = renderHelmChartFailure(t, "--set-string", "image.tag=v0.1.1")
 	if !strings.Contains(output, "schema") {
-		t.Fatalf("expected schema rejection for image.tag=v0.1.0, got:\n%s", output)
+		t.Fatalf("expected schema rejection for image.tag=v0.1.1, got:\n%s", output)
 	}
 }
 

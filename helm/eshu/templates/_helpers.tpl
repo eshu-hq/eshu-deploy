@@ -40,6 +40,34 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-extracted-api" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{- define "eshu.coreImage" -}}
+{{- $img := .Values.image -}}
+{{- $digest := trim (toString (default "" $img.digest)) -}}
+{{- if ne $digest "" -}}
+{{- printf "%s@%s" $img.repository $digest -}}
+{{- else -}}
+{{- $tag := default .Chart.AppVersion $img.tag -}}
+{{- printf "%s:%s" $img.repository $tag -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.schemaBootstrapPrecheckImage" -}}
+{{- $img := .Values.schemaBootstrap.precheckImage -}}
+{{- $digest := trim (toString (default "" $img.digest)) -}}
+{{- if ne $digest "" -}}
+{{- printf "%s@%s" $img.repository $digest -}}
+{{- else -}}
+{{- printf "%s:%s" $img.repository $img.tag -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.imagePullSecrets" -}}
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
 {{- define "eshu.extractedApiImage" -}}
 {{- $image := .Values.extractedApi.image -}}
 {{- printf "%s:%s" $image.repository $image.tag -}}
@@ -292,7 +320,7 @@ app.kubernetes.io/component: vulnerability-intelligence-collector
 {{- define "eshu.exposureBackendServiceName" -}}
 {{- if eq .backend "mcp" -}}
 {{- include "eshu.mcpServerFullname" .root -}}
-{{- else if .root.Values.api.headless -}}
+{{- else if or (not .root.Values.api.enabled) .root.Values.api.headless -}}
 {{- include "eshu.extractedApiFullname" .root -}}
 {{- else -}}
 {{- include "eshu.fullname" .root -}}
@@ -302,7 +330,7 @@ app.kubernetes.io/component: vulnerability-intelligence-collector
 {{- define "eshu.exposureBackendServicePort" -}}
 {{- if eq .backend "mcp" -}}
 8080
-{{- else if .root.Values.api.headless -}}
+{{- else if or (not .root.Values.api.enabled) .root.Values.api.headless -}}
 {{- .root.Values.extractedApi.port -}}
 {{- else -}}
 {{- .root.Values.service.port -}}

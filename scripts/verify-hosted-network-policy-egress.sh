@@ -199,12 +199,6 @@ run_values_case "broad-explicit" "broad" "" "${broad_values}"
 
 restricted_values="${tmp_dir}/restricted.yaml"
 cat >"${restricted_values}" <<'YAML'
-schemaBootstrap:
-  useHelmHooks: false
-nornicdb:
-  enabled: true
-  capabilities:
-    relationshipMergePropertyIdentity: true
 networkPolicy:
   egress:
     mode: restricted
@@ -213,6 +207,11 @@ networkPolicy:
         - podSelector:
             matchLabels:
               egress.eshu.io/class: datastore
+    graph:
+      to:
+        - podSelector:
+            matchLabels:
+              egress.eshu.io/class: graph
 YAML
 run_values_case "restricted" "restricted" "" "${restricted_values}"
 

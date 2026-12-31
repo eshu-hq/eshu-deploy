@@ -1,4 +1,4 @@
-{{- if not .Values.api.headless }}
+{{- if and .Values.api.enabled (not .Values.api.headless) }}
 apiVersion: v1
 kind: Service
 metadata:

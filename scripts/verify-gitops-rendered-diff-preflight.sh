@@ -163,7 +163,7 @@ require_resource() {
 	fi
 }
 
-require_resource 'Deployment/eshu-api'
+require_resource 'Deployment/eshu-extracted-api'
 require_resource 'Deployment/eshu-mcp-server'
 require_resource 'StatefulSet/eshu'
 require_resource 'Deployment/eshu-resolution-engine'

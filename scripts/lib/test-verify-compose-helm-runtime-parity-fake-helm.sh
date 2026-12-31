@@ -3,11 +3,6 @@ set -euo pipefail
 printf '%s\n' 'apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: eshu-api
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
   name: eshu-extracted-api
 ---
 apiVersion: apps/v1
@@ -29,13 +24,6 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: eshu-schema-bootstrap
----
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  name: eshu-api-metrics
-  labels:
-    app.kubernetes.io/component: api
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor

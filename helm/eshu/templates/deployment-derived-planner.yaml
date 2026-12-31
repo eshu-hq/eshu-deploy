@@ -26,6 +26,7 @@ spec:
       {{- end }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
+      {{- include "eshu.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- with .Values.nodeSelector }}
@@ -42,7 +43,7 @@ spec:
       {{- end }}
       containers:
         - name: derived-planner
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "eshu.coreImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/usr/local/bin/eshu-derived-planner"]
           {{- if $dp.enableSecurityAlertOrg }}

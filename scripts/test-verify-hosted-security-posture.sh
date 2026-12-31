@@ -46,7 +46,7 @@ write_values "${missing_auth}" 'apiAuth:
 expect_fail missing_auth "missing API auth secret" --values "${missing_auth}"
 
 public_pprof="${tmp_dir}/public-pprof.yaml"
-write_values "${public_pprof}" 'api:
+write_values "${public_pprof}" 'extractedApi:
   env:
     ESHU_PPROF_ADDR: "0.0.0.0:6060"'
 expect_fail public_pprof "pprof must not bind publicly" --values "${public_pprof}"

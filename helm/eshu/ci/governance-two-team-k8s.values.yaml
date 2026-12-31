@@ -7,47 +7,20 @@
 # The driver overrides image.repository/tag/pullPolicy, contentStore.secretName,
 # and the apiAuth Secret at install time so this file carries no host-specific or
 # secret material. It pins the governance-relevant knobs (restricted egress,
-# scoped-token mounts, bundled NornicDB, filesystem repo seeding) that the proof
+# scoped-token mounts, Neo4j graph backend, filesystem repo seeding) that the proof
 # depends on.
 
 image:
   pullPolicy: IfNotPresent
 
-# Bundle NornicDB so the proof needs no external graph backend. With the bundled
-# backend present the schema-bootstrap Helm hook must be disabled (the chart
-# fails fast otherwise) and run as an ordinary post-install Job instead.
-nornicdb:
-  enabled: true
-  capabilities:
-    relationshipMergePropertyIdentity: true
-  # Keep this exact self-built artifact aligned with Compose, Helm defaults, and
-  # the replay gate. The digest cannot be retargeted upstream.
-  image:
-    repository: ghcr.io/eshu-hq/nornicdb-amd64-cpu
-    tag: "v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5"
-    pullPolicy: IfNotPresent
-  resources:
-    requests:
-      cpu: 250m
-      memory: 1Gi
-    limits:
-      cpu: "2"
-      memory: 4Gi
-  persistence:
-    enabled: false
-
 schemaBootstrap:
   enabled: true
   useHelmHooks: false
-  # Bundled NornicDB needs a few seconds to accept Bolt connections after its
-  # pod reports listening. Allow the schema-bootstrap Job several retries so it
-  # rides through that warmup instead of exhausting one attempt on a transient
-  # connection-refused race.
   backoffLimit: 8
   activeDeadlineSeconds: 900
 
 neo4j:
-  uri: bolt://eshu-nornicdb:7687
+  uri: bolt://neo4j:7687
   auth:
     secretName: ""
     username: neo4j
@@ -62,6 +35,7 @@ auth:
 
 # Single-node proof: trim every workload to fit a laptop cluster.
 api:
+  enabled: false
   replicas: 1
   # This proof authenticates with the static apiAuth Secret below. Generated
   # local-admin bootstrap is a separate deployment path that requires an
@@ -96,6 +70,8 @@ api:
 extractedApi:
   enabled: true
   replicas: 1
+  env:
+    ESHU_AUTH_BOOTSTRAP_MODE: disabled
   resources:
     requests:
       cpu: 100m
@@ -188,7 +164,7 @@ networkPolicy:
       to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/component: nornicdb
+              app.kubernetes.io/name: neo4j
       ports:
         - protocol: TCP
           port: 7687
@@ -213,9 +189,9 @@ networkPolicy:
         enabled: false
 
 env:
-  ESHU_GRAPH_BACKEND: nornicdb
-  DEFAULT_DATABASE: nornic
-  NEO4J_DATABASE: nornic
+  ESHU_GRAPH_BACKEND: neo4j
+  DEFAULT_DATABASE: neo4j
+  NEO4J_DATABASE: neo4j
   ESHU_GOVERNANCE_MODE: hosted_multi_tenant
   ESHU_GOVERNANCE_STATE: enforcing
   ESHU_GOVERNANCE_SOURCE_KIND: kubernetes_secret

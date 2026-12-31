@@ -107,8 +107,10 @@ func TestHelmSSMHostInventoryDefaultRender(t *testing.T) {
 		"24h", "1h", "72h",
 	)
 
-	// Headless core-api serves no query routes and must not receive SSM host bounds.
-	coreAPIDeployment := requireHelmManifest(t, manifests, "Deployment", "eshu-api")
+	// Legacy headless core-api (opt-in via api.enabled=true) serves no query routes
+	// and must not receive SSM host bounds.
+	legacyManifests := renderHelmChart(t, "--set", "api.enabled=true")
+	coreAPIDeployment := requireHelmManifest(t, legacyManifests, "Deployment", "eshu-api")
 	coreAPIContainer := requireHelmContainer(t, coreAPIDeployment, "eshu")
 	coreAPIEnv := helmEnvByName(coreAPIContainer)
 	for _, key := range []string{

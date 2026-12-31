@@ -67,7 +67,7 @@ collector pod's ServiceAccount with
 and inject `ESHU_AWS_REDACTION_KEY` via `extraEnv` `secretKeyRef` when `ecs` is
 included in `allowed_services`.
 
-See [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
+See [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks)
 for the workflow-coordinator claim contract and activation trust settings.
 
 ## Least-Privilege Read-Only IAM Policy (114 Actions, 26 Services)
@@ -350,7 +350,7 @@ role without breaking collection generations:
 
 ## Related Docs
 
-- [Helm Collector And Webhook Values](helm-collector-and-webhook-values.md)
+- [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks)
 - [Deploy To EKS](../eks/index.md)
 - [Deploy To Kubernetes](index.md)
 - [Chart `values.yaml`](../../helm/eshu/values.yaml)

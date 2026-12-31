@@ -117,7 +117,7 @@ require_pattern "${remote_config}" 'http://localhost:8080/healthz' "remote Compo
 require_pattern "${default_config}" '9464' "default Compose missing metrics port wiring"
 require_pattern "${remote_config}" '9464' "remote Compose missing metrics port wiring"
 
-for workload in 'Deployment/eshu-api' 'Deployment/eshu-extracted-api' 'Deployment/eshu-mcp-server' 'StatefulSet/eshu' 'Deployment/eshu-resolution-engine' 'Job/eshu-schema-bootstrap'; do
+for workload in 'Deployment/eshu-extracted-api' 'Deployment/eshu-mcp-server' 'StatefulSet/eshu' 'Deployment/eshu-resolution-engine' 'Job/eshu-schema-bootstrap'; do
     kind="${workload%%/*}"
     name="${workload##*/}"
     if ! awk -v kind="${kind}" -v name="${name}" '
@@ -129,7 +129,7 @@ for workload in 'Deployment/eshu-api' 'Deployment/eshu-extracted-api' 'Deploymen
     fi
 done
 
-for component in api extracted-api mcp-server ingester resolution-engine; do
+for component in extracted-api mcp-server ingester resolution-engine; do
     require_pattern "${helm_rendered}" "app.kubernetes.io/component: ${component}" "missing core ServiceMonitor coverage"
 done
 

@@ -263,3 +263,15 @@ func helmWebhookIngressPaths(t *testing.T, ingress helmManifest) []string {
 	}
 	return paths
 }
+
+func requireHelmNamedVolume(t *testing.T, podSpec map[string]any, name string) map[string]any {
+	t.Helper()
+
+	for _, volume := range helmMapSlice(podSpec["volumes"]) {
+		if volume["name"] == name {
+			return volume
+		}
+	}
+	t.Fatalf("Helm pod volume %q missing", name)
+	return nil
+}

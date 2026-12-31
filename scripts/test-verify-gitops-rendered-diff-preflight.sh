@@ -73,11 +73,11 @@ cat "${repo_root}/scripts/lib/test-verify-gitops-rendered-diff-preflight-valid-v
 pass_output="${tmp_root}/pass.out"
 expect_pass "${pass_output}" --values "${valid_values}"
 require_output "${pass_output}" 'gitops rendered-diff preflight passed' "pass banner"
-require_output "${pass_output}" 'Deployment/eshu-api' "API resource summary"
+require_output "${pass_output}" 'Deployment/eshu-extracted-api' "API resource summary"
 require_output "${pass_output}" 'Deployment/eshu-mcp-server' "MCP resource summary"
 require_output "${pass_output}" 'StatefulSet/eshu' "ingester resource summary"
 require_output "${pass_output}" 'Deployment/eshu-resolution-engine' "resolution-engine resource summary"
-require_output "${pass_output}" 'ServiceMonitor/eshu-api' "ServiceMonitor summary"
+require_output "${pass_output}" 'ServiceMonitor/eshu-extracted-api' "ServiceMonitor summary"
 require_output "${pass_output}" 'postgres=configured' "Postgres dependency summary"
 require_output "${pass_output}" 'graph=configured' "graph dependency summary"
 reject_output "${pass_output}" 'postgresql://|Bearer' "secret-bearing output"
@@ -122,14 +122,10 @@ nornicdb_values="${tmp_root}/bad-nornicdb.yaml"
 cat >"${nornicdb_values}" <<'YAML'
 nornicdb:
   enabled: true
-  capabilities:
-    relationshipMergePropertyIdentity: true
-schemaBootstrap:
-  useHelmHooks: true
 YAML
 nornicdb_output="${tmp_root}/bad-nornicdb.out"
 expect_fail "${nornicdb_output}" --values "${valid_values}" --values "${nornicdb_values}"
-require_output "${nornicdb_output}" 'schemaBootstrap.useHelmHooks=true requires the graph backend to exist before Helm pre-install hooks run' "schema bootstrap ordering failure"
+require_output "${nornicdb_output}" 'nornicdb.enabled=true is not supported for deployment' "NornicDB removal failure"
 
 collector_values="${tmp_root}/bad-collector.yaml"
 cat >"${collector_values}" <<'YAML'

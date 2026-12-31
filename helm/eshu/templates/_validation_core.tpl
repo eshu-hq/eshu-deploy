@@ -4,9 +4,19 @@
 {{- if and .Values.exposure.ingress.enabled .Values.exposure.gateway.enabled -}}
 {{- fail "exposure.ingress.enabled and exposure.gateway.enabled cannot both be true" -}}
 {{- end -}}
+{{- if hasKey .Values "nornicdb" -}}
+{{- $nornic := get .Values "nornicdb" -}}
+{{- if not (kindIs "invalid" $nornic) -}}
+{{- if not (kindIs "map" $nornic) -}}
+{{- fail "nornicdb is not supported for deployment and was removed from the Helm chart; Neo4j is the sole supported deployed graph backend (remove nornicdb and configure neo4j.uri + neo4j.auth)" -}}
+{{- else if get $nornic "enabled" -}}
+{{- fail "nornicdb.enabled=true is not supported for deployment and was removed from the Helm chart; Neo4j is the sole supported deployed graph backend (set env.ESHU_GRAPH_BACKEND=neo4j and configure neo4j.uri + neo4j.auth)" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- $nornicdbBackendSelected := false -}}
 {{- $globalEnv := default (dict) .Values.env -}}
-{{- if and (not .Values.api.headless) (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.api.env))) "true") -}}
+{{- if and .Values.api.enabled (not .Values.api.headless) (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.api.env))) "true") -}}
 {{- $nornicdbBackendSelected = true -}}
 {{- end -}}
 {{- if and .Values.extractedApi.enabled (eq (include "eshu.envMapsSelectNornicDB" (list $globalEnv (default (dict) .Values.extractedApi.env))) "true") -}}
@@ -44,11 +54,8 @@
 {{- $nornicdbBackendSelected = true -}}
 {{- end -}}
 {{- end -}}
-{{- if and $nornicdbBackendSelected (not .Values.nornicdb.capabilities.relationshipMergePropertyIdentity) -}}
-{{- fail "ESHU_GRAPH_BACKEND=nornicdb requires a backend that preserves relationship MERGE identity properties; verify the selected external or bundled endpoint uses orneryd/NornicDB#290 or a later compatible build, then set nornicdb.capabilities.relationshipMergePropertyIdentity=true" -}}
-{{- end -}}
-{{- if and .Values.nornicdb.enabled .Values.nornicdb.persistence.enabled (eq .Values.nornicdb.persistence.existingClaim (include "eshu.nornicdbLegacyClaimName" .)) -}}
-{{- fail "nornicdb.persistence.existingClaim cannot reuse the pre-v1.3.2 NornicDB PVC; stop NornicDB, snapshot or back up the graph, use a fresh v1.3.3-compatible claim, and rebuild the graph from Postgres facts" -}}
+{{- if $nornicdbBackendSelected -}}
+{{- fail "ESHU_GRAPH_BACKEND=nornicdb is not supported for deployment; Neo4j is the sole supported deployed graph backend (set env.ESHU_GRAPH_BACKEND=neo4j)" -}}
 {{- end -}}
 {{- $generationRetentionDisabled := false -}}
 {{- $generationRetentionEnvMaps := list (default (dict) .Values.env) (default (dict) .Values.resolutionEngine.env) -}}
@@ -105,11 +112,11 @@
 {{- if and (eq .Values.exposure.gateway.backend "mcp") (not .Values.mcpServer.enabled) -}}
 {{- fail "exposure.gateway.backend=mcp requires mcpServer.enabled=true" -}}
 {{- end -}}
-{{- if and .Values.exposure.ingress.enabled (eq .Values.exposure.ingress.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
-{{- fail "exposure.ingress.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
+{{- if and .Values.exposure.ingress.enabled (eq .Values.exposure.ingress.backend "api") (or (not .Values.api.enabled) .Values.api.headless) (not .Values.extractedApi.enabled) -}}
+{{- fail "exposure.ingress.backend=api requires extractedApi.enabled=true when api.enabled=false or api.headless=true" -}}
 {{- end -}}
-{{- if and .Values.exposure.gateway.enabled (eq .Values.exposure.gateway.backend "api") .Values.api.headless (not .Values.extractedApi.enabled) -}}
-{{- fail "exposure.gateway.backend=api with api.headless=true requires extractedApi.enabled=true" -}}
+{{- if and .Values.exposure.gateway.enabled (eq .Values.exposure.gateway.backend "api") (or (not .Values.api.enabled) .Values.api.headless) (not .Values.extractedApi.enabled) -}}
+{{- fail "exposure.gateway.backend=api requires extractedApi.enabled=true when api.enabled=false or api.headless=true" -}}
 {{- end -}}
 {{- end -}}
 
@@ -171,7 +178,7 @@
 {{- $mcpServerExtraEnv := default list .Values.mcpServer.extraEnv -}}
 {{- range $src := list
   (dict "label" "env" "m" $globalEnv "enabled" true)
-  (dict "label" "api.env" "m" $apiEnv "enabled" true)
+  (dict "label" "api.env" "m" $apiEnv "enabled" .Values.api.enabled)
   (dict "label" "extractedApi.env" "m" $extractedApiEnv "enabled" .Values.extractedApi.enabled)
   (dict "label" "mcpServer.env" "m" $mcpServerEnv "enabled" .Values.mcpServer.enabled)
 -}}
@@ -189,7 +196,7 @@
 {{- $apiHasExtraEnvDEK := false -}}
 {{- $extractedApiHasExtraEnvDEK := false -}}
 {{- range $wl := list
-  (dict "label" "api" "extraEnv" $apiExtraEnv "enabled" true)
+  (dict "label" "api" "extraEnv" $apiExtraEnv "enabled" .Values.api.enabled)
   (dict "label" "extractedApi" "extraEnv" $extractedApiExtraEnv "enabled" .Values.extractedApi.enabled)
   (dict "label" "mcpServer" "extraEnv" $mcpServerExtraEnv "enabled" .Values.mcpServer.enabled)
 -}}
@@ -237,6 +244,7 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- if .Values.api.enabled -}}
 {{- $apiMode := "" -}}
 {{- $apiModeNonLiteral := false -}}
 {{- if hasKey $globalEnv "ESHU_AUTH_BOOTSTRAP_MODE" -}}
@@ -313,6 +321,7 @@
 {{- fail "ESHU_AUTH_BOOTSTRAP_MODE=generated on api requires a data-encryption key: set auth.secretEncKey.secretName (default eshu-auth-secret-enc-key), supply ESHU_AUTH_SECRET_ENC_KEY via api.extraEnv secretKeyRef, set ESHU_AUTH_SECRET_ENC_KEY_FILE, or set ESHU_AUTH_BOOTSTRAP_MODE to sso-only or disabled" -}}
 {{- end -}}
 {{- end -}}
+{{- end -}}
 {{- if .Values.extractedApi.enabled -}}
 {{- $eaExplicitModeSet := false -}}
 {{- $eaExplicitMode := "" -}}
@@ -340,7 +349,46 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if and $eaExplicitModeSet (or $eaExplicitModeNonLiteral (eq $eaExplicitMode "generated")) -}}
+{{- $eaEffectiveGenerated := false -}}
+{{- if .Values.api.enabled -}}
+{{- $eaEffectiveGenerated = and $eaExplicitModeSet (or $eaExplicitModeNonLiteral (eq $eaExplicitMode "generated")) -}}
+{{- else -}}
+{{- $eaMode := $eaExplicitMode -}}
+{{- if and (not $eaExplicitModeNonLiteral) (eq $eaMode "") -}}
+{{- $eaMode = "generated" -}}
+{{- end -}}
+{{- $eaAdminUser := false -}}
+{{- $eaAdminPass := false -}}
+{{- $eaAdminPassFile := false -}}
+{{- range $m := list $globalEnv $extractedApiEnv -}}
+{{- if hasKey $m "ESHU_ADMIN_USERNAME" -}}
+{{- $eaAdminUser = ne (trim (toString (default "" (get $m "ESHU_ADMIN_USERNAME")))) "" -}}
+{{- end -}}
+{{- if hasKey $m "ESHU_ADMIN_PASSWORD" -}}
+{{- $eaAdminPass = ne (trim (toString (default "" (get $m "ESHU_ADMIN_PASSWORD")))) "" -}}
+{{- end -}}
+{{- if hasKey $m "ESHU_ADMIN_PASSWORD_FILE" -}}
+{{- $eaAdminPassFile = ne (trim (toString (default "" (get $m "ESHU_ADMIN_PASSWORD_FILE")))) "" -}}
+{{- end -}}
+{{- end -}}
+{{- range $entry := $extractedApiExtraEnv -}}
+{{- if kindIs "map" $entry -}}
+{{- $n := toString (default "" (get $entry "name")) -}}
+{{- $nonEmptyLit := and (hasKey $entry "value") (ne (trim (toString (default "" (get $entry "value")))) "") -}}
+{{- $nonEmptyVF := and (hasKey $entry "valueFrom") (kindIs "map" (get $entry "valueFrom")) -}}
+{{- if eq $n "ESHU_ADMIN_USERNAME" -}}
+{{- $eaAdminUser = or $nonEmptyLit $nonEmptyVF -}}
+{{- else if eq $n "ESHU_ADMIN_PASSWORD" -}}
+{{- $eaAdminPass = or $nonEmptyLit $nonEmptyVF -}}
+{{- else if eq $n "ESHU_ADMIN_PASSWORD_FILE" -}}
+{{- $eaAdminPassFile = $nonEmptyLit -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $eaEnvSeededAdmin := and $eaAdminUser (or $eaAdminPass $eaAdminPassFile) -}}
+{{- $eaEffectiveGenerated = and (not $eaEnvSeededAdmin) (or $eaExplicitModeNonLiteral (eq $eaMode "generated")) -}}
+{{- end -}}
+{{- if $eaEffectiveGenerated -}}
 {{- $eaKeyFile := "" -}}
 {{- if hasKey $globalEnv "ESHU_AUTH_SECRET_ENC_KEY_FILE" -}}
 {{- $eaKeyFile = trim (toString (default "" (get $globalEnv "ESHU_AUTH_SECRET_ENC_KEY_FILE"))) -}}
@@ -359,7 +407,7 @@
 {{- end -}}
 {{- $eaHasDEK := or (ne $dekSecretName "") $extractedApiHasExtraEnvDEK (ne $eaKeyFile "") -}}
 {{- if not $eaHasDEK -}}
-{{- fail "extractedApi explicitly sets ESHU_AUTH_BOOTSTRAP_MODE=generated, which requires a data-encryption key: set auth.secretEncKey.secretName, supply ESHU_AUTH_SECRET_ENC_KEY via extractedApi.extraEnv secretKeyRef, or set ESHU_AUTH_SECRET_ENC_KEY_FILE" -}}
+{{- fail "ESHU_AUTH_BOOTSTRAP_MODE=generated on extractedApi requires a data-encryption key: set auth.secretEncKey.secretName (default eshu-auth-secret-enc-key), supply ESHU_AUTH_SECRET_ENC_KEY via extractedApi.extraEnv secretKeyRef, set ESHU_AUTH_SECRET_ENC_KEY_FILE, or set ESHU_AUTH_BOOTSTRAP_MODE to sso-only or disabled" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

@@ -8,28 +8,71 @@ import (
 	"testing"
 )
 
-func TestHelmCoreApiHeadlessDefaults(t *testing.T) {
+func TestHelmCoreApiRetiredByDefaultForV011(t *testing.T) {
 	t.Parallel()
 
 	manifests := renderHelmChart(t)
+
+	// Default v0.1.1+ installs omit legacy Deployment/eshu-api (no removed
+	// /usr/local/bin/eshu-core-api or `eshu api start` invocations).
+	if helmManifestExists(manifests, "Deployment", "eshu-api") {
+		t.Fatal("default v0.1.1 render unexpectedly rendered retired Deployment/eshu-api")
+	}
+	if helmManifestExists(manifests, "Service", "eshu") {
+		t.Fatal("default render unexpectedly rendered legacy API Service/eshu")
+	}
+	if helmManifestExists(manifests, "Service", "eshu-api-commit") {
+		t.Fatal("default render unexpectedly rendered Service/eshu-api-commit while commitListener disabled")
+	}
+	if helmManifestExists(manifests, "NetworkPolicy", "eshu-api") {
+		t.Fatal("default render unexpectedly rendered NetworkPolicy/eshu-api while api.enabled=false")
+	}
+	if helmManifestExists(manifests, "PodDisruptionBudget", "eshu-api") {
+		t.Fatal("default render unexpectedly rendered PodDisruptionBudget/eshu-api while api.enabled=false")
+	}
+
+	// Standalone eshu-api serves /api/* by default.
+	eaDep := requireHelmManifest(t, manifests, "Deployment", "eshu-extracted-api")
+	eaContainer := requireHelmContainer(t, eaDep, "extracted-api")
+	if cmd := helmStringSlice(eaContainer["command"]); !stringSlicesEqual(cmd, []string{"/eshu-api"}) {
+		t.Fatalf("extracted-api command = %#v, want [/eshu-api]", cmd)
+	}
+	requireHelmManifest(t, manifests, "Service", "eshu-extracted-api")
+
+	// Verify no container in the default render references removed core-api binaries.
+	for _, m := range manifests {
+		podSpec := helmWorkloadPodSpec(m)
+		if podSpec == nil {
+			continue
+		}
+		for _, c := range helmMapSlice(podSpec["containers"]) {
+			cmd := strings.Join(helmStringSlice(c["command"]), " ")
+			if strings.Contains(cmd, "eshu-core-api") || strings.Contains(cmd, "eshu api start") {
+				t.Fatalf("default render %s/%s container %s invokes retired command %q",
+					m["kind"], helmMap(m["metadata"])["name"], c["name"], cmd)
+			}
+		}
+	}
+}
+
+func TestHelmLegacyCoreApiHeadlessOptIn(t *testing.T) {
+	t.Parallel()
+
+	manifests := renderHelmChart(t, "--set", "api.enabled=true")
 
 	dep := requireHelmManifest(t, manifests, "Deployment", "eshu-api")
 	container := requireHelmContainer(t, dep, "eshu")
 
 	if cmd := helmStringSlice(container["command"]); !stringSlicesEqual(cmd, []string{"/usr/local/bin/eshu-core-api"}) {
-		t.Fatalf("headless core-api command = %#v, want [/usr/local/bin/eshu-core-api]", cmd)
+		t.Fatalf("legacy headless core-api command = %#v, want [/usr/local/bin/eshu-core-api]", cmd)
 	}
 	if args := helmStringSlice(container["args"]); !stringSlicesEqual(args, []string{"--addr", ":8080"}) {
-		t.Fatalf("headless core-api args = %#v, want [--addr :8080]", args)
+		t.Fatalf("legacy headless core-api args = %#v, want [--addr :8080]", args)
 	}
 
 	liveness := helmMap(helmMap(container["livenessProbe"])["httpGet"])
 	if got := liveness["path"]; got != "/health" {
-		t.Fatalf("headless core-api liveness path = %#v, want /health (core-api returns 404 on /healthz)", got)
-	}
-	readiness := helmMap(helmMap(container["readinessProbe"])["httpGet"])
-	if got := readiness["path"]; got != "/readyz" {
-		t.Fatalf("headless core-api readiness path = %#v, want /readyz", got)
+		t.Fatalf("legacy headless core-api liveness path = %#v, want /health", got)
 	}
 
 	env := helmEnvByName(container)
@@ -37,24 +80,13 @@ func TestHelmCoreApiHeadlessDefaults(t *testing.T) {
 		"NEO4J_URI",
 		"NEO4J_USERNAME",
 		"NEO4J_PASSWORD",
-		"ESHU_NEO4J_MAX_CONNECTION_POOL_SIZE",
 		"ESHU_API_KEY",
 		"PYTHONUNBUFFERED",
-		"ESHU_SSM_HOST_MAX_CAPTURE_AGE",
-		"ESHU_COMMIT_LISTEN",
 	} {
 		if _, present := env[forbidden]; present {
-			t.Fatalf("headless core-api unexpectedly rendered %s", forbidden)
+			t.Fatalf("legacy headless core-api unexpectedly rendered %s", forbidden)
 		}
 	}
-
-	if helmManifestExists(manifests, "Service", "eshu") {
-		t.Fatal("headless core-api unexpectedly rendered :8080 API Service/eshu")
-	}
-	if helmManifestExists(manifests, "Service", "eshu-api-commit") {
-		t.Fatal("default render unexpectedly rendered Service/eshu-api-commit while commitListener disabled")
-	}
-	requireHelmManifest(t, manifests, "Service", "eshu-extracted-api")
 }
 
 func TestHelmCoreApiHeadlessExposureAndServiceMonitor(t *testing.T) {
@@ -103,7 +135,7 @@ func TestHelmCoreApiHeadlessExposureAndServiceMonitor(t *testing.T) {
 		}
 	})
 
-	t.Run("exposure backend=api fails closed when headless and extractedApi disabled", func(t *testing.T) {
+	t.Run("exposure backend=api fails closed when extractedApi disabled", func(t *testing.T) {
 		t.Parallel()
 
 		output := renderHelmChartFailure(
@@ -117,7 +149,7 @@ func TestHelmCoreApiHeadlessExposureAndServiceMonitor(t *testing.T) {
 		}
 	})
 
-	t.Run("serviceMonitor renders for both core-api and extracted-api", func(t *testing.T) {
+	t.Run("serviceMonitor renders extracted-api by default and legacy api only when enabled", func(t *testing.T) {
 		t.Parallel()
 
 		manifests := renderHelmChart(
@@ -125,8 +157,9 @@ func TestHelmCoreApiHeadlessExposureAndServiceMonitor(t *testing.T) {
 			"--set", "observability.prometheus.enabled=true",
 			"--set", "observability.prometheus.serviceMonitor.enabled=true",
 		)
-		requireHelmManifest(t, manifests, "Service", "eshu-api-metrics")
-		requireHelmManifest(t, manifests, "ServiceMonitor", "eshu-api-metrics")
+		if helmManifestExists(manifests, "ServiceMonitor", "eshu-api-metrics") {
+			t.Fatal("default render unexpectedly included ServiceMonitor/eshu-api-metrics while api.enabled=false")
+		}
 		sm := requireHelmManifest(t, manifests, "ServiceMonitor", "eshu-extracted-api")
 		endpoints := helmMapSlice(helmMap(sm["spec"])["endpoints"])
 		if helmString(endpoints[0]["port"]) != "http" || helmString(endpoints[0]["path"]) != "/metrics" {
@@ -140,6 +173,7 @@ func TestHelmCoreApiHeadlessNetworkPolicyIsolation(t *testing.T) {
 
 	manifests := renderHelmChart(
 		t,
+		"--set", "api.enabled=true",
 		"--set", "networkPolicy.egress.mode=restricted",
 		"--set", "networkPolicy.egress.datastores.to[0].ipBlock.cidr=10.0.1.0/24",
 		"--set", "networkPolicy.egress.graph.to[0].ipBlock.cidr=10.0.2.0/24",
@@ -151,17 +185,17 @@ func TestHelmCoreApiHeadlessNetworkPolicyIsolation(t *testing.T) {
 	coreNP := requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-api")
 	coreIngress := helmMapSlice(helmMap(coreNP["spec"])["ingress"])
 	if len(coreIngress) != 1 {
-		t.Fatalf("headless core-api ingress rules = %d, want 1 (metrics only)", len(coreIngress))
+		t.Fatalf("legacy headless core-api ingress rules = %d, want 1 (metrics only)", len(coreIngress))
 	}
 	for _, p := range helmMapSlice(coreIngress[0]["ports"]) {
 		if port := p["port"]; port == 8080 || port == int64(8080) || port == float64(8080) {
-			t.Fatal("headless core-api NetworkPolicy unexpectedly allows :8080 API ingress")
+			t.Fatal("legacy headless core-api NetworkPolicy unexpectedly allows :8080 API ingress")
 		}
 	}
 	for _, rule := range helmMapSlice(helmMap(coreNP["spec"])["egress"]) {
 		for _, p := range helmMapSlice(rule["ports"]) {
 			if port := p["port"]; port == 7687 || port == int64(7687) || port == float64(7687) {
-				t.Fatal("headless core-api restricted NetworkPolicy unexpectedly allows Bolt 7687 graph egress")
+				t.Fatal("legacy headless core-api restricted NetworkPolicy unexpectedly allows Bolt 7687 graph egress")
 			}
 		}
 	}
@@ -183,7 +217,7 @@ func TestHelmCoreApiHeadlessNetworkPolicyIsolation(t *testing.T) {
 func TestHelmCoreApiCommitListenerWiringAndGuards(t *testing.T) {
 	t.Parallel()
 
-	t.Run("enabled commit listener renders env, port, Service, and NetworkPolicy ingress", func(t *testing.T) {
+	t.Run("enabled commit listener wires ingester, Service, and NetworkPolicy ingress on v0.1.1+", func(t *testing.T) {
 		t.Parallel()
 
 		manifests := renderHelmChart(
@@ -197,8 +231,8 @@ func TestHelmCoreApiCommitListenerWiringAndGuards(t *testing.T) {
 			"--set", "api.commitListener.scopeKind=repository",
 			"--set", "api.commitListener.instanceID=gh-prod",
 		)
-		dep := requireHelmManifest(t, manifests, "Deployment", "eshu-api")
-		container := requireHelmContainer(t, dep, "eshu")
+		sts := requireHelmManifest(t, manifests, "StatefulSet", "eshu")
+		container := requireHelmContainer(t, sts, "ingester")
 		env := helmEnvByName(container)
 		assertHelmLiteralEnv(t, env, "ESHU_COMMIT_LISTEN", "0.0.0.0:8089")
 		assertHelmLiteralEnv(t, env, "ESHU_COMMIT_MANIFEST_PATH", "/etc/eshu/manifest.json")
@@ -211,18 +245,18 @@ func TestHelmCoreApiCommitListenerWiringAndGuards(t *testing.T) {
 		svc := requireHelmManifest(t, manifests, "Service", "eshu-api-commit")
 		svcLabels := helmMapToStrings(helmMap(svc["metadata"])["labels"])
 		if svcLabels["app.kubernetes.io/component"] != "api-commit" {
-			t.Fatalf("commit Service component label = %q, want api-commit (must not join api ServiceMonitor)", svcLabels["app.kubernetes.io/component"])
+			t.Fatalf("commit Service component label = %q, want api-commit", svcLabels["app.kubernetes.io/component"])
 		}
 		svcSelector := helmMapToStrings(helmMap(svc["spec"])["selector"])
-		if svcSelector["app.kubernetes.io/component"] != "api" {
-			t.Fatalf("commit Service selector component = %q, want api (must route to core-api Deployment)", svcSelector["app.kubernetes.io/component"])
+		if svcSelector["app.kubernetes.io/component"] != "ingester" {
+			t.Fatalf("commit Service selector component = %q, want ingester on v0.1.1+", svcSelector["app.kubernetes.io/component"])
 		}
 		ports := helmMapSlice(helmMap(svc["spec"])["ports"])
 		if helmString(ports[0]["name"]) != "commit" {
 			t.Fatalf("commit Service port name = %q, want commit", helmString(ports[0]["name"]))
 		}
 
-		np := requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-api")
+		np := requireHelmManifest(t, manifests, "NetworkPolicy", "eshu-ingester")
 		found8089 := false
 		for _, rule := range helmMapSlice(helmMap(np["spec"])["ingress"]) {
 			for _, p := range helmMapSlice(rule["ports"]) {
@@ -232,7 +266,7 @@ func TestHelmCoreApiCommitListenerWiringAndGuards(t *testing.T) {
 			}
 		}
 		if !found8089 {
-			t.Fatal("NetworkPolicy/eshu-api missing port 8089 ingress when commitListener enabled")
+			t.Fatal("NetworkPolicy/eshu-ingester missing port 8089 ingress when commitListener enabled")
 		}
 	})
 
@@ -269,6 +303,11 @@ func TestHelmCoreApiCommitListenerWiringAndGuards(t *testing.T) {
 			name: "userinfo in claimPlaneURL rejected",
 			args: append(append([]string{}, validBase...), "--set", "api.commitListener.claimPlaneURL=http://user:pass@coord:8080"),
 			want: "bare http or https base URL",
+		},
+		{
+			name: "repoSync disabled with api.enabled=false rejected",
+			args: append(append([]string{}, validBase...), "--set", "repoSync.enabled=false"),
+			want: "requires repoSync.enabled=true",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
