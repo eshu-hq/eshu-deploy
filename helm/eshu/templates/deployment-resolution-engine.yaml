@@ -11,7 +11,9 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: resolution-engine
 spec:
+  {{- if not (include "eshu.hpa.enabled" (dict "base" .Values.resolutionEngine.autoscaling)) }}
   replicas: {{ .Values.resolutionEngine.replicas }}
+  {{- end }}
   revisionHistoryLimit: {{ .Values.resolutionEngine.revisionHistoryLimit }}
   selector:
     matchLabels:
@@ -129,7 +131,9 @@ metadata:
     app.kubernetes.io/component: resolution-engine
     eshu.io/reducer-lane: {{ $lane.name | quote }}
 spec:
+  {{- if not (include "eshu.hpa.enabled" (dict "base" $root.Values.resolutionEngine.autoscaling "override" (default dict $lane.autoscaling))) }}
   replicas: {{ $replicas }}
+  {{- end }}
   revisionHistoryLimit: {{ $root.Values.resolutionEngine.revisionHistoryLimit }}
   selector:
     matchLabels:

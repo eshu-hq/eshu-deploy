@@ -11,17 +11,19 @@ chart `0.6.0`).
 
 ## Chart Surface
 
-- `Chart.yaml` — chart metadata (`version: 0.6.0`, `appVersion: "0.1.1"`).
+- `Chart.yaml` — chart metadata (`version: 0.6.1`, `appVersion: "0.1.1"`).
 - `values.yaml` — defaults for core `v0.1.1+`, air-gap `imagePullSecrets` and
   `image.digest` pins, hardened `serviceAccount.automountServiceAccountToken: false`,
-  and optional satellites.
+  opt-in `autoscaling/v2` HPAs, and optional satellites.
 - `values.schema.json` — JSON Schema validation for values shape and digest
   patterns.
+- `examples/values-restricted-egress.yaml` — worked fail-closed
+  `networkPolicy.egress.mode: restricted` values overlay.
 - `templates/validate.yaml` — render-time fail-closed guardrails (NornicDB
-  rejection, retired monolith collectors, auth DEK, drain floors, exposure,
-  and claim-driven collector contracts).
+  rejection, retired monolith collectors, auth DEK, drain floors, HPA bounds,
+  exposure, and claim-driven collector contracts).
 
-## Key Invariants (Chart `0.6.0` / Core `0.1.1`)
+## Key Invariants (Chart `0.6.1` / Core `0.1.1`)
 
 - **Core `v0.1.1` lockstep:** `extractedApi.enabled=true` deploys standalone
   `ghcr.io/eshu-hq/eshu-api` (`/eshu-api`) for `/api/*` and auth/session
@@ -37,8 +39,13 @@ chart `0.6.0`).
   `readOnlyRootFilesystem: true`, `drop: [ALL]`, and `RuntimeDefault` seccomp.
 - **Neo4j only:** Setting `nornicdb.enabled=true` or
   `ESHU_GRAPH_BACKEND=nornicdb` fails closed at render time.
-- **Drain-safe PDBs:** All chart PodDisruptionBudgets use `maxUnavailable`
-  (default `1`) and `unhealthyPodEvictionPolicy: AlwaysAllow`.
+- **Drain-safe PDBs & opt-in HPAs:** All chart PodDisruptionBudgets use
+  `maxUnavailable` (default `1`) and `unhealthyPodEvictionPolicy: AlwaysAllow`.
+  `autoscaling` (`autoscaling/v2`) defaults to `enabled: false` on
+  `extractedApi`, `mcpServer`, and `resolutionEngine` (and worker lanes in
+  4+1 mode; singleton `resolutionEngine.maintenance` is never autoscaled).
+  When enabled, `spec.replicas` is omitted from the Deployment so Helm/ArgoCD
+  syncs do not fight the HPA.
 - **Generation retention & typed guards:** `ESHU_GENERATION_RETENTION_ENABLED=false`
   and raw overrides of `ESHU_SSM_HOST_MAX_*` or
   `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` fail closed.

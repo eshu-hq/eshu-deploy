@@ -186,6 +186,60 @@
         }
       },
       "additionalProperties": false
+    },
+    "hpaScalingPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value", "periodSeconds"],
+      "properties": {
+        "type": { "type": "string", "enum": ["Pods", "Percent"] },
+        "value": { "type": "integer", "minimum": 1 },
+        "periodSeconds": { "type": "integer", "minimum": 1, "maximum": 1800 }
+      }
+    },
+    "hpaScalingRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stabilizationWindowSeconds": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "selectPolicy": { "type": "string", "enum": ["Max", "Min", "Disabled"] },
+        "policies": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/hpaScalingPolicy" }
+        }
+      }
+    },
+    "horizontalPodAutoscaler": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt-in autoscaling/v2 HorizontalPodAutoscaler configuration. Disabled by default; when enabled, maxReplicas >= minReplicas and at least one utilization target must be set (enforced in validate.yaml).",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "targetCPUUtilizationPercentage": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 100
+        },
+        "targetMemoryUtilizationPercentage": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 100
+        },
+        "behavior": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scaleUp": { "$ref": "#/definitions/hpaScalingRules" },
+            "scaleDown": { "$ref": "#/definitions/hpaScalingRules" }
+          }
+        }
+      }
     }
   },
   "properties": {
@@ -413,6 +467,7 @@
         "enabled": { "type": "boolean" },
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "autoscaling": { "$ref": "#/definitions/horizontalPodAutoscaler" },
         "producerActivationConsumerEnabled": {
           "type": "boolean",
           "description": "Enables ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED on the reducer Deployment (or on the singleton maintenance Deployment when resolutionEngine.maintenance.enabled=true)."
@@ -436,6 +491,7 @@
                 "items": { "type": "string" }
               },
               "replicas": { "type": "integer", "minimum": 0 },
+              "autoscaling": { "$ref": "#/definitions/horizontalPodAutoscaler" },
               "env": {
                 "type": "object",
                 "additionalProperties": { "type": "string" }
@@ -1069,6 +1125,7 @@
         "enabled": { "type": "boolean" },
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "autoscaling": { "$ref": "#/definitions/horizontalPodAutoscaler" },
         "image": {
           "type": "string",
           "description": "Standalone eshu-mcp image reference (default digest-pinned ghcr.io/eshu-hq/eshu-mcp:0.3.2). Renders /eshu-mcp with --core-base-url. Clear to empty only when pinning a legacy pre-0.1.1 monolith image."
@@ -1095,6 +1152,7 @@
         "enabled": { "type": "boolean" },
         "replicas": { "type": "integer", "minimum": 0 },
         "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "autoscaling": { "$ref": "#/definitions/horizontalPodAutoscaler" },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "service": {
           "type": "object",

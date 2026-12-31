@@ -133,7 +133,11 @@ MCP all-repository substring searches return `503` while the durable lifecycle
 is `not_built`, `building`, or `failed`; repository-scoped content reads remain
 available. Existing indexes are never dropped, so preserved-volume restarts
 and upgrades keep their steady-state read path. A failed or interrupted final
-build is retried idempotently by the next `bootstrap-index` run. The default `postgres:18-alpine` tag floats and is below PostgreSQL 18.7 at the time of writing (check `SHOW server_version`); while it is, a code-topic or change-surface request whose topic expands to 16 search terms answers a permanent `503` (`snapshot_export_unqualified`) until you declare the exact build; see [Shared-snapshot export qualification](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
+build is retried idempotently by the next `bootstrap-index` run. If your pinned
+`POSTGRES_IMAGE` is below PostgreSQL 18.7 (check `SHOW server_version`), a
+code-topic or change-surface request whose topic expands to 16 search terms
+answers a permanent `503` (`snapshot_export_unqualified`) until you declare the
+exact build; see [Shared-snapshot export qualification](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
 
 ## Bootstrap Admin Credential
 
@@ -238,16 +242,19 @@ than shell history or Compose command lines.
 
 ### Pinned Neo4j and pre-built images
 
-The default stack runs the digest-pinned Neo4j image
-`neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f`
-(override with `NEO4J_IMAGE`) and the published Eshu images
-`ghcr.io/eshu-hq/eshu:0.1.1` (core services; override with `ESHU_IMAGE`),
-`ghcr.io/eshu-hq/eshu-api:0.7.0` (HTTP API; override with `ESHU_API_IMAGE`),
-`ghcr.io/eshu-hq/eshu-mcp:0.3.2` (MCP server; override with `ESHU_MCP_IMAGE`),
-and digest-pinned `ghcr.io/eshu-hq/eshu-collector-git:v0.3.0` (seeded into
-`/data/.eshu/collector-git/collector` by `git-satellite-seed` for
-`bootstrap-index` and `ingester`; override with `ESHU_COLLECTOR_GIT_IMAGE` /
-`ESHU_COLLECTOR_GIT_IMAGE_REF` / `ESHU_COLLECTOR_GIT_SATELLITE_BINARY`).
+Every service in `compose/docker-compose.yaml` defaults to an immutable,
+digest-pinned multi-arch image that can be overridden via environment variable:
+
+- `NEO4J_IMAGE`: `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f`
+- `POSTGRES_IMAGE`: `postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5`
+- `PYTHON_IMAGE`: `python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e` (used by `workflow-coordinator-config`)
+- `ESHU_IMAGE`: `ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5` (core services)
+- `ESHU_API_IMAGE`: `ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1` (HTTP API)
+- `ESHU_MCP_IMAGE`: `ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04` (MCP server)
+- `ESHU_COLLECTOR_GIT_IMAGE`: `ghcr.io/eshu-hq/eshu-collector-git:v0.3.0@sha256:fd6ecdb23f8f298c6a7a827bde455b0514521fc7b4b8c755256371d2c17dc656` (seeded into `/data/.eshu/collector-git/collector` by `git-satellite-seed` for `bootstrap-index` and `ingester`; override with `ESHU_COLLECTOR_GIT_IMAGE` / `ESHU_COLLECTOR_GIT_IMAGE_REF` / `ESHU_COLLECTOR_GIT_SATELLITE_BINARY`)
+- `ESHU_WORKFLOW_IMAGE`: `ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8` (`--profile workflow-coordinator`)
+- `ESHU_WEBHOOK_IMAGE`: `ghcr.io/eshu-hq/eshu-webhook:v0.2.0@sha256:63d7ffdea4af7dece9a4a124d7904de764adda5e5dcc63e560e4f2015d0efb53` (`--profile webhook`)
+
 Starting the stack is a pull, not a build:
 
 ```bash

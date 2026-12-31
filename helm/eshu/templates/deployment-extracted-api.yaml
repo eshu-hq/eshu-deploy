@@ -9,7 +9,9 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: extracted-api
 spec:
+  {{- if not (include "eshu.hpa.enabled" (dict "base" .Values.extractedApi.autoscaling)) }}
   replicas: {{ .Values.extractedApi.replicas }}
+  {{- end }}
   revisionHistoryLimit: {{ .Values.extractedApi.revisionHistoryLimit }}
   selector:
     matchLabels:

@@ -285,6 +285,17 @@ mcpServer:
   enabled: true
   replicas: 1
   revisionHistoryLimit: 3
+  # Opt-in HorizontalPodAutoscaler (autoscaling/v2). Disabled by default for
+  # single-replica simplicity; when enabled, spec.replicas is omitted from the
+  # Deployment so Helm/ArgoCD syncs do not fight HPA scaling.
+  autoscaling:
+    enabled: false
+    annotations: {}
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: null
+    behavior: {}
   # Standalone eshu-mcp satellite image (entrypoint /eshu-mcp, distroless).
   # Default pins the published multi-arch v0.3.2 release by digest for core
   # v0.1.1+ (the monolith `eshu` CLI was retired in eshu-hq/eshu#13520).
@@ -362,6 +373,18 @@ extractedApi:
   enabled: true
   replicas: 1
   revisionHistoryLimit: 3
+  # Opt-in HorizontalPodAutoscaler (autoscaling/v2). Disabled by default for
+  # single-replica simplicity; when enabled, spec.replicas is omitted from the
+  # Deployment so Helm/ArgoCD syncs do not fight HPA scaling. Size Postgres
+  # max_connections to cover maxReplicas * sum(extractedApi.postgres.*.maxConns).
+  autoscaling:
+    enabled: false
+    annotations: {}
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: null
+    behavior: {}
   port: 8080
   service:
     # Empty falls back to service.type / service.annotations when
@@ -490,6 +513,20 @@ resolutionEngine:
   enabled: true
   replicas: 1
   revisionHistoryLimit: 3
+  # Opt-in HorizontalPodAutoscaler (autoscaling/v2). Disabled by default for
+  # single-replica simplicity; when enabled, spec.replicas is omitted from the
+  # Deployment(s) so Helm/ArgoCD syncs do not fight HPA scaling. In 4+1 lane
+  # mode (resolutionEngine.lanes non-empty), this block applies to each
+  # stateless worker lane Deployment (per-lane lanes[].autoscaling overrides it);
+  # the singleton maintenance Deployment is never autoscaled.
+  autoscaling:
+    enabled: false
+    annotations: {}
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: null
+    behavior: {}
   # Enables the reducer producer-activation consumer
   # (ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED) so newly activated
   # state_snapshot:* generations immediately reopen matching AWS drift and

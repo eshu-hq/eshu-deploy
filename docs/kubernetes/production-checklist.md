@@ -35,8 +35,13 @@ Use this list before a team relies on a Kubernetes deployment.
 - Public API docs stay disabled unless you intentionally enable them in the
   chart environment map.
 - `networkPolicy.egress.mode` is set to `restricted` unless a separate cluster
-  policy system owns outbound controls. Broad egress is documented as a
-  temporary governance risk.
+  policy system owns outbound controls. Start from
+  [`helm/eshu/examples/values-restricted-egress.yaml`](../../helm/eshu/examples/values-restricted-egress.yaml)
+  and pass every values file you deploy to
+  `scripts/verify-hosted-network-policy-egress.sh -f <your-values.yaml> -f ./helm/eshu/examples/values-restricted-egress.yaml`
+  (confirming it prints `verified restricted NetworkPolicy egress`, since
+  `broad` mode exits 0 with a governance warning). Broad egress is documented
+  as a temporary governance risk.
 - Restricted NetworkPolicy values include only the required DNS, datastore,
   graph, internal-service, collector-provider, semantic-provider, and extension
   destinations.
@@ -45,8 +50,9 @@ Use this list before a team relies on a Kubernetes deployment.
 
 - Runtime resources are sized for expected traffic and repository volume.
 - The ingester is the only workload with the repository workspace PVC.
-- Resolution-engine replica count and Postgres connection limits are sized
-  together.
+- Resolution-engine, API, and MCP replica counts (or opt-in
+  `autoscaling.maxReplicas` ceilings when `autoscaling.enabled=true`) and
+  Postgres `max_connections` / pool limits are sized together.
 - API, MCP, logs, metrics, and runtime status are checked during rollout.
 - A hosted Helm rollout proof artifact exists for the current values, chart
   version, image tag or digest, rendered workloads, schema bootstrap, API/MCP

@@ -54,6 +54,19 @@ helm template eshu "${chart}" --namespace eshu \
 helm template eshu "${chart}" --namespace eshu \
   -f "${chart}/ci/scanner-activations.values.yaml" \
   --set-string neo4j.auth.password=CI-Test-Value-1234 > /dev/null
+# Worked fail-closed restricted egress example renders cleanly.
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/examples/values-restricted-egress.yaml" > /dev/null
+# Opt-in autoscaling/v2 HPAs for extractedApi, mcpServer, and resolutionEngine
+# (single deployment and 4+1 worker lanes) render cleanly.
+helm template eshu "${chart}" --namespace eshu \
+  --set extractedApi.autoscaling.enabled=true \
+  --set extractedApi.autoscaling.targetMemoryUtilizationPercentage=80 \
+  --set mcpServer.autoscaling.enabled=true \
+  --set resolutionEngine.autoscaling.enabled=true > /dev/null
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/ci/reducer-four-plus-one-lanes.values.yaml" \
+  --set resolutionEngine.autoscaling.enabled=true > /dev/null
 
 # Published chart versions are immutable: a content change needs a version bump
 # (eshu-hq/eshu-deploy#27). The test is hermetic; the check reads the published

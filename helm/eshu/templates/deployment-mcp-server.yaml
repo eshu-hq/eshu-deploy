@@ -7,7 +7,9 @@ metadata:
     {{- include "eshu.labels" . | nindent 4 }}
     app.kubernetes.io/component: mcp-server
 spec:
+  {{- if not (include "eshu.hpa.enabled" (dict "base" .Values.mcpServer.autoscaling)) }}
   replicas: {{ .Values.mcpServer.replicas }}
+  {{- end }}
   revisionHistoryLimit: {{ .Values.mcpServer.revisionHistoryLimit }}
   selector:
     matchLabels:
