@@ -8,9 +8,12 @@
 #     -f values.eshu.yaml \
 #     -f ./helm/eshu/examples/values-restricted-egress.yaml
 #
-# Verify that zero unrestricted ({}) egress rules render before applying:
+# Verify that zero unrestricted ({}) egress rules render before applying
+# (pass every values file you deploy; the check passes only when it prints
+# "verified restricted NetworkPolicy egress"):
 #
 #   scripts/verify-hosted-network-policy-egress.sh \
+#     -f values.eshu.yaml \
 #     -f ./helm/eshu/examples/values-restricted-egress.yaml
 #
 # Replace the placeholder RFC 1918 / RFC 5737 CIDRs and selectors below with

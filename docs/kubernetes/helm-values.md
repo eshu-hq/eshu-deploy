@@ -78,8 +78,13 @@ helm template eshu ./helm/eshu --namespace eshu \
   -f values.eshu.yaml \
   -f ./helm/eshu/examples/values-restricted-egress.yaml
 scripts/verify-hosted-network-policy-egress.sh \
+  -f values.eshu.yaml \
   -f ./helm/eshu/examples/values-restricted-egress.yaml
 ```
+
+The verification step passes only when the script prints
+`verified restricted NetworkPolicy egress` (a `broad` render exits `0` with a
+governance warning).
 
 ### Horizontal Pod Autoscaling (Opt-In)
 
