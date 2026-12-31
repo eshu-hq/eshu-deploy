@@ -87,6 +87,17 @@ helm template eshu helm/eshu --namespace eshu \
 helm template eshu helm/eshu --namespace eshu \
   -f helm/eshu/ci/scanner-activations.values.yaml \
   --set-string neo4j.auth.password=CI-Test-Value-1234 > "${out_dir}/render-scanner-activations.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  -f helm/eshu/examples/values-restricted-egress.yaml > "${out_dir}/render-restricted-egress.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  --set extractedApi.autoscaling.enabled=true \
+  --set extractedApi.autoscaling.targetMemoryUtilizationPercentage=80 \
+  --set extractedApi.autoscaling.behavior.scaleDown.stabilizationWindowSeconds=300 \
+  --set mcpServer.autoscaling.enabled=true \
+  --set resolutionEngine.autoscaling.enabled=true > "${out_dir}/render-hpa.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  -f helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml \
+  --set resolutionEngine.autoscaling.enabled=true > "${out_dir}/render-hpa-lanes.yaml"
 
 printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMIT}"
 "${kubeconform_bin}" -strict -summary \
@@ -102,6 +113,9 @@ printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMI
   "${out_dir}/render-webhook-satellite.yaml" \
   "${out_dir}/render-reducer-lanes.yaml" \
   "${out_dir}/render-scanner-activations.yaml" \
+  "${out_dir}/render-restricted-egress.yaml" \
+  "${out_dir}/render-hpa.yaml" \
+  "${out_dir}/render-hpa-lanes.yaml" \
   observability/id-anchor-census-prometheus-rule.yaml \
   observability/graph-orphan-prometheus-rule.yaml \
   observability/hosted-operations-prometheus-rule.yaml \

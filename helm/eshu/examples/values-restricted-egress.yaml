@@ -1,0 +1,137 @@
+# Worked operator values for fail-closed restricted egress NetworkPolicies.
+#
+# Layer this file on top of your environment values to switch every rendered
+# workload NetworkPolicy from the compatibility default (mode: broad) to
+# least-privilege egress (mode: restricted):
+#
+#   helm template eshu ./helm/eshu --namespace eshu \
+#     -f values.eshu.yaml \
+#     -f ./helm/eshu/examples/values-restricted-egress.yaml
+#
+# Verify that zero unrestricted ({}) egress rules render before applying:
+#
+#   scripts/verify-hosted-network-policy-egress.sh \
+#     -f ./helm/eshu/examples/values-restricted-egress.yaml
+#
+# Replace the placeholder RFC 1918 / RFC 5737 CIDRs and selectors below with
+# your cluster's real Postgres, Neo4j, DNS, and external provider endpoints.
+# Vanilla Kubernetes NetworkPolicy is IP/selector-only; for hostname-based
+# egress filtering, route outbound classes through a cluster egress proxy CIDR
+# or enforce FQDN policy on your CNI (e.g. CiliumNetworkPolicy).
+
+networkPolicy:
+  enabled: true
+  egress:
+    mode: restricted
+
+    # Cluster DNS (CoreDNS / kube-dns in kube-system). Adjust podSelector or
+    # add a node-local DNS CIDR if your cluster runs NodeLocal DNSCache.
+    dns:
+      enabled: true
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+
+    # External PostgreSQL (e.g. private RDS / Cloud SQL subnet). For in-cluster
+    # PostgreSQL, replace ipBlock with namespaceSelector + podSelector peers.
+    datastores:
+      enabled: true
+      to:
+        - ipBlock:
+            cidr: 10.20.0.0/24
+      ports:
+        - protocol: TCP
+          port: 5432
+
+    # External Neo4j Bolt endpoint (sole supported deployed graph backend).
+    # Omitted automatically on workloads marked skipGraph (e.g. role-grants Job,
+    # workflow-coordinator, workflow-claim-plane, derived-planner).
+    graph:
+      enabled: true
+      to:
+        - ipBlock:
+            cidr: 10.20.1.0/24
+      ports:
+        - protocol: TCP
+          port: 7687
+
+    # Release-scoped pod-to-pod traffic within the Eshu namespace (for example
+    # mcp-server -> extracted-api on :8080). Leaving `to: []` uses the chart's
+    # same-release podSelector default.
+    internalServices:
+      enabled: true
+      to: []
+      ports:
+        - protocol: TCP
+          port: 8080
+
+    # Per-workload outbound classes. Keep unused classes disabled (enabled: false)
+    # so stale destinations can never leak outbound egress onto unrelated pods.
+    classes:
+      # extracted-api outbound HTTPS (e.g. OIDC IdP discovery / JWKS endpoint).
+      # Keep disabled when authenticating with local/static credentials only.
+      api:
+        enabled: false
+        to: []
+        ports:
+          - protocol: TCP
+            port: 443
+
+      # mcp-server external egress. Keep disabled when mcp-server talks only to
+      # in-cluster extracted-api via internalServices.
+      mcp:
+        enabled: false
+        to: []
+        ports:
+          - protocol: TCP
+            port: 443
+
+      # ingester Git / SCM host egress (replace 198.51.100.0/24 TEST-NET-2 with
+      # your Git host CIDR or corporate HTTPS egress proxy CIDR; add TCP 22 if
+      # repoSync.auth.method is ssh).
+      repoSync:
+        enabled: true
+        to:
+          - ipBlock:
+              cidr: 198.51.100.0/24
+        ports:
+          - protocol: TCP
+            port: 443
+
+      # Claim-driven external collectors (ingester, loki/tempo/vuln/extension
+      # collectors, workflow-coordinator, webhook-satellite). Enable and
+      # populate with your provider or egress-proxy peers when collectors run.
+      collectorProviders:
+        enabled: false
+        to: []
+        ports:
+          - protocol: TCP
+            port: 443
+
+      # Governed LLM / embedding endpoints (extracted-api, mcp-server,
+      # resolution-engine, vulnerability-intelligence-collector). Keep disabled
+      # when running local hash embeddings with no external semantic provider.
+      semanticProviders:
+        enabled: false
+        to: []
+        ports:
+          - protocol: TCP
+            port: 443
+
+      # External extension / webhook callback destinations (extracted-api,
+      # mcp-server, workflow-coordinator, webhook-satellite).
+      extensions:
+        enabled: false
+        to: []
+        ports:
+          - protocol: TCP
+            port: 443

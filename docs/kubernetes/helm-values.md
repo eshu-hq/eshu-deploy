@@ -61,9 +61,56 @@ removed in chart `0.6.0`; setting `nornicdb.enabled=true` or
 | `exposure.ingress.enabled` / `backend` | `false` / `api` | Ingress (`api` routes to `extractedApi`; `mcp` requires `mcpServer.enabled=true`). Mutually exclusive with Gateway API. |
 | `exposure.gateway.enabled` / `backend` | `false` / `api` | Gateway API `HTTPRoute`. |
 | `networkPolicy.enabled` | `true` | Renders per-workload NetworkPolicies. |
-| `networkPolicy.egress.mode` | `broad` | Compatibility default. Set `restricted` for hosted deployments and populate `dns`, `datastores`, `graph`, `internalServices`, and `classes.{api,mcp,repoSync,collectorProviders,semanticProviders,extensions}`. |
+| `networkPolicy.egress.mode` | `broad` | Compatibility default. Set `restricted` for hosted deployments and populate `dns`, `datastores`, `graph`, `internalServices`, and `classes.{api,mcp,repoSync,collectorProviders,semanticProviders,extensions}`. See [`helm/eshu/examples/values-restricted-egress.yaml`](../../helm/eshu/examples/values-restricted-egress.yaml). |
 | `observability.otel.enabled` | `false` | Emits OTLP exporter env vars (`endpoint`, `protocol`, `insecure`, `headers`, `resourceAttributes`). |
 | `observability.prometheus.enabled` / `serviceMonitor.enabled` | `false` / `false` | Exposes Prometheus metrics (`9464` on core workers; `/metrics` on `http` for `extractedApi` and `webhookSatellite`) and renders `ServiceMonitor` objects. See [Telemetry](../reference/telemetry.md). |
+
+### Restricted Egress NetworkPolicy
+
+Start from [`helm/eshu/examples/values-restricted-egress.yaml`](../../helm/eshu/examples/values-restricted-egress.yaml)
+to switch every rendered `NetworkPolicy` to fail-closed egress (`mode: restricted`).
+Replace the placeholder RFC 1918 / RFC 5737 CIDRs with your cluster's Postgres,
+Neo4j, DNS, and Git/provider endpoints, then render and verify zero
+unrestricted (`{}`) rules before applying:
+
+```bash
+helm template eshu ./helm/eshu --namespace eshu \
+  -f values.eshu.yaml \
+  -f ./helm/eshu/examples/values-restricted-egress.yaml
+scripts/verify-hosted-network-policy-egress.sh \
+  -f ./helm/eshu/examples/values-restricted-egress.yaml
+```
+
+### Horizontal Pod Autoscaling (Opt-In)
+
+`autoscaling/v2` `HorizontalPodAutoscaler` support is built into
+`extractedApi`, `mcpServer`, and `resolutionEngine` and defaults to
+`autoscaling.enabled: false` for single-replica simplicity. When enabled on a
+workload:
+
+- The chart renders `HorizontalPodAutoscaler/<workload-fullname>` targeting the
+  corresponding `apps/v1` `Deployment` and omits `spec.replicas` from that
+  `Deployment` so `helm upgrade` and ArgoCD syncs do not overwrite live HPA
+  replica counts.
+- `maxReplicas` must be `>= minReplicas` (>= 1), and at least one of
+  `targetCPUUtilizationPercentage` or `targetMemoryUtilizationPercentage` must
+  be non-null (fail-closed in `validate.yaml`). Optional `annotations` and
+  `behavior` (`scaleUp` / `scaleDown`) pass through verbatim.
+- In 4+1 reducer mode (`resolutionEngine.lanes` non-empty),
+  `resolutionEngine.autoscaling` applies to every stateless worker lane
+  Deployment, and individual lanes may override it via
+  `resolutionEngine.lanes[].autoscaling` (including `enabled: false` to opt a
+  lane out). The singleton `resolutionEngine.maintenance` Deployment is never
+  autoscaled.
+- Size PostgreSQL `max_connections` to cover the worst-case sum across
+  `maxReplicas` for `extractedApi`, `mcpServer`, and `resolutionEngine` (for
+  `extractedApi`, `maxReplicas * sum(extractedApi.postgres.*.maxConns)`).
+
+| Value | Default | Purpose |
+| --- | --- | --- |
+| `extractedApi.autoscaling.*` | `enabled: false`, `minReplicas: 2`, `maxReplicas: 10`, CPU `70%` | Opt-in HPA for `Deployment/<release>-extracted-api`. |
+| `mcpServer.autoscaling.*` | `enabled: false`, `minReplicas: 2`, `maxReplicas: 10`, CPU `70%` | Opt-in HPA for `Deployment/<release>-mcp-server`. |
+| `resolutionEngine.autoscaling.*` | `enabled: false`, `minReplicas: 2`, `maxReplicas: 6`, CPU `75%` | Opt-in HPA for single `Deployment/<release>-resolution-engine` or all worker lanes in 4+1 mode (overridable per lane via `resolutionEngine.lanes[].autoscaling`). |
 
 ## Schema Bootstrap
 

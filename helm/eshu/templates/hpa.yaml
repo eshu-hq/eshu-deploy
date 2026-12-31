@@ -1,0 +1,17 @@
+{{- if .Values.extractedApi.enabled }}
+{{- include "eshu.hpa.render" (dict "root" . "name" (include "eshu.extractedApiFullname" .) "component" "extracted-api" "base" .Values.extractedApi.autoscaling) }}
+{{- end }}
+{{- if .Values.mcpServer.enabled }}
+{{- include "eshu.hpa.render" (dict "root" . "name" (include "eshu.mcpServerFullname" .) "component" "mcp-server" "base" .Values.mcpServer.autoscaling) }}
+{{- end }}
+{{- if .Values.resolutionEngine.enabled }}
+{{- $lanes := default (list) .Values.resolutionEngine.lanes -}}
+{{- if eq (len $lanes) 0 }}
+{{- include "eshu.hpa.render" (dict "root" . "name" (include "eshu.resolutionEngineFullname" .) "component" "resolution-engine" "base" .Values.resolutionEngine.autoscaling) }}
+{{- else }}
+{{- $root := . -}}
+{{- range $lane := $lanes }}
+{{- include "eshu.hpa.render" (dict "root" $root "name" (include "eshu.resolutionEngineLaneFullname" (dict "root" $root "lane" $lane)) "component" "resolution-engine" "laneName" $lane.name "base" $root.Values.resolutionEngine.autoscaling "override" (default dict $lane.autoscaling)) }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -72,7 +72,7 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 		t.Fatal("default compose still declares retired core-api service (removed in core v0.1.1)")
 	}
 
-	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}"
+	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}"
 	// workflow-coordinator runs the prebuilt eshu-workflow satellite image
 	// (verified in compose_workflow_satellite_test.go), not the core image.
 	for _, name := range []string{
@@ -83,6 +83,33 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 		service := requireComposeService(t, doc, name)
 		if service.Image != wantCoreImage {
 			t.Fatalf("%s image = %q, want %q", name, service.Image, wantCoreImage)
+		}
+	}
+
+	wantPostgresImage := "${POSTGRES_IMAGE:-postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5}"
+	for _, name := range []string{"postgres", "db-api-roles", "workflow-db-init"} {
+		service := requireComposeService(t, doc, name)
+		if service.Image != wantPostgresImage {
+			t.Fatalf("%s image = %q, want %q", name, service.Image, wantPostgresImage)
+		}
+	}
+
+	wantPythonImage := "${PYTHON_IMAGE:-python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e}"
+	if got := requireComposeService(t, doc, "workflow-coordinator-config").Image; got != wantPythonImage {
+		t.Fatalf("workflow-coordinator-config image = %q, want %q", got, wantPythonImage)
+	}
+
+	// Every service in the default Compose stack must default to an immutable
+	// digest-pinned reference so no floating tag slips in.
+	for name, service := range doc.Services {
+		defaultRef := service.Image
+		if strings.HasPrefix(defaultRef, "${") && strings.HasSuffix(defaultRef, "}") {
+			if _, after, ok := strings.Cut(defaultRef, ":-"); ok {
+				defaultRef = strings.TrimSuffix(after, "}")
+			}
+		}
+		if !digestedImageRef.MatchString(defaultRef) {
+			t.Fatalf("default compose service %q image %q (default %q) is not digest-pinned", name, service.Image, defaultRef)
 		}
 	}
 
