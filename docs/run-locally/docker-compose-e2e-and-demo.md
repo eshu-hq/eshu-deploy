@@ -237,9 +237,10 @@ collector not needed by one of the five questions (for example
 `collector-vault-live`, which the product Dockerfile does not build) is
 omitted.
 
-Host ports default off both the base stack (`8080`/`15432`/`7687`/`7474`) and
-the integration suite's ports (`18080`/`18091`) to avoid a collision when both
-run concurrently:
+Host ports default off the base stack (`8080`/`8081`/`15432`/`7687`/`7474`).
+`ESHU_DEMO_API_PORT` defaults to `18080` and `ESHU_DEMO_MCP_PORT` defaults to
+`18091` (matching `compose/docker-compose.demo.runtime.yaml`), so override them
+when running concurrently with another stack that uses those ports:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
