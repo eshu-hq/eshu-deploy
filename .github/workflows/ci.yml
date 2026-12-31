@@ -1,14 +1,16 @@
 # CI gates for eshu-deploy.
 #
 # Thin caller over the shared lane bodies in
-# eshu-hq/.github/.github/workflows/deploy-ci.yml (pinned below). This file
-# holds the triggers, the paths-filter `changes` job, the `lanes` call with
-# this repo's run-gate wiring, the weekly `scheduled-findings` job the
-# reusable cannot own, and the `ci-complete` aggregator. Stable job names
-# (org contract; only ci-complete is ever required in a ruleset): changes,
-# lanes, scheduled-findings, ci-complete. The lane set inside `lanes` is
-# lint, charts, compose, manifests, go, role-grants-live (check runs nest
-# as `lanes / <lane>`), identical to the retired inline lane names, so the
+# eshu-hq/.github/.github/workflows/deploy-ci.yml and
+# eshu-hq/.github/.github/workflows/public-hygiene.yml (both pinned below).
+# This file holds the triggers, the paths-filter `changes` job, the `lanes`
+# call with this repo's run-gate wiring, the `public-hygiene` call, the
+# weekly `scheduled-findings` job the reusable cannot own, and the
+# `ci-complete` aggregator. Stable job names (org contract; only ci-complete
+# is ever required in a ruleset): changes, lanes, public-hygiene,
+# scheduled-findings, ci-complete. The lane set inside `lanes` is lint,
+# charts, compose, manifests, go, role-grants-live (check runs nest as
+# `lanes / <lane>`), identical to the retired inline lane names, so the
 # required `ci-complete` context never churns.
 #
 # Each run-* input below is the exact expression the retired inline lane
@@ -48,8 +50,9 @@
 # github-actions proposes weekly grouped bumps via .github/dependabot.yml):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   eshu-hq/.github deploy-ci (eshu-hq/.github#32, 2026-12-29; manual re-pin)
+#   eshu-hq/.github deploy-ci (2026-12-29; manual re-pin)
 #                                        84ec542767d3c917279e78f09f7a8b15092ce055
+#   eshu-hq/.github public-hygiene       343f038577d14aee2ea588ee4b85827cc0467a9c
 # (actions/setup-python v6.3.0 ece7cb06caefa5fff74198d8649806c4678c61a1,
 # actions/setup-go v7.1.0 d8cbb8045d7f43706b9177cceb36c1f91a6644d5, and
 # azure/setup-helm v5.0.0 dda3372f752e03dde6b3237bc9431cdc2f7a02a2 now pin
@@ -118,7 +121,7 @@ jobs:
               - 'scripts/ci/role-grants-live.sh'
               - 'scripts/render-api-role-grants.sh'
               # scripts/ci/versions.sh is sourced by charts.sh: pin edits
-              # must run the lane (same green-by-skip class as #12).
+              # must run the lane to prevent green-by-skip drift.
               - 'scripts/ci/versions.sh'
             compose:
               - 'compose/**'
@@ -130,7 +133,7 @@ jobs:
               - 'helm/**'
               - 'scripts/ci/manifests.sh'
               # scripts/ci/versions.sh is sourced by manifests.sh: pin edits
-              # must run the lane (same green-by-skip class as #12).
+              # must run the lane to prevent green-by-skip drift.
               - 'scripts/ci/versions.sh'
             shell:
               - '**/*.sh'
@@ -148,7 +151,7 @@ jobs:
               - '.golangci.yml'
               - 'scripts/ci/go.sh'
               # versions.sh is sourced by go.sh: a pin-only edit must run
-              # this lane, not just lint (blocking P2 on #14).
+              # this lane, not just lint.
               - 'scripts/ci/versions.sh'
               - 'helm/**'
               - 'compose/**'
@@ -179,7 +182,7 @@ jobs:
     # No timeout-minutes: the schema forbids it on reusable-call jobs, so
     # queueing/wrapper overhead outside inner lanes falls back to GitHub's
     # 6h default. Each inner lane keeps its own 10/15-minute timeout.
-    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055  # deploy-ci (eshu-hq/.github#32, 2026-12-29; manual re-pin)
+    uses: eshu-hq/.github/.github/workflows/deploy-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055  # deploy-ci (2026-12-29; manual re-pin)
     # Explicit: the caller top-level permissions are empty, so the reusable
     # (which declares contents:read) gets nothing unless this job grants it.
     permissions:
@@ -231,8 +234,15 @@ jobs:
       go-command: 'bash scripts/ci/go.sh'
       role-grants-live-command: 'bash scripts/ci/role-grants-live.sh'
 
+  public-hygiene:
+    # Runs unconditionally (including docs-only PRs) to scan public-facing
+    # READMEs, docs/public, docs/dashboards, and workflow files.
+    uses: eshu-hq/.github/.github/workflows/public-hygiene.yml@343f038577d14aee2ea588ee4b85827cc0467a9c  # public-hygiene
+    permissions:
+      contents: read
+
   ci-complete:
-    needs: [changes, lanes]
+    needs: [changes, lanes, public-hygiene]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
