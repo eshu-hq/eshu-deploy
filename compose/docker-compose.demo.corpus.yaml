@@ -2,12 +2,13 @@
 # maintenance orchestrator. Use docker-compose.demo.yaml as the operator
 # entrypoint.
 #
-# The demo corpus is the manifest-declared subset of the golden-corpus-gate's
-# proven fixture/cassette set (specs/demo-first-answers.v1.yaml artifacts):
-# the union of repos and cassette families the five demo questions depend on.
-# ESHU_GITHUB_ORG=acme (set on demo-corpus-orchestrator below) matches the
-# gate's org pinning so the package-registry source_hint on lib-common
-# resolves to the in-corpus orders-api -> lib-common owner repo (rc-3).
+# The demo corpus is the manifest-declared subset of the end-to-end
+# integration fixture/cassette set (specs/demo-first-answers.v1.yaml
+# artifacts): the union of repos and cassette families the five demo
+# questions depend on. ESHU_GITHUB_ORG=acme (set on
+# demo-corpus-orchestrator below) matches the fixture org pinning so the
+# package-registry source_hint on lib-common resolves to the in-corpus
+# orders-api -> lib-common owner repo.
 
 x-demo-runtime-env: &demo_runtime_env
   ESHU_GRAPH_BACKEND: nornicdb
@@ -29,7 +30,7 @@ x-demo-runtime-env: &demo_runtime_env
   # discovered repo from ESHU_FILESYSTEM_ROOT into it (see
   # go/internal/collector/repo/git/selection_filesystem.go). Pointing both at the
   # same dir makes that clean wipe the staged fixtures before the copy reads
-  # them. This mirrors scripts/verify-golden-corpus-gate.sh, which stages into
+  # them. This mirrors the end-to-end integration runner, which stages into
   # a corpus dir and syncs into a separate repos dir.
   ESHU_FILESYSTEM_ROOT: /data/corpus
   ESHU_GIT_AUTH_METHOD: none
@@ -118,7 +119,7 @@ services:
   # bootstrap-index then syncs into ESHU_REPOS_DIR. The filesystem discovery
   # walker treats each immediate child of ESHU_FILESYSTEM_ROOT as a repo and
   # does not follow symlinks, so a symlinked fixture collapses to a single
-  # scope and breaks the cross-repo DEPENDS_ON edge (rc-3) this demo shows.
+  # scope and breaks the cross-repo DEPENDS_ON edge this demo shows.
   demo-corpus-staging:
     image: alpine:3.21
     user: "0:0"
@@ -303,7 +304,7 @@ services:
         condition: service_completed_successfully
 
   collector-tempo:
-    # Extracted satellite (#9172): the in-tree producer is deleted. The Eshu
+    # Extracted satellite: the in-tree producer is deleted. The Eshu
     # image stays the host and runs the component-extension worker; the
     # collector binary and manifest arrive from the digest-pinned satellite
     # seed image via the seed and reconcile services above, mirroring the
@@ -349,7 +350,7 @@ services:
     volumes:
       - ${ESHU_REPO_ROOT:-.}/testdata/cassettes/grafana:/cassettes:ro
 
-  # Loki runs the live-QA host-image-plus-seed shape (#9202): the in-tree
+  # Loki runs the live-QA host-image-plus-seed shape: the in-tree
   # producer is deleted and the satellite image ships only an SDK-stdio
   # collector (no -mode=cassette, no status server, no shell), so compose
   # uses no init containers: a seed service runs the satellite seed command
@@ -436,14 +437,13 @@ services:
         condition: service_completed_successfully
 
   # One-shot orchestrator: verify collector commits landed -> bootstrap-index
-  # -> drain -> deferred-relationship maintenance x2 -> drain, mirroring
-  # scripts/verify-golden-corpus-gate.sh's approximation of the ingester's
-  # continuous RunDeferredRelationshipMaintenance loop. Q2 (RUNS_IMAGE, rc-4)
-  # and Q4 (cross-repo DEPENDS_ON, rc-3) only converge after this sequence — a
-  # single bootstrap+reducer pass is NOT sufficient. Runs bootstrap-index and
-  # the reducer/projector binaries directly (built into the same product image)
-  # rather than depending on the gate-only eshu-golden-corpus-gate binary, which
-  # is not part of the Dockerfile build.
+  # -> drain -> deferred-relationship maintenance x2 -> drain, approximating
+  # the ingester's continuous RunDeferredRelationshipMaintenance loop.
+  # Q2 (RUNS_IMAGE) and Q4 (cross-repo DEPENDS_ON) only converge after this
+  # sequence — a single bootstrap+reducer pass is NOT sufficient. Runs
+  # bootstrap-index and the reducer/projector binaries directly (built into
+  # the same product image) rather than depending on a separate test-only
+  # harness binary, which is not part of the Dockerfile build.
   demo-corpus-orchestrator:
     build:
       context: ${ESHU_REPO_ROOT:-.}
@@ -466,7 +466,7 @@ services:
       # both defaulting to fixed ports 8080/9464. The orchestrator runs the
       # reducer and projector concurrently in one container, so a fixed port
       # collides ("bind: address already in use"). Give each an ephemeral port,
-      # exactly as scripts/verify-golden-corpus-gate.sh does for the same
+      # matching how the end-to-end integration harness runs the same
       # concurrently-run lifecycle binaries.
       ESHU_LISTEN_ADDR: "127.0.0.1:0"
       ESHU_METRICS_ADDR: "127.0.0.1:0"

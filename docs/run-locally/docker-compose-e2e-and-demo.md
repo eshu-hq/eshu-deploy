@@ -195,11 +195,10 @@ zero source facts fail the hosted collector proof.
 ## Demo Stack
 
 Use `docker-compose.demo.yaml` for a working, credential-free correlated-graph
-demo. It boots the same corpus family the golden-corpus gate proves
-(`scripts/verify-golden-corpus-gate.sh`) — the manifest-declared subset of
-fixtures and cassette families in `specs/demo-first-answers.v1.yaml` — so the
-five demo-first-answers questions answer correctly over HTTP with zero
-credential environment variables.
+demo. It boots the manifest-declared subset of fixtures and cassette families
+in `specs/demo-first-answers.v1.yaml` from the end-to-end integration fixture
+suite, so the five demo-first-answers questions answer correctly over HTTP
+with zero credential environment variables.
 
 From an `eshu-deploy` checkout, invoke `compose/docker-compose.demo.yaml` in
 either of two ways:
@@ -226,12 +225,12 @@ service groups.
 | --- | --- |
 | `demo-corpus-staging` | One-shot: copies (not symlinks) each manifest-declared repo fixture into the shared source corpus dir `/data/corpus` (`ESHU_FILESYSTEM_ROOT`). bootstrap-index syncs from there into `/data/repos` (`ESHU_REPOS_DIR`); the two must differ because the non-direct filesystem mode cleans the repos dir before copying. The filesystem discovery walker does not follow symlinks, so a symlinked fixture collapses to a single scope and breaks cross-repo edges. |
 | `collector-kubernetes-live`, `collector-oci-registry`, `collector-gcp-cloud`, `collector-package-registry`, `collector-pagerduty`, `collector-tempo`, `collector-prometheus-mimir`, `collector-grafana` | `-mode=cassette` replays of `testdata/cassettes/<family>/supply-chain-demo.json`. Each replays its recorded fixture, commits its facts, then keeps its status server up (cassette collectors run as a hosted service, not a one-shot). The orchestrator gates on `service_healthy` and then verifies every collector's facts landed in `ingestion_scopes` before running bootstrap, so a collector that is up but has not yet committed cannot advance the pipeline on a partial corpus. Loki instead runs the host-image-plus-seed lane (see `docker-compose.demo.corpus.yaml`): the `collector-loki-seed` one-shot runs the satellite `collector seed` into a named component volume, the `collector-loki-reconcile` one-shot grants/installs/enables the allowlisted component, and `collector-loki` runs the component-extension worker. The credential-free demo ships no live Loki target so the worker idles healthy until an operator supplies live targets; the `testdata/cassettes/loki` bind is retained for the follow-up replay wiring. |
-| `demo-corpus-orchestrator` | One-shot: `bootstrap-index` -> drain -> deferred-relationship maintenance pass x2 (`bootstrap-index` rerun + drain each), mirroring the golden-corpus gate's approximation of the ingester's continuous `RunDeferredRelationshipMaintenance` loop. Required for the cross-repo `DEPENDS_ON` (rc-3) and `RUNS_IMAGE` (rc-4) correlations Q2 and Q4 depend on to converge; a single bootstrap+reducer pass is not sufficient. |
+| `demo-corpus-orchestrator` | One-shot: `bootstrap-index` -> drain -> deferred-relationship maintenance pass x2 (`bootstrap-index` rerun + drain each), approximating the ingester's continuous `RunDeferredRelationshipMaintenance` loop. Required for the cross-repo `DEPENDS_ON` and `RUNS_IMAGE` correlations Q2 and Q4 depend on to converge; a single bootstrap+reducer pass is not sufficient. |
 | `eshu` | HTTP API, gated on `demo-corpus-orchestrator` completion. |
 | `mcp-server` | MCP HTTP runtime, gated on `demo-corpus-orchestrator` completion. |
 
-The demo corpus is a trimmed, manifest-declared subset of the golden-corpus
-gate's proven 20-repo/17-cassette set: the union of repos and cassette
+The demo corpus is a trimmed, manifest-declared subset of the end-to-end
+integration suite's 20-repo/17-cassette set: the union of repos and cassette
 families each of the five questions' `artifacts` declares in
 `specs/demo-first-answers.v1.yaml` (6 repos, 9 cassette families). Every
 collector not needed by one of the five questions (for example
@@ -239,7 +238,7 @@ collector not needed by one of the five questions (for example
 omitted.
 
 Host ports default off both the base stack (`8080`/`15432`/`7687`/`7474`) and
-the golden-corpus gate's ports (`18080`/`18091`) to avoid a collision when both
+the integration suite's ports (`18080`/`18091`) to avoid a collision when both
 run concurrently:
 
 | Variable | Default | Purpose |

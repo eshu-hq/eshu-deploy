@@ -5,8 +5,8 @@ package runtime
 
 import "testing"
 
-// neo4jCompatibilityImage is the Neo4j artifact the #6782 B-7 Neo4j cell and
-// its live differential tests were proven on. A tag alone can be retargeted
+// neo4jCompatibilityImage is the Neo4j artifact the Neo4j integration cell
+// and its live differential tests were proven on. A tag alone can be retargeted
 // upstream, which would flip the Neo4j cell with no Eshu change.
 const neo4jCompatibilityImage = "neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f"
 

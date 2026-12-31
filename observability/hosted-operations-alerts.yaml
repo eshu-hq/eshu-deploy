@@ -194,11 +194,11 @@ groups:
           runbook_section: reopen-breaker
         annotations:
           summary: "Reopen breaker parked in each of the last 3 hourly windows"
-          description: "The maintenance reopen circuit breaker parked its owed reopens in each of the last 3 hourly windows for domain {{ $labels.domain }}. Nothing is dropped: parked rows stay succeeded and the next pass lists them again, but owed replays wait without bound while parking continues. This is a ticket, not a page: the reopen path is delayed, not broken (#11594)."
+          description: "The maintenance reopen circuit breaker parked its owed reopens in each of the last 3 hourly windows for domain {{ $labels.domain }}. Nothing is dropped: parked rows stay succeeded and the next pass lists them again, but owed replays wait without bound while parking continues. This is a ticket, not a page: the reopen path is delayed, not broken."
           runbook: "Read eshu_dp_maintenance_reopen_parked_by_breaker_total by domain (deployment_mapping, code_import_repo_edge) and the reducer maintenance reopen logs for the miss fraction that trips the breaker. Persistent churn in the catalog keeps the miss fraction above the trip point; find what keeps invalidating it before changing the breaker threshold. Parked rows are not lost, so do not replay or restart broadly to clear it."
 
       - alert: EshuHostedSourceConsultLatencyHigh
-        # Named p95-100ms consult-cost alert (#13183, #11512, #10882). The
+        # Named p95-100ms consult-cost alert. The
         # histogram registers an explicit 0.1 s bucket edge; series are only
         # emitted when ESHU_SOURCE_BACKPRESSURE_* is enabled, so this rule
         # stays inert until source backpressure is armed. Pinned by
