@@ -84,7 +84,7 @@ see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-st
 
 | Compose file or profile | What it starts | Use it when |
 | --- | --- | --- |
-| `docker-compose.yaml` | Default stack (pre-built images, no source build): Neo4j, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, published `eshu-api` (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`, `ESHU_API_GRAPH_READ_*` graph reads), headless `core-api`, published `eshu-mcp`, ingester, reducer, and an always-on projector. | You want the normal local product stack. |
+| `docker-compose.yaml` | Default stack (pre-built images, no source build): Neo4j, Postgres, migration, `db-api-roles` (provisions 3 least-privilege Postgres roles for `eshu-api`), workspace setup, bootstrap indexing, published `eshu-api` (3 cohesive Postgres pools, `ESHU_API_DRAIN_BUDGET=390s`, `ESHU_API_GRAPH_READ_*` graph reads), published `eshu-mcp`, ingester, reducer, and an always-on projector (`eshu-ingester --role=project`). | You want the normal local product stack. |
 | `docker-compose.neo4j.yml` | Source-build Neo4j variant of the default stack (builds the Eshu services from an `eshu` checkout instead of pulling the published images). Includes the workflow-coordinator profile but not the default webhook profile. | You are developing Eshu itself and want your local changes in the stack. |
 | `docker-compose.telemetry.yml` | Jaeger, OpenTelemetry collector, and OTLP export settings. | You need local traces or metrics export. |
 | `--profile workflow-coordinator` | Adds the extracted `eshu-workflow` satellite (`workflow-db-init`, `claim-plane`, `workflow-coordinator-config`, `workflow-coordinator`) to the default or Neo4j stack. | You are testing collector claims, scheduling, or control-plane behavior. |
@@ -241,9 +241,9 @@ than shell history or Compose command lines.
 The default stack runs the digest-pinned Neo4j image
 `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f`
 (override with `NEO4J_IMAGE`) and the published Eshu images
-`ghcr.io/eshu-hq/eshu:0.1.0` (core services; override with `ESHU_IMAGE`),
+`ghcr.io/eshu-hq/eshu:0.1.1` (core services; override with `ESHU_IMAGE`),
 `ghcr.io/eshu-hq/eshu-api:0.7.0` (HTTP API; override with `ESHU_API_IMAGE`),
-`ghcr.io/eshu-hq/eshu-mcp:0.3.0` (MCP server; override with `ESHU_MCP_IMAGE`),
+`ghcr.io/eshu-hq/eshu-mcp:0.3.2` (MCP server; override with `ESHU_MCP_IMAGE`),
 and digest-pinned `ghcr.io/eshu-hq/eshu-collector-git:v0.3.0` (seeded into
 `/data/.eshu/collector-git/collector` by `git-satellite-seed` for
 `bootstrap-index` and `ingester`; override with `ESHU_COLLECTOR_GIT_IMAGE` /

@@ -177,24 +177,32 @@ func TestHelmExtractedApiSchemaRejects(t *testing.T) {
 }
 
 // TestHelmMCPServerImageFallbackAndPin guards the mcpServer.image knob:
-// empty renders the shared monolith image, a set pin renders verbatim.
-// The #9521 staging gate is gone (see values.yaml); the pin is live.
+// default pins standalone eshu-mcp:0.3.2 by digest, explicit pins render
+// verbatim, and clearing mcpServer.image falls back to the shared core image.
 func TestHelmMCPServerImageFallbackAndPin(t *testing.T) {
 	t.Parallel()
 
+	const defaultPin = "ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04"
 	deployment := requireHelmManifest(t, renderHelmChart(t), "Deployment", "eshu-mcp-server")
 	container := requireHelmContainer(t, deployment, "mcp-server")
-	fallback, ok := container["image"].(string)
-	if !ok || !strings.HasPrefix(fallback, "ghcr.io/eshu-hq/eshu:") {
-		t.Fatalf("default mcp-server image = %#v, want shared monolith image", container["image"])
+	if got := container["image"]; got != defaultPin {
+		t.Fatalf("default mcp-server image = %#v, want %#v", got, defaultPin)
 	}
 
-	const pin = "ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290"
+	const customPin = "registry.internal.local/eshu/eshu-mcp@sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	pinned := requireHelmManifest(t,
-		renderHelmChart(t, "--set-string", "mcpServer.image="+pin),
+		renderHelmChart(t, "--set-string", "mcpServer.image="+customPin),
 		"Deployment", "eshu-mcp-server")
-	if got := requireHelmContainer(t, pinned, "mcp-server")["image"]; got != pin {
-		t.Fatalf("pinned mcp-server image = %#v, want %#v", got, pin)
+	if got := requireHelmContainer(t, pinned, "mcp-server")["image"]; got != customPin {
+		t.Fatalf("pinned mcp-server image = %#v, want %#v", got, customPin)
+	}
+
+	legacy := requireHelmManifest(t,
+		renderHelmChart(t, "--set-string", "mcpServer.image="),
+		"Deployment", "eshu-mcp-server")
+	fallback, ok := requireHelmContainer(t, legacy, "mcp-server")["image"].(string)
+	if !ok || !strings.HasPrefix(fallback, "ghcr.io/eshu-hq/eshu:") {
+		t.Fatalf("legacy cleared mcp-server image = %#v, want shared core image", fallback)
 	}
 }
 

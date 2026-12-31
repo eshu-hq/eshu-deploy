@@ -82,7 +82,7 @@ services:
       retries: 10
 
   db-migrate:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     command: ["/usr/local/bin/eshu-bootstrap-data-plane"]
     healthcheck:
       disable: true
@@ -143,7 +143,7 @@ services:
         condition: service_completed_successfully
 
   workspace-setup:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     user: "0:0"
     healthcheck:
       disable: true
@@ -189,7 +189,7 @@ services:
         condition: service_completed_successfully
 
   bootstrap-index:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     healthcheck:
       disable: true
     ports:
@@ -320,31 +320,8 @@ services:
       workspace-setup:
         condition: service_completed_successfully
 
-  core-api:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
-    command: ["/usr/local/bin/eshu-core-api", "--addr", ":8080"]
-    ports:
-      - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_CORE_API_PORT:-18088}:8080"
-    environment:
-      ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
-      ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
-      ESHU_HOME: /tmp/.eshu
-      HOME: /tmp
-      ESHU_AUTH_SECRET_ENC_KEY: ${ESHU_AUTH_SECRET_ENC_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
-      ESHU_DEPLOYMENT_ENVIRONMENT: local-compose
-      ESHU_PROMETHEUS_METRICS_ENABLED: "true"
-      ESHU_PROMETHEUS_METRICS_PORT: "9464"
-    depends_on:
-      db-migrate:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-
   mcp-server:
-    image: ${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.0@sha256:02f166a064a50a009cf10fb3ea17c4a9b475b24466f26370b246ba6862c1b290}
+    image: ${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04}
     # Published eshu-mcp satellite (entrypoint /eshu-mcp, distroless). It is
     # a core-forwarding edge: -core-base-url is required and the listen
     # address travels on -addr. No healthcheck: the image has no curl.
@@ -411,7 +388,7 @@ services:
         condition: service_started
 
   ingester:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
       interval: 15s
@@ -593,7 +570,7 @@ services:
   component-extension-collector:
     profiles:
       - component-extension-collector
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -644,7 +621,7 @@ services:
   # Production (8+ vCPU): ESHU_REDUCER_WORKERS=8, ESHU_SHARED_PROJECTION_WORKERS=4,
   # ESHU_SHARED_PROJECTION_PARTITION_COUNT=8, ESHU_REDUCER_BATCH_CLAIM_SIZE=64
   resolution-engine:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     command: ["/usr/local/bin/eshu-reducer"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -720,9 +697,9 @@ services:
   # writer that co-claims with the ingester; keep the combined in-flight total
   # near the backend throughput knee (#4728).
   projector:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
     restart: on-failure
-    command: ["/usr/local/bin/eshu-projector"]
+    command: ["/usr/local/bin/eshu-ingester", "--role=project"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
       interval: 15s
@@ -777,7 +754,7 @@ services:
   # Provider edge (#9950): the extracted eshu-webhook satellite verifies
   # provider signatures and submits normalized triggers to the intake host
   # below. The satellite is a pinned image; the intake host also runs a
-  # published image (${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}), not a build
+  # published image (${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}), not a build
   # from an eshu checkout.
   webhook-satellite:
     profiles:
@@ -797,20 +774,22 @@ services:
       ESHU_AWS_FRESHNESS_TOKEN: ${ESHU_AWS_FRESHNESS_TOKEN:-}
       ESHU_WEBHOOK_PAGERDUTY_SECRET: ${ESHU_WEBHOOK_PAGERDUTY_SECRET:-}
       ESHU_WEBHOOK_JIRA_SECRET: ${ESHU_WEBHOOK_JIRA_SECRET:-}
-      ESHU_WEBHOOK_INTAKE_URL: http://webhook-intake:8080
+      ESHU_WEBHOOK_INTAKE_URL: http://webhook-intake:8088
       ESHU_WEBHOOK_INTAKE_TOKEN: ${ESHU_WEBHOOK_INTAKE_TOKEN:-}
       ESHU_WEBHOOK_MAX_BODY_BYTES: ${ESHU_WEBHOOK_MAX_BODY_BYTES:-1048576}
     depends_on:
       webhook-intake:
         condition: service_started
 
-  # Core intake host (#9950): authenticates the satellite and persists
-  # durable triggers in Postgres. Serves no provider-facing routes.
+  # Core intake host (#9950, eshu-hq/eshu#13520): runs eshu-ingester with
+  # ESHU_WEBHOOK_INTAKE_LISTEN on :8088 (non-colliding with :8080 admin/healthz)
+  # to authenticate the satellite and persist durable triggers in Postgres.
+  # Serves no provider-facing routes.
   webhook-intake:
     profiles:
       - webhook
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.0}
-    command: ["/usr/local/bin/eshu-webhook-intake"]
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1}
+    command: ["/usr/local/bin/eshu-ingester", "--role=project"]
     restart: on-failure
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -818,12 +797,20 @@ services:
       timeout: 5s
       retries: 10
     environment:
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: neo4j
+      NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_POSTGRES_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
       ESHU_HOME: /tmp/.eshu
       HOME: /tmp
       ESHU_DEPLOYMENT_ENVIRONMENT: local-compose
       ESHU_PROMETHEUS_METRICS_ENABLED: "true"
+      ESHU_WEBHOOK_INTAKE_LISTEN: ":8088"
       ESHU_WEBHOOK_INTAKE_TOKEN: ${ESHU_WEBHOOK_INTAKE_TOKEN:-}
       ESHU_WEBHOOK_MAX_BODY_BYTES: ${ESHU_WEBHOOK_MAX_BODY_BYTES:-1048576}
     depends_on:

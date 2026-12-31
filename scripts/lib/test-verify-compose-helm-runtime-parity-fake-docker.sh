@@ -76,9 +76,6 @@ if [[ "${args}" == *"docker-compose.yaml config"* ]]; then
       ESHU_POSTGRES_DSN: postgresql://eshu:change-me@postgres:5432/eshu
       NEO4J_URI: bolt://neo4j:7687
       ESHU_PROMETHEUS_METRICS_PORT: "9464"
-  core-api:
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
   ingester:
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]'

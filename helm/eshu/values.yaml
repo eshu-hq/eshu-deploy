@@ -285,16 +285,16 @@ mcpServer:
   enabled: true
   replicas: 1
   revisionHistoryLimit: 3
-  # Full image reference override for the extracted eshu-mcp binary
-  # (Refs eshu-hq/eshu#9633, part of #6707; MCP cutover eshu-hq/eshu#8873 is
-  # closed and eshu-hq/eshu#9521 is closed, so the staging gate is gone).
-  # A set pin renders the extracted /eshu-mcp entrypoint with
-  # --core-base-url args below. Empty (the default) keeps the shared
-  # monolith image below.
-  image: ""
-  # Core read-API origin the extracted binary dispatches to (/eshu-mcp
-  # --core-base-url). Empty omits the flag and the binary fails closed at
-  # startup, mirroring the extractedApi edge; ignored on the monolith path.
+  # Standalone eshu-mcp satellite image (entrypoint /eshu-mcp, distroless).
+  # Default pins the published multi-arch v0.3.2 release by digest for core
+  # v0.1.1+ (the monolith `eshu` CLI was retired in eshu-hq/eshu#13520).
+  # Clear to "" only when pinning a legacy pre-0.1.1 monolith core image.
+  image: "ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04"
+  # Core read-API origin for /eshu-mcp --core-base-url. When empty and
+  # extractedApi.enabled=true, templates automatically wire
+  # http://<release>-extracted-api:<extractedApi.port>. When empty and
+  # extractedApi.enabled=false, the flag is omitted and /eshu-mcp fails closed
+  # at startup. Ignored when mcpServer.image is cleared on the legacy path.
   coreBaseURL: ""
   # MCP-only environment variables. To choose what tools/list advertises, set
   # ESHU_MCP_TOOL_SURFACE here. Unset means full. A direct tools/call to a tool

@@ -22,6 +22,7 @@ release records a wider tested range.
 | --- | --- | --- |
 | eshu core (`ghcr.io/eshu-hq/eshu`) | `0.1.1` | `0.1.1` (retires `eshu-core-api`; `eshu-ingester` hosts `:8089` `CommitClaimFacts` & webhook intake; includes all 4+1 canonical profile domains and per-activation `scanInterval`) |
 | eshu API (`ghcr.io/eshu-hq/eshu-api`) | `0.7.0` | `0.7.0` (`sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1`) |
+| eshu MCP (`ghcr.io/eshu-hq/eshu-mcp`) | `0.3.2` | `0.3.2` (`sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04`) |
 | eshu chart (`eshu`) | `0.6.0` | `0.6.0` (removes NornicDB; defaults `api.enabled=false`, `serviceAccount.automountServiceAccountToken=false`; adds `imagePullSecrets` and `image.digest`) |
 | Loki collector (digest-pinned) | `sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e` | `sha256:9c2c6712d6aa3e368feaf5137c5d82b16c3d02fbfe7f71148a32d2d23b649c6e` |
 | Tempo collector (digest-pinned) | `sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1` | `sha256:3cd533ba373f1c10cd4d78642c424f4fec56e4f9f92a9febab8934bcb3e0d8b1` |

@@ -36,6 +36,15 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-mcp-server" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{- define "eshu.mcpServerCoreBaseURL" -}}
+{{- $override := trim (toString (default "" .Values.mcpServer.coreBaseURL)) -}}
+{{- if ne $override "" -}}
+{{- $override -}}
+{{- else if .Values.extractedApi.enabled -}}
+{{- printf "http://%s:%d" (include "eshu.extractedApiFullname" .) (int .Values.extractedApi.port) -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "eshu.extractedApiFullname" -}}
 {{- printf "%s-extracted-api" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

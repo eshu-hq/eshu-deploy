@@ -43,14 +43,62 @@ func TestHelmNeo4jNoSecretPathKeepsBoltCredentials(t *testing.T) {
 func TestHelmMCPDeploymentStartsHTTPTransport(t *testing.T) {
 	t.Parallel()
 
-	deployment := requireHelmManifest(t, renderHelmChart(t), "Deployment", "eshu-mcp-server")
-	container := requireHelmContainer(t, deployment, "mcp-server")
+	t.Run("default renders standalone /eshu-mcp with auto-wired extracted-api coreBaseURL", func(t *testing.T) {
+		t.Parallel()
 
-	command := helmStringSlice(container["command"])
-	want := []string{"eshu", "mcp", "start", "--transport", "http"}
-	if !stringSlicesEqual(command, want) {
-		t.Fatalf("mcp command = %#v, want %#v", command, want)
-	}
+		deployment := requireHelmManifest(t, renderHelmChart(t), "Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+
+		command := helmStringSlice(container["command"])
+		if !stringSlicesEqual(command, []string{"/eshu-mcp"}) {
+			t.Fatalf("mcp command = %#v, want [/eshu-mcp]", command)
+		}
+		args := helmStringSlice(container["args"])
+		wantArgs := []string{"--core-base-url", "http://eshu-extracted-api:8080"}
+		if !stringSlicesEqual(args, wantArgs) {
+			t.Fatalf("mcp args = %#v, want %#v", args, wantArgs)
+		}
+	})
+
+	t.Run("explicit mcpServer.coreBaseURL overrides auto-wired extracted-api origin", func(t *testing.T) {
+		t.Parallel()
+
+		deployment := requireHelmManifest(t,
+			renderHelmChart(t, "--set", "mcpServer.coreBaseURL=https://api.internal:8443"),
+			"Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+		args := helmStringSlice(container["args"])
+		wantArgs := []string{"--core-base-url", "https://api.internal:8443"}
+		if !stringSlicesEqual(args, wantArgs) {
+			t.Fatalf("mcp override args = %#v, want %#v", args, wantArgs)
+		}
+	})
+
+	t.Run("extractedApi disabled with empty coreBaseURL omits --core-base-url (fail-closed)", func(t *testing.T) {
+		t.Parallel()
+
+		deployment := requireHelmManifest(t,
+			renderHelmChart(t, "--set", "extractedApi.enabled=false"),
+			"Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+		if args := helmStringSlice(container["args"]); len(args) != 0 {
+			t.Fatalf("mcp args with extractedApi.enabled=false = %#v, want omitted (fail-closed)", args)
+		}
+	})
+
+	t.Run("clearing mcpServer.image restores legacy monolith command", func(t *testing.T) {
+		t.Parallel()
+
+		deployment := requireHelmManifest(t,
+			renderHelmChart(t, "--set-string", "mcpServer.image="),
+			"Deployment", "eshu-mcp-server")
+		container := requireHelmContainer(t, deployment, "mcp-server")
+		command := helmStringSlice(container["command"])
+		want := []string{"eshu", "mcp", "start", "--transport", "http"}
+		if !stringSlicesEqual(command, want) {
+			t.Fatalf("legacy mcp command = %#v, want %#v", command, want)
+		}
+	})
 }
 
 // TestHelmMCPDeploymentDisablesUnauthEscapeHatch is the issue #5168 review P1

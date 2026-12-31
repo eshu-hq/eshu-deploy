@@ -102,7 +102,7 @@ core image.
 | `api.enabled` | `false` | Retired legacy `Deployment/<release>-api`. Keep `false` on `v0.1.1+`. |
 | `api.commitListener.*` | `enabled: false`, port `8089` | Optional `:8089` `CommitClaimFacts` intake. On `v0.1.1+` (`api.enabled=false`), wired onto `StatefulSet/<release>` (`eshu-ingester`) with `Service/<release>-api-commit` and `NetworkPolicy` port `8089`. |
 | `mcpServer.enabled` | `true` | Renders `Deployment/<release>-mcp-server` and Service on port `8080`. |
-| `mcpServer.image` / `coreBaseURL` | `""` / `""` | Set to the digest-pinned `ghcr.io/eshu-hq/eshu-mcp` image and API origin (e.g. `http://eshu-extracted-api:8080`) to run `/eshu-mcp --core-base-url`. |
+| `mcpServer.image` / `coreBaseURL` | `ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b...` / `""` | Runs standalone `/eshu-mcp --core-base-url`. When `coreBaseURL` is empty and `extractedApi.enabled=true`, auto-wires `http://<release>-extracted-api:<extractedApi.port>`; fails closed when both are unset/disabled. |
 
 ## Ingester and Resolution Engine
 

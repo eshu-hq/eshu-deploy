@@ -117,7 +117,6 @@ func TestHelmAirgapImageDigestsAndAppVersionFallback(t *testing.T) {
 		}{
 			{kind: "StatefulSet", name: "eshu", container: "ingester"},
 			{kind: "Deployment", name: "eshu-resolution-engine", container: "resolution-engine"},
-			{kind: "Deployment", name: "eshu-mcp-server", container: "mcp-server"},
 			{kind: "Job", name: "eshu-schema-bootstrap", container: "schema-bootstrap"},
 		} {
 			m := requireHelmManifest(t, manifests, target.kind, target.name)
