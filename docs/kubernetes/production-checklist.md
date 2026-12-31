@@ -37,9 +37,11 @@ Use this list before a team relies on a Kubernetes deployment.
 - `networkPolicy.egress.mode` is set to `restricted` unless a separate cluster
   policy system owns outbound controls. Start from
   [`helm/eshu/examples/values-restricted-egress.yaml`](../../helm/eshu/examples/values-restricted-egress.yaml)
-  and verify with
-  `scripts/verify-hosted-network-policy-egress.sh -f <your-values.yaml>`. Broad
-  egress is documented as a temporary governance risk.
+  and pass every values file you deploy to
+  `scripts/verify-hosted-network-policy-egress.sh -f <your-values.yaml> -f ./helm/eshu/examples/values-restricted-egress.yaml`
+  (confirming it prints `verified restricted NetworkPolicy egress`, since
+  `broad` mode exits 0 with a governance warning). Broad egress is documented
+  as a temporary governance risk.
 - Restricted NetworkPolicy values include only the required DNS, datastore,
   graph, internal-service, collector-provider, semantic-provider, and extension
   destinations.
