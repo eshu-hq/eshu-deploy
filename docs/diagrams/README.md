@@ -92,8 +92,10 @@ followed by the optional `api-role-grants` Job at wave `-5` when enabled to
 apply least-privilege Postgres grants. It then rolls out `extracted-api`
 (Deployment and Service serving the HTTP API on `:8080` over 3+1 cohesive
 Postgres pools plus an optional Neo4j `graphRead` pool), MCP server, ingester
-(which also hosts the optional `:8089` `CommitClaimFacts` and webhook intake
-listener), and resolution engine as separate workloads. Postgres and Neo4j are
+(which also hosts the optional `:8089` `CommitClaimFacts` listener; when
+`webhookSatellite` is enabled it forwards to an operator-provided intake
+endpoint configured via `webhookSatellite.intake.url`), and resolution engine
+as separate workloads. Postgres and Neo4j are
 yours to provide, because the chart does not install either. Neo4j is the sole
 supported deployment graph backend; bundled NornicDB was removed from
 `helm/eshu` in chart `0.6.0`, and setting `nornicdb.enabled=true` or
