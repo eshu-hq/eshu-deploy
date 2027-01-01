@@ -43,7 +43,7 @@ default, configurable via `ESHU_WORKFLOW_POSTGRES_DB` and created by
 `claim-plane` over HTTP. Claim-aware Compose collectors claim from
 `http://claim-plane:8080` (`ESHU_WORKFLOW_CLAIM_PLANE_URL`) and commit directly
 to core Postgres fenced via `claim-plane`'s `ValidateAndPinClaimForCommit`
-route, so `core-api`'s optional single-component `:8089` `CommitClaimFacts`
+route, so `eshu-ingester`'s optional `:8089` `CommitClaimFacts`
 listener remains dark by default (`CLAIMPLANE_CORE_COMMIT_URL` unset).
 
 The satellite coordinator starts dark by default:
@@ -115,7 +115,7 @@ The Tier-2 and v2.5 Terraform state drift overlays
 collector removal: they drove the deleted in-tree binary against MinIO, which
 the extracted satellite does not serve. Tier 1 (handcrafted facts through the
 same reducer drift handler) remains; see
-[Verification Gates](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing/verification-gates.md#targeted-graph-and-terraform-gates).
+[Local Testing Reference](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing.md).
 Do not treat collector end-to-end drift as proven until the satellite-based
 revival follow-up (linked from the removal evidence doc) lands.
 
@@ -171,8 +171,7 @@ acceptance-unit transaction opened releases the lease at once; after that point 
 
 For the service list, proof commands, AWS credential requirements, pprof ports,
 and acceptance evidence, see
-[Remote Collector E2E](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing/remote-collector-e2e.md)
-and [Profiling And Concurrency](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing/profiling-and-concurrency.md#remote-e2e-worker-profiles).
+[Local Testing Reference](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing.md).
 The optional `docker-compose.remote-e2e.pprof.yaml` overlay binds host pprof
 ports to `127.0.0.1`; pair it with
 `docker-compose.remote-e2e.observability.pprof.yaml` when the observability
@@ -213,7 +212,7 @@ and orchestrator scripts on `ESHU_REPO_ROOT` (or `--project-directory`) while
 anchoring `include:`, `extends:`, and `db-api-roles` grants on
 `ESHU_DEPLOY_CHECKOUT`. You can also start the demo via `eshu demo up` using
 [`eshu/scripts/install.sh`](https://github.com/eshu-hq/eshu/blob/main/scripts/install.sh);
-see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/first-five-questions.md).
 
 The stack is standalone and defaults the Compose project to `eshu-demo`. The
 root file (`compose/docker-compose.demo.yaml`) is the operator entrypoint; it
@@ -286,7 +285,7 @@ send `Authorization: Bearer <key>`.
 
 For the proof gate and its no-regression / no-observability-change evidence,
 see
-[Demo Compose Stack Proof](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing.md#demo-compose-stack-proof).
+[Local Testing Reference](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/local-testing.md).
 
 ## SSO Auth E2E Stack
 

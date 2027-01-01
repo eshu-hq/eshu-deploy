@@ -8,5 +8,5 @@ spec:
   source:
     helm:
       valueFiles:
-        - deploy/argocd/base/values.yaml
-        - deploy/argocd/overlays/aws/values.yaml
+        - /gitops/argocd/base/values.yaml
+        - /gitops/argocd/overlays/aws/values.yaml

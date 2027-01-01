@@ -11,7 +11,7 @@ is needed (an older `v0.1.0` pin supports only the shared-token path). It
 complements
 [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks),
 which documents the chart's `webhookSatellite.gcpFreshness` block, and
-[Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md),
+[Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/env-registry/collectors-platform.md),
 which documents the `ESHU_GCP_FRESHNESS_*` variables.
 
 All identifiers below (`PLACEHOLDER-PROJECT`, `PLACEHOLDER-ORG-ID`, feed and
@@ -287,7 +287,7 @@ matching a configured, enabled GCP collector instance scope.
 GCP collector work is normally driven by the workflow coordinator's periodic
 reconcile loop
 (`ESHU_WORKFLOW_COORDINATOR_RECONCILE_INTERVAL`, default `30s`; see
-[Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md)).
+[Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/env-registry/collectors-platform.md)).
 Once the CAI feed is delivering freshness triggers reliably, near-real-time
 change detection no longer depends solely on that poll cadence — the feed
 triggers a targeted rescan of the affected scope as soon as a notification
@@ -485,7 +485,7 @@ even after the feed is verified working.
 ## Related docs
 
 - [Helm Values Reference](helm-values.md#collectors-workflow-and-webhooks)
-- [Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/environment-collectors.md)
+- [Environment Variables — Collectors](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/env-registry/collectors-platform.md)
 - [Incremental Freshness Model](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/incremental-freshness-model.md)
 - [Telemetry Coverage Contract](https://github.com/eshu-hq/eshu/blob/main/docs/internal/observability/telemetry-coverage.md)
 - [GCP Cloud Collector Contract](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/gcp-cloud-collector-contract.md)

@@ -58,10 +58,12 @@ described in [Run an extracted collector](docs/kubernetes/run-an-extracted-colle
 
 ## Quickstart
 
-Just evaluating Eshu on a laptop? The fastest zero-credential path is
-`eshu demo up` using
+Want a 60-second zero-Docker start on a single local git repository? Use
+standalone [`eshu-local`](https://github.com/eshu-hq/eshu-local) (`eshu-local index`,
+`eshu-local dead-code`, `eshu-local mcp` on embedded SQLite). For a
+zero-credential org-scale demo on Docker, run `eshu demo up` using
 [`eshu/scripts/install.sh`](https://github.com/eshu-hq/eshu/blob/main/scripts/install.sh);
-see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/first-five-questions.md).
 
 ### Shared service with the published Helm chart
 

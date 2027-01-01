@@ -110,4 +110,4 @@ Start with concrete questions:
 - "Trace this service to its deployment manifests."
 - "What infrastructure does this workload use?"
 
-For more examples, see [Starter Prompts](https://github.com/eshu-hq/eshu/blob/main/docs/public/guides/starter-prompts.md).
+For more examples, see [Ask from an Assistant](https://github.com/eshu-hq/eshu/blob/main/docs/public/tutorials/ask-from-assistant.md).

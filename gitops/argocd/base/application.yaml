@@ -6,13 +6,13 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/eshu-hq/eshu.git
+    repoURL: https://github.com/eshu-hq/eshu-deploy.git
     targetRevision: main
-    path: deploy/helm/eshu
+    path: helm/eshu
     helm:
       releaseName: eshu
       valueFiles:
-        - deploy/argocd/base/values.yaml
+        - /gitops/argocd/base/values.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: eshu

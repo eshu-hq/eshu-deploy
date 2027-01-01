@@ -48,7 +48,7 @@ schema, graph schema, and worker behavior move together.
    need no migration.
 
 ```bash
-# Placeholders: use real release tags (OCI image tags omit leading v, e.g. 0.1.0).
+# Placeholders: use real release tags (OCI image tags omit leading v, e.g. 0.1.1).
 FROM=<tag the cluster runs now>
 TO=<tag you are upgrading to>
 
@@ -291,4 +291,5 @@ evidence.
 
 - [QA drill window](https://github.com/eshu-hq/eshu/blob/main/docs/internal/runbooks/qa-drill-window.md) — rehearses this
   checklist on a QA environment before the real cutover.
-- [Collector cutover rollback](https://github.com/eshu-hq/eshu/blob/main/docs/internal/runbooks/collector-cutover-rollback.md)
+- [Upgrades and Rollback](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/upgrades-and-rollback.md) — core upgrade and rollback reference.
+- [Collector Cutover Hygiene](collector-cutover-hygiene.md) — cutover and rollback checklist for extracted collectors.

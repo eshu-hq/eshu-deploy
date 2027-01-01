@@ -20,7 +20,6 @@ flowchart LR
   Projector["projector"]
   Graph[("neo4j: graph")]
   API["eshu (standalone eshu-api :8080)"]
-  CoreAPI["core-api (headless, Postgres only)"]
   MCP["mcp-server :8081"]
   You["You and your assistants"]
   Setup --> Pg
@@ -36,7 +35,6 @@ flowchart LR
   You --> MCP
   API -->|"3 Postgres pools"| Pg
   API -->|"graphRead (Neo4j)"| Graph
-  CoreAPI -->|"Postgres only"| Pg
   MCP --> API
   MCP --> Pg
   MCP --> Graph
@@ -48,8 +46,7 @@ to provision the three least-privilege Postgres roles for `eshu-api`. The
 ingester feeds facts into Postgres while the reducer links them into Neo4j and
 the projector drains source-local projection work. You query the standalone
 `eshu` API on port 8080 (backed by its three cohesive Postgres pools plus Neo4j
-graph-read) or `mcp-server` on port 8081. Headless `core-api` runs alongside
-with Postgres only and no graph connection.
+graph-read) or `mcp-server` on port 8081.
 
 ## As a shared service with Helm
 
@@ -62,9 +59,8 @@ flowchart LR
   Job["schemaBootstrap Job (wave -10, runs first)"]
   RoleGrants["Optional: api-role-grants Job (wave -5)"]
   ExtractedAPI["extracted-api Deployment + Service (HTTP API :8080)"]
-  CoreAPI["core-api Deployment (headless, optional :8089 commit listener)"]
   MCP["MCP Deployment"]
-  Ingester["Ingester StatefulSet + PVC"]
+  Ingester["Ingester StatefulSet + PVC (optional :8089 commit listener)"]
   Reducer["Resolution Engine Deployment"]
   Extra["Optional: workflow coordinator, collectors, webhook"]
   Pg[("Your Postgres (chart does not install it)")]
@@ -74,7 +70,6 @@ flowchart LR
   Helm -.-> RoleGrants
   Job -.->|"then"| RoleGrants
   Helm --> ExtractedAPI
-  Helm --> CoreAPI
   Helm --> MCP
   Helm --> Ingester
   Helm --> Reducer
@@ -88,7 +83,6 @@ flowchart LR
   Extra -->|"facts"| Pg
   ExtractedAPI -->|"3+1 Postgres pools"| Pg
   ExtractedAPI -.->|"optional graphRead (Neo4j)"| Graph
-  CoreAPI -->|"Postgres only"| Pg
   MCP --> Pg
   MCP --> Graph
 ```
@@ -97,13 +91,13 @@ In words: Helm (or Argo CD) runs `schemaBootstrap` first at wave `-10`,
 followed by the optional `api-role-grants` Job at wave `-5` when enabled to
 apply least-privilege Postgres grants. It then rolls out `extracted-api`
 (Deployment and Service serving the HTTP API on `:8080` over 3+1 cohesive
-Postgres pools plus an optional Neo4j `graphRead` pool), headless `core-api`
-(Postgres-only lifecycle and optional `:8089` CommitClaimFacts listener, with
-zero graph connection and no `:8080` API Service), MCP server, ingester, and
-resolution engine as separate workloads. Postgres and Neo4j are yours to provide, because the chart does not install
-either. Neo4j is the sole supported deployment graph backend; the chart retains
-an opt-in bundled NornicDB flag that is deprecated and unsupported for
-deployment (disposable, non-production experiments only).
+Postgres pools plus an optional Neo4j `graphRead` pool), MCP server, ingester
+(which also hosts the optional `:8089` `CommitClaimFacts` and webhook intake
+listener), and resolution engine as separate workloads. Postgres and Neo4j are
+yours to provide, because the chart does not install either. Neo4j is the sole
+supported deployment graph backend; bundled NornicDB was removed from
+`helm/eshu` in chart `0.6.0`, and setting `nornicdb.enabled=true` or
+`ESHU_GRAPH_BACKEND=nornicdb` fails closed at render time.
 
 ## Related diagrams
 

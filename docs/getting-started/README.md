@@ -52,9 +52,12 @@ rollout succeeds. On EKS, use the same install with the steps in
 
 ## On your laptop
 
-For a zero-credential look, run `eshu demo up` using
+For a 60-second zero-Docker code graph on a single local git repository, use
+standalone [`eshu-local`](https://github.com/eshu-hq/eshu-local) (`eshu-local index`,
+`eshu-local dead-code`, `eshu-local mcp` on embedded SQLite). For a
+zero-credential org-scale demo on Docker, run `eshu demo up` using
 [`eshu/scripts/install.sh`](https://github.com/eshu-hq/eshu/blob/main/scripts/install.sh);
-see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/first-five-questions.md).
 
 For the full stack, you need Docker and a clone of this repo. The default
 stack pulls the published pre-built images, so there is nothing to compile

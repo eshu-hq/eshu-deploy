@@ -204,12 +204,12 @@ Start with:
 - [Helm Values Reference](../kubernetes/helm-values.md)
 - [AWS Cloud Collector IAM Policy And IRSA Setup](../kubernetes/aws-collector-iam-policy.md)
 - [AWS Cloud Collector](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud.md)
-- [AWS Collector Security And Config](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud-security.md)
+- [AWS Cloud Collector Scanners](https://github.com/eshu-hq/eshu/blob/main/docs/public/services/collector-aws-cloud-scanners.md)
 
 ## Production Gate
 
 Before a team depends on the deployment, finish the
 [Production Checklist](../kubernetes/production-checklist.md), then wire
 [Health Checks](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/health-checks.md),
-[Telemetry](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/telemetry.md), and the
-[Tuning Playbook](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/tuning-playbook.md) into your runbook.
+[Telemetry](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/telemetry/index.md), and
+[Sizing and HA](https://github.com/eshu-hq/eshu/blob/main/docs/public/operate/sizing-and-ha.md) into your runbook.
