@@ -8,8 +8,8 @@
 # with the hook Job's logs as the cause.
 #
 # Break-glass: render the Job by hand and apply it as an unmanaged one-shot:
-#   helm template eshu ./deploy/helm/eshu -f deploy/argocd/base/values.yaml \
-#     -f deploy/argocd/overlays/qa/values.yaml \
+#   helm template eshu ./helm/eshu -f gitops/argocd/base/values.yaml \
+#     -f gitops/argocd/overlays/qa/values.yaml \
 #     --show-only templates/job-schema-bootstrap.yaml | kubectl apply -f -
 # then wait on the component label, not a fixed name suffix:
 #   kubectl wait --for=condition=complete job \

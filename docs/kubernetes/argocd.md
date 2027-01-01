@@ -31,9 +31,9 @@ with your platform values.
 
 ## GitOps checklist
 
-- Keep Postgres, Neo4j (sole supported deployed graph backend; NornicDB is not
-  supported for deployment — deprecated, disposable non-production experiments /
-  legacy migration-off-NornicDB only), and Eshu in a clear sync order.
+- Keep Postgres, Neo4j (sole supported deployed graph backend; bundled NornicDB
+  was removed from `helm/eshu` in chart `0.6.0` and fails closed at render
+  time), and Eshu in a clear sync order.
 - Store database and Git credentials in your secret manager.
 - Keep environment-specific Helm overrides in overlays.
 - Pin image tags for production.
@@ -94,8 +94,8 @@ scripts/verify-gitops-rendered-diff-preflight.sh \
 The script renders `helm/eshu` with the Argo CD value files and any
 private override file you pass. It fails before sync when the rendered shape
 contains placeholder values, an unpinned production image tag, an impossible
-Ingress/Gateway combination, chart-managed NornicDB with Helm-hook schema
-bootstrap, or claim-driven collectors without an active workflow coordinator.
+Ingress/Gateway combination, disallowed NornicDB values, or claim-driven
+collectors without an active workflow coordinator.
 
 The output is safe to keep as CI evidence. It lists value file names, chart and
 app versions, image refs, rendered resource names, ServiceMonitor state, and

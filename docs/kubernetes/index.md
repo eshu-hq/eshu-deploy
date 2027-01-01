@@ -43,10 +43,10 @@ chart.
 `env.NEO4J_DATABASE=neo4j` are the chart defaults). Point `neo4j.uri` at your
 external Neo4j Bolt endpoint and supply credentials via `neo4j.auth.secretName`.
 
-**NornicDB is not supported for deployment.** It is for local development (such
-as local embedded core `eshu graph start` and `compose/docker-compose.demo.yaml`)
-and disposable non-production chart experiments only. See
-[Backend Conformance](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/backend-conformance.md)
+**NornicDB is not supported for deployment and was removed from the Helm chart
+in `0.6.0`.** Setting `nornicdb.enabled=true` or `ESHU_GRAPH_BACKEND=nornicdb`
+fails closed at render time. See
+[Graph Backend Operations](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/graph-backend-operations.md)
 for backend verification details.
 
 Unsupported graph backends are not official.

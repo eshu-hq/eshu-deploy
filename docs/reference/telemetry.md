@@ -84,7 +84,7 @@ your own Prometheus configuration. Standalone rule files live in
 layers Jaeger plus an OpenTelemetry Collector
 ([`observability/otel-collector-config.yaml`](../../observability/otel-collector-config.yaml))
 onto a base stack and forwards `OTEL_*` env to every Eshu service:
-`bootstrap-index`, `eshu`, `core-api`, `mcp-server`, `ingester`,
+`bootstrap-index`, `eshu`, `mcp-server`, `ingester`,
 `claim-plane`, `workflow-coordinator`, `resolution-engine`, `projector`,
 and — behind their base-stack profiles — `webhook-satellite`,
 `webhook-intake` (profile `webhook`), and `component-extension-collector`

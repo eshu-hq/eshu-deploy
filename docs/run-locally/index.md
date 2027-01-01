@@ -1,6 +1,9 @@
 # Run locally
 
-Use these docs when you want Eshu running on your laptop. **Docker Compose with
+Use these docs when you want Eshu running on your laptop. For a 60-second
+zero-Docker code graph on one local git repository, use standalone
+[`eshu-local`](https://github.com/eshu-hq/eshu-local) (embedded SQLite, CLI +
+stdio MCP). For the full org-scale stack on your laptop, **Docker Compose with
 Neo4j** is the supported local path for both evaluation and local Eshu
 development. Embedded NornicDB local binary mode (`eshu graph start`) is **not
 currently validated** until NornicDB or another embedded graph backend is
@@ -14,7 +17,8 @@ repository and one useful answer.
 ## What you need
 
 The default Docker Compose stack (`compose/docker-compose.yaml`) pulls the
-published GA images (`ghcr.io/eshu-hq/eshu:0.1.0`, `eshu-api`, `eshu-mcp`) with
+published pre-built images (`ghcr.io/eshu-hq/eshu:0.1.1`, `eshu-api:0.7.0`,
+`eshu-mcp:0.3.2`) with
 Neo4j and Postgres and needs only a clone of this repo plus a local directory
 of repositories to index; the SSO/MCP E2E stack (`compose/docker-compose.e2e.yaml`)
 likewise pulls digest-pinned pre-built GHCR images for its Eshu and mock

@@ -78,7 +78,7 @@ wherever you like and pass it explicitly with `--env-file`, for example
 The demo stack also mounts `eshu` test fixtures and cassettes. Start it with
 `eshu demo up` using
 [`eshu/scripts/install.sh`](https://github.com/eshu-hq/eshu/blob/main/scripts/install.sh);
-see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/demo-mode.md).
+see [Demo mode](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/first-five-questions.md).
 
 ## Choose A Compose File
 
@@ -137,7 +137,7 @@ build is retried idempotently by the next `bootstrap-index` run. If your pinned
 `POSTGRES_IMAGE` is below PostgreSQL 18.7 (check `SHOW server_version`), a
 code-topic or change-surface request whose topic expands to 16 search terms
 answers a permanent `503` (`snapshot_export_unqualified`) until you declare the
-exact build; see [Shared-snapshot export qualification](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/postgres-read-routing.md#shared-snapshot-export-qualification).
+exact build; see [Postgres Operations](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/postgres-operations.md).
 
 ## Bootstrap Admin Credential
 
@@ -281,7 +281,7 @@ fresh graph from Postgres facts.
 
 Optional semantic extraction is configured separately through provider profiles
 and source policy; see
-[Semantic Enrichment Posture](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/semantic-enrichment-posture.md).
+[Search Retrieval Contract](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/search-retrieval-contract.md).
 
 ## Ask Eshu
 
