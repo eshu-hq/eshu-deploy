@@ -30,7 +30,7 @@ read-only emptyDir volume shared with the resolution-engine container.
 {{- end -}}
 
 {{- define "eshu.reducerPluginSeedHash" -}}
-{{- $key := dict "image" .image "command" (default (list "/reducer-plugin" "seed") .command) "pullPolicy" (default "IfNotPresent" .pullPolicy) -}}
+{{- $key := dict "image" .image "command" (default (list "/reducer-plugin" "seed") .command) "pullPolicy" (default "IfNotPresent" .pullPolicy) "resources" (default (dict) .resources) -}}
 {{- $key | toJson | sha256sum | trunc 12 -}}
 {{- end -}}
 
@@ -135,11 +135,10 @@ sweeps the target directory to prove zero symlinks remain.
 {{- $rp := default (dict) .Values.resolutionEngine.rulePacks -}}
 set -eu
 
-check_no_symlink_components() {
+check_no_symlink_components() (
   base="$1"
   rel="$2"
   cur="${base}"
-  old_ifs="${IFS}"
   IFS='/'
   for part in ${rel}; do
     [ -n "${part}" ] || continue
@@ -149,10 +148,9 @@ check_no_symlink_components() {
       exit 1
     fi
   done
-  IFS="${old_ifs}"
-}
+)
 
-walk_no_symlinks() {
+walk_no_symlinks() (
   dir="$1"
   for entry in "${dir}"/* "${dir}"/.[!.]* "${dir}"/..?*; do
     [ -e "${entry}" ] || [ -L "${entry}" ] || continue
@@ -167,9 +165,9 @@ walk_no_symlinks() {
       exit 1
     fi
   done
-}
+)
 
-stage_pack_file() {
+stage_pack_file() (
   bundle_hash="$1"
   rel_path="$2"
   src_root="${RULE_PACKS_STAGING_DIR%/}/${bundle_hash}"
@@ -190,9 +188,10 @@ stage_pack_file() {
     printf '[stage-rule-packs] failed to materialize regular file %s\n' "${dst}" >&2
     exit 1
   fi
-}
+)
 
 mkdir -p "${RULE_PACKS_TARGET_DIR}"
+rm -rf "${RULE_PACKS_TARGET_DIR:?}"/* "${RULE_PACKS_TARGET_DIR:?}"/.[!.]* "${RULE_PACKS_TARGET_DIR:?}"/..?*
 manifest_src="${RULE_PACKS_CONFIG_DIR%/}/manifest.yaml"
 manifest_dst="${RULE_PACKS_TARGET_DIR%/}/manifest.yaml"
 if [ ! -r "${manifest_src}" ] || [ ! -s "${manifest_src}" ]; then
@@ -224,7 +223,7 @@ POSIX /bin/sh initContainer staging script for Tier-3 reducer plugins.
 {{- $pl := default (dict) .Values.resolutionEngine.plugins -}}
 set -eu
 
-walk_no_symlinks() {
+walk_no_symlinks() (
   dir="$1"
   for entry in "${dir}"/* "${dir}"/.[!.]* "${dir}"/..?*; do
     [ -e "${entry}" ] || [ -L "${entry}" ] || continue
@@ -239,9 +238,9 @@ walk_no_symlinks() {
       exit 1
     fi
   done
-}
+)
 
-stage_plugin() {
+stage_plugin() (
   plugin_hash="$1"
   plugin_id="$2"
   binary_name="$3"
@@ -262,9 +261,10 @@ stage_plugin() {
   chmod 0555 "${dst_dir}/${binary_name}"
   cat "${src_dir}/manifest.yaml" > "${dst_dir}/manifest.yaml"
   chmod 0444 "${dst_dir}/manifest.yaml"
-}
+)
 
 mkdir -p "${REDUCER_PLUGINS_TARGET_DIR}"
+rm -rf "${REDUCER_PLUGINS_TARGET_DIR:?}"/* "${REDUCER_PLUGINS_TARGET_DIR:?}"/.[!.]* "${REDUCER_PLUGINS_TARGET_DIR:?}"/..?*
 for cfg in plugins-manifest.yaml reducer-grants.json trust-policy.json; do
   src="${REDUCER_PLUGINS_CONFIG_DIR%/}/${cfg}"
   dst="${REDUCER_PLUGINS_TARGET_DIR%/}/${cfg}"

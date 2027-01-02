@@ -221,7 +221,8 @@ invalid mount/file paths, or conflicting ReducerGrant declarations.
 {{- range $pi, $pack := $packs -}}
 {{- $pat := printf "%s.packs[%d]" $bat $pi -}}
 {{- $file := toString (default "" $pack.file) -}}
-{{- if or (not (regexMatch "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$" $file)) (contains ".." $file) (eq $file "manifest.yaml") -}}
+{{- $fileSegs := splitList "/" $file -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$" $file)) (has "." $fileSegs) (has ".." $fileSegs) (eq $file "manifest.yaml") -}}
 {{- fail (printf "%s.file %q must be a clean relative path other than manifest.yaml" $pat $file) -}}
 {{- end -}}
 {{- if hasKey $seenFiles $file -}}
@@ -306,9 +307,11 @@ invalid mount/file paths, or conflicting ReducerGrant declarations.
 {{- if eq (len $items) 0 -}}
 {{- fail "resolutionEngine.plugins.items must contain at least one plugin when resolutionEngine.plugins.enabled=true" -}}
 {{- end -}}
+{{- $rulePackBundleIDs := dict -}}
 {{- $rulePackDomains := dict -}}
 {{- if default false $rp.enabled -}}
 {{- range $bundle := default (list) $rp.bundles -}}
+{{- $_ := set $rulePackBundleIDs (toString $bundle.id) true -}}
 {{- range $pack := default (list) $bundle.packs -}}
 {{- $_ := set $rulePackDomains (toString $pack.domain) true -}}
 {{- end -}}
@@ -326,6 +329,9 @@ invalid mount/file paths, or conflicting ReducerGrant declarations.
 {{- end -}}
 {{- if hasKey $seenIDs $pid -}}
 {{- fail (printf "%s.id %q is declared more than once" $iat $pid) -}}
+{{- end -}}
+{{- if hasKey $rulePackBundleIDs $pid -}}
+{{- fail (printf "%s.id %q collides with a declared rulePacks bundle ID" $iat $pid) -}}
 {{- end -}}
 {{- if not (has $pid $allowIds) -}}
 {{- fail (printf "%s.id %q must be listed in resolutionEngine.plugins.trustPolicy.allowIds" $iat $pid) -}}
@@ -383,10 +389,22 @@ invalid mount/file paths, or conflicting ReducerGrant declarations.
 {{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.config" $iat) "value" (default (dict) $item.config)) -}}
 {{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.env" $iat) "value" (default (dict) $item.env)) -}}
 {{- range $k, $_ := default (dict) $item.env -}}
+{{- if or (eq $k "ESHU_RULE_PACK_DIR") (eq $k "ESHU_REDUCER_PLUGINS_DIR") -}}
+{{- fail (printf "%s.env.%s must not override chart-managed mount directory env" $iat $k) -}}
+{{- end -}}
 {{- if hasKey $seenEnvNames $k -}}
 {{- fail (printf "%s.env.%s duplicates env var declared by %s" $iat $k (get $seenEnvNames $k)) -}}
 {{- end -}}
 {{- $_ := set $seenEnvNames $k $iat -}}
+{{- end -}}
+{{- range $ei, $ev := default (list) $item.extraEnv -}}
+{{- $evName := toString (default "" $ev.name) -}}
+{{- if or (eq $evName "ESHU_RULE_PACK_DIR") (eq $evName "ESHU_REDUCER_PLUGINS_DIR") -}}
+{{- fail (printf "%s.extraEnv[%d] (%s) must not override chart-managed mount directory env" $iat $ei $evName) -}}
+{{- end -}}
+{{- if and (hasKey $ev "value") (regexMatch "(?i)(password|passwd|secret|token|api[-_]?key|credential|private[-_]?key|authorization|bearer)" $evName) -}}
+{{- fail (printf "%s.extraEnv[%d] (%s) must use valueFrom (secretKeyRef) instead of a literal value" $iat $ei $evName) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- $seenGrants := dict -}}

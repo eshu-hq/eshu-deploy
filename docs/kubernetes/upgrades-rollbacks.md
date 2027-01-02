@@ -81,12 +81,14 @@ git diff --stat "$FROM..$TO" \
 - **Symlink-safe staging (`ESHU_RULE_PACK_DIR`):** Never mount a Kubernetes
   ConfigMap or Secret directly onto `ESHU_RULE_PACK_DIR`. `eshu-reducer` opens
   `ESHU_RULE_PACK_DIR` with `os.OpenRoot` and refuses kubelet `..data` symlinks.
-  Enable `resolutionEngine.rulePacks.enabled=true` with digest-only bundle
-  images (`repository@sha256:<64 hex>`), pack canonical `sha256:` digests,
-  `trustPolicy.allowIds`/`allowPublishers`, and `ReducerGrant` entries; the
-  chart stages regular non-symlink files into a read-only `emptyDir` across
-  single, per-lane, and maintenance Deployments and rolls pods automatically
-  via `checksum/rule-packs`.
+  `ESHU_RULE_PACK_DIR` requires a core image built at or after `eshu` commit
+  `338a9d91b4` (the release following `0.1.1`; older images ignore the env
+  variable). Enable `resolutionEngine.rulePacks.enabled=true` with digest-only
+  bundle images (`repository@sha256:<64 hex>`), pack canonical `sha256:`
+  digests, `trustPolicy.allowIds`/`allowPublishers`, and `ReducerGrant`
+  entries; the chart stages regular non-symlink files into a read-only
+  `emptyDir` across single, per-lane, and maintenance Deployments and rolls
+  pods automatically via `checksum/rule-packs`.
 - **Tier-3 reducer plugins (`ESHU_REDUCER_PLUGINS_DIR`):** Enable
   `resolutionEngine.plugins.enabled=true` only after verifying plugin OCI
   digests and `ReducerGrant` policies. Keep credentials in

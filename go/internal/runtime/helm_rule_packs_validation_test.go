@@ -157,6 +157,24 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 			new:        "          - aws_custom_posture\n",
 			wantOutput: "collides with a declared rulePack domain",
 		},
+		{
+			name:       "pack path with dot segment rejected",
+			old:        "file: aws_custom_posture.yaml",
+			new:        "file: ./aws_custom_posture.yaml",
+			wantOutput: "must be a clean relative path other than manifest.yaml",
+		},
+		{
+			name:       "plugin id colliding with rulePack bundle id rejected",
+			old:        "      allowIds:\n        - dev.example.reducer.custom\n      allowPublishers:\n        - example\n    items:\n      - id: dev.example.reducer.custom\n",
+			new:        "      allowIds:\n        - dev.example.rulepack.cloud\n      allowPublishers:\n        - example\n    items:\n      - id: dev.example.rulepack.cloud\n",
+			wantOutput: "collides with a declared rulePacks bundle ID",
+		},
+		{
+			name:       "plugin extraEnv literal secret value rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n        extraEnv:\n          - name: PLUGIN_API_TOKEN\n            value: raw-literal-secret\n",
+			wantOutput: "must use valueFrom (secretKeyRef) instead of a literal value",
+		},
 	}
 
 	for _, tc := range tests {

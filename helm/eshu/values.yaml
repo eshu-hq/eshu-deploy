@@ -551,6 +551,10 @@ resolutionEngine:
   # mounted at mountPath (rendered as ESHU_RULE_PACK_DIR across single,
   # per-lane, and maintenance resolution-engine Deployments).
   #
+  # Core version requirement: ESHU_RULE_PACK_DIR is consumed by eshu-reducer
+  # builds at or after eshu commit 338a9d91b4 (next release after core 0.1.1);
+  # older core images ignore ESHU_RULE_PACK_DIR.
+  #
   # Why initContainer staging is required: eshu-reducer opens ESHU_RULE_PACK_DIR
   # with os.OpenRoot and rejects symlinks, so mounting a Kubernetes ConfigMap
   # directly onto ESHU_RULE_PACK_DIR fails closed on kubelet ..data symlinks.
@@ -566,9 +570,10 @@ resolutionEngine:
     bundles: []
     grants: []
   # Gated Tier-3 out-of-process reducer plugins (reducer-sdk/v1alpha1).
-  # Disabled by default; every plugin OCI image must be pinned by digest only
-  # (repository@sha256:<64 hex>) and staged as regular non-symlink files into
-  # a read-only emptyDir at mountPath (ESHU_REDUCER_PLUGINS_DIR).
+  # Disabled by default; requires a core build with the gated Tier-3
+  # reducer/extensionhost runtime. Every plugin OCI image must be pinned by
+  # digest only (repository@sha256:<64 hex>) and staged as regular non-symlink
+  # files into a read-only emptyDir at mountPath (ESHU_REDUCER_PLUGINS_DIR).
   plugins:
     enabled: false
     mountPath: /var/lib/eshu/reducer-plugins
@@ -1300,9 +1305,9 @@ env:
   # timeouts and failed projections (issue #4456 / #3624). This is a PER-PROCESS
   # bound read only by the gated graph-writers (resolution-engine, projector,
   # bootstrap-index); it is inert on api/mcp/collectors/ingester, which do not
-  # consume it, and it does NOT enforce a global cross-process ceiling. Set to 0
-  # for legacy unbounded (passthrough); tune for your Neo4j cluster's write
-  # headroom.
+  # consume it, and it does NOT enforce a global cross-process ceiling. The
+  # default of 8 is conservative and unmeasured on Neo4j; set to 0 for legacy
+  # unbounded (passthrough), or tune for your Neo4j cluster's write headroom.
   ESHU_GRAPH_WRITE_MAX_IN_FLIGHT: "8"
   ESHU_SHARED_PROJECTION_PARTITION_COUNT: "8"
   ESHU_SHARED_PROJECTION_WORKERS: "8"

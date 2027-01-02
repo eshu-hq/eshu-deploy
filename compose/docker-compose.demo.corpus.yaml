@@ -72,6 +72,12 @@ services:
       service: neo4j
     environment:
       NEO4J_AUTH: neo4j/${ESHU_DEMO_NEO4J_PASSWORD:-change-me}
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "${ESHU_DEMO_NEO4J_PASSWORD:-change-me}", "RETURN 1"]
+      interval: 5s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
     volumes: !override
       - neo4j_demo_data:/data
     ports: !override

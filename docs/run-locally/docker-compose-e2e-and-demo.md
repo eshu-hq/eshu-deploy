@@ -153,11 +153,10 @@ The remote proof profile also overrides the code-call sidecar defaults with
 `ESHU_CODE_CALL_PROJECTION_WORKERS=2` so full-corpus CALLS materialization
 proves file-scoped partition concurrency; tune those values in a private env
 file for larger hosts.
-It keeps `ESHU_REPO_DEPENDENCY_PROJECTION_WORKERS=4` for the remote-E2E
-full-corpus proof on Neo4j (matching the default local stack
-`compose/docker-compose.yaml`; the source-build Neo4j Compose file
-`compose/docker-compose.neo4j.yml` remains at `1` until that overlay has
-equivalent headroom proof). The dedicated lane accepts only `1`,
+It keeps `ESHU_REPO_DEPENDENCY_PROJECTION_WORKERS=4` (carried over from the
+retired test overlay; the remote-E2E stack now wires Neo4j matching
+`compose/docker-compose.yaml`, while `compose/docker-compose.neo4j.yml` remains
+at `1` until Neo4j concurrency headroom is separately measured). The dedicated lane accepts only `1`,
 `2`, or `4`, and unsupported values fall back to the backend default. Fixed
 source-repository acceptance-unit sharding keeps one repository's complete
 retract-then-rewrite cycle serialized and ordered while unrelated repositories
