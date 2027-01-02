@@ -18,11 +18,11 @@ if ! grep -Fq 'ServiceMonitor' "${manifests_script}"; then
   printf 'manifests_test: FAIL: scripts/ci/manifests.sh missing ServiceMonitor CRD skip\n' >&2
   exit 1
 fi
-if ! rg -Fq 'helm/eshu/ci/collector-pack.values.yaml' "${manifests_script}"; then
+if ! grep -Fq 'helm/eshu/ci/collector-pack.values.yaml' "${manifests_script}"; then
   printf 'manifests_test: FAIL: scripts/ci/manifests.sh missing collector-pack.values.yaml render\n' >&2
   exit 1
 fi
-if ! rg -Fq 'render-collector-pack.yaml' "${manifests_script}"; then
+if ! grep -Fq 'render-collector-pack.yaml' "${manifests_script}"; then
   printf 'manifests_test: FAIL: scripts/ci/manifests.sh missing render-collector-pack.yaml validation\n' >&2
   exit 1
 fi

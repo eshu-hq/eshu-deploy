@@ -4,14 +4,10 @@
 package runtime
 
 import (
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -50,6 +46,19 @@ func mutateCollectorPackValues(t *testing.T, old, new string) string {
 		t.Fatalf("mutation %q -> %q did not change values", old, new)
 	}
 	return writeCollectorPackValues(t, mutated)
+}
+
+// assertHelmCollectorPackRejected requires both schema-on and template-only
+// renders to fail with want, matching the activations validation contract.
+func assertHelmCollectorPackRejected(t *testing.T, valuesPath, want string) {
+	t.Helper()
+	for _, extra := range [][]string{nil, {"--skip-schema-validation"}} {
+		args := append(append([]string{}, extra...), "-f", valuesPath)
+		output := renderHelmChartFailure(t, args...)
+		if !strings.Contains(output, want) {
+			t.Fatalf("helm template %v error = %q, want it to contain %q", extra, output, want)
+		}
+	}
 }
 
 func TestHelmCollectorPackFixtureRendersBothStagingModes(t *testing.T) {
@@ -119,6 +128,8 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 
 	packMount := "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs/pack.yaml\n          subPath: pack.yaml\n          readOnly: true"
 	tokenEnv := "        - name: HTTP_API_TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: collector-http-credentials\n              key: api-token"
+	packPathEnv := "        - name: ESHU_COLLECTOR_PACK_PATH\n          value: /var/lib/eshu/collector-packs/pack.yaml"
+	directoryMount := "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs\n          readOnly: true"
 
 	tests := []struct {
 		name, old, new, want string
@@ -126,7 +137,7 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 		{
 			name: "directory ConfigMap mount without subPath",
 			old:  packMount,
-			new:  "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs\n          readOnly: true",
+			new:  directoryMount,
 			want: "openat(O_NOFOLLOW)",
 		},
 		{
@@ -171,15 +182,75 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 			new:  "        max_retry_after_seconds: 0\n",
 			want: "max_retry_after_seconds",
 		},
+		{
+			name: "plaintext secret in activation.env",
+			old:  "      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH",
+			new:  "      env:\n        HTTP_API_TOKEN: abc123\n      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH",
+			want: "secretKeyRef",
+		},
+		{
+			name: "token-shaped value in activation.env",
+			old:  "      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH",
+			new:  "      env:\n        COLLECTOR_NOTE: ghp_abcdefghijklmnopqrstuv\n      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH",
+			want: "secretKeyRef",
+		},
+		{
+			name: "plaintext secret in componentExtensionCollector.env",
+			old:  "  pollInterval: 13s\n  activations:",
+			new:  "  pollInterval: 13s\n  env:\n    HTTP_API_TOKEN: abc123\n  activations:",
+			want: "secretKeyRef",
+		},
+		{
+			name: "single-dash -pack with directory ConfigMap mount",
+			old:  "        args: [\"--sdk-stdio\"]\n      config:\n        api_token_env: HTTP_API_TOKEN\n        pack_digest:",
+			new:  "        args: [\"--sdk-stdio\", \"-pack\", \"/var/lib/eshu/collector-packs/pack.yaml\"]\n      config:\n        api_token_env: HTTP_API_TOKEN\n        pack_digest:",
+			want: "openat(O_NOFOLLOW)",
+		},
+		{
+			name: "projected ConfigMap volume without subPath",
+			old:  "        - name: collector-http-pack\n          configMap:\n            name: eshu-collector-http-pack",
+			new:  "        - name: collector-http-pack\n          projected:\n            sources:\n              - configMap:\n                  name: eshu-collector-http-pack",
+			want: "openat(O_NOFOLLOW)",
+		},
+		{
+			name: "leading-space ESHU_COLLECTOR_PACK_PATH",
+			old:  packPathEnv,
+			new:  "        - name: ESHU_COLLECTOR_PACK_PATH\n          value: \" /var/lib/eshu/collector-packs/pack.yaml\"",
+			want: "openat(O_NOFOLLOW)",
+		},
+		{
+			name: "repeated slash in pack mountPath",
+			old:  packMount,
+			new:  "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs//pack.yaml\n          readOnly: true",
+			want: "openat(O_NOFOLLOW)",
+		},
+		{
+			name: "whitespace-only secretKeyRef.name",
+			old:  tokenEnv,
+			new:  "        - name: HTTP_API_TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: \" \"\n              key: api-token",
+			want: "secretKeyRef",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			output := renderHelmChartFailure(t, "-f", mutateCollectorPackValues(t, tt.old, tt.new))
-			if !strings.Contains(output, tt.want) {
-				t.Fatalf("helm template error = %q, want it to contain %q", output, tt.want)
+			valuesPath := mutateCollectorPackValues(t, tt.old, tt.new)
+			switch tt.name {
+			case "single-dash -pack with directory ConfigMap mount":
+				values := collectorPackValues(t)
+				values = strings.Replace(values, tt.old, tt.new, 1)
+				values = strings.Replace(values, packPathEnv+"\n", "", 1)
+				values = strings.Replace(values, packMount, directoryMount, 1)
+				valuesPath = writeCollectorPackValues(t, values)
+			case "projected ConfigMap volume without subPath",
+				"leading-space ESHU_COLLECTOR_PACK_PATH":
+				values := collectorPackValues(t)
+				values = strings.Replace(values, tt.old, tt.new, 1)
+				values = strings.Replace(values, packMount, directoryMount, 1)
+				valuesPath = writeCollectorPackValues(t, values)
 			}
+			assertHelmCollectorPackRejected(t, valuesPath, tt.want)
 		})
 	}
 
@@ -191,142 +262,44 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 		if strings.Contains(values, collectorPackDigest) {
 			t.Fatal("digest pin still present after stripping pack_digest and ESHU_COLLECTOR_PACK_DIGEST")
 		}
-		output := renderHelmChartFailure(t, "-f", writeCollectorPackValues(t, values))
-		if !strings.Contains(output, "pack_digest") {
-			t.Fatalf("helm template error = %q, want it to contain %q", output, "pack_digest")
-		}
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "pack_digest")
 	})
-}
 
-func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
-	t.Parallel()
+	t.Run("activation.env pack path covers directory ConfigMap mount", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, packPathEnv+"\n", "", 1)
+		values = strings.Replace(values, "      extraEnv:\n", "      env:\n        ESHU_COLLECTOR_PACK_PATH: "+collectorPackPath+"\n      extraEnv:\n", 1)
+		values = strings.Replace(values, packMount, directoryMount, 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "openat(O_NOFOLLOW)")
+	})
 
-	root := deployRepositoryRoot(t)
-	raw := readRepositoryFile(t, root, "compose/fragments/docker-compose.collector-http.yaml")
-	var doc composeDocument
-	if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
-		t.Fatalf("parse compose/fragments/docker-compose.collector-http.yaml: %v", err)
-	}
+	t.Run("activation.env malformed pack digest", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.ReplaceAll(values, "        pack_digest: "+collectorPackDigest+"\n", "")
+		values = strings.Replace(values, "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: "+collectorPackDigest+"\n", "", 1)
+		values = strings.Replace(values, "      extraEnv:\n", "      env:\n        ESHU_COLLECTOR_PACK_DIGEST: sha256:NOTAVALIDDIGEST\n      extraEnv:\n", 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "sha256:[a-f0-9]{64}")
+	})
 
-	seed := requireComposeService(t, doc, "collector-http-seed")
-	if seed.Image != collectorHTTPImage {
-		t.Fatalf("collector-http-seed image = %q, want digest-pinned collector-http", seed.Image)
-	}
+	t.Run("componentExtensionCollector.env pack path covers directory ConfigMap mount", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, packPathEnv+"\n", "", 1)
+		values = strings.Replace(values, "  pollInterval: 13s\n  activations:", "  pollInterval: 13s\n  env:\n    ESHU_COLLECTOR_PACK_PATH: "+collectorPackPath+"\n  activations:", 1)
+		values = strings.Replace(values, packMount, directoryMount, 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "openat(O_NOFOLLOW)")
+	})
 
-	stage := requireComposeService(t, doc, "collector-http-stage")
-	if !strings.Contains(stage.Image, "@sha256:") {
-		t.Fatalf("collector-http-stage image %q must be digest-pinned", stage.Image)
-	}
-	assertComposeScriptContains(t, stage, "openat(O_NOFOLLOW)")
-	assertComposeScriptContains(t, stage, "test ! -L")
-	assertComposeScriptContains(t, stage, "collectorpack.Pack.Digest()")
-
-	worker := requireComposeService(t, doc, "component-extension-collector")
-	assertComposeEnv(t, worker, "ESHU_COLLECTOR_PACK_PATH", "${ESHU_COLLECTOR_PACK_PATH:-/etc/eshu/collector-packs/pack.yaml}")
-	assertComposeEnv(t, worker, "ESHU_COLLECTOR_PACK_DIGEST", "${ESHU_COLLECTOR_PACK_DIGEST:-}")
-	assertComposeEnv(t, worker, "ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL", "${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}")
-	assertComposeEnv(t, worker, "ESHU_COLLECTOR_HTTP_API_TOKEN", "${ESHU_COLLECTOR_HTTP_API_TOKEN:-}")
-	assertComposeDependency(t, worker, "collector-http-stage")
-
-	foundRO := false
-	for _, rawVol := range worker.Volumes {
-		m, ok := rawVol.(map[string]any)
-		if !ok {
-			continue
-		}
-		if m["source"] == "eshu_collector_http_pack" && m["read_only"] == true {
-			foundRO = true
-		}
-	}
-	if !foundRO {
-		t.Fatalf("component-extension-collector must mount eshu_collector_http_pack read_only=true, got %#v", worker.Volumes)
-	}
-
-	if !strings.Contains(raw, "ESHU_COLLECTOR_HTTP_API_TOKEN: ${ESHU_COLLECTOR_HTTP_API_TOKEN:-}") {
-		t.Fatal("compose fragment must take the API token from the environment, never a hardcoded value")
-	}
-	lower := strings.ToLower(raw)
-	for _, leak := range []string{"ghp_", "password:", "bearer "} {
-		if strings.Contains(lower, leak) {
-			t.Fatalf("compose fragment contains hardcoded secret marker %q", leak)
-		}
-	}
-
-	entrypoint, ok := stage.Entrypoint.([]any)
-	if !ok || len(entrypoint) < 4 {
-		t.Fatalf("collector-http-stage entrypoint = %#v, want [/bin/sh -eu -c <script>]", stage.Entrypoint)
-	}
-	script := strings.ReplaceAll(fmt.Sprint(entrypoint[3]), "$$", "$")
-
-	work := t.TempDir()
-	srcDir := filepath.Join(work, "src")
-	dstDir := filepath.Join(work, "dst")
-	if err := os.MkdirAll(srcDir, 0o755); err != nil {
-		t.Fatalf("mkdir src: %v", err)
-	}
-	packBody := "api_version: collector-pack/v1\n"
-	srcFile := filepath.Join(srcDir, "pack.yaml")
-	if err := os.WriteFile(srcFile, []byte(packBody), 0o644); err != nil {
-		t.Fatalf("write pack.yaml: %v", err)
-	}
-
-	runStage := func(src, dst, digest string) ([]byte, error) {
-		cmd := exec.Command("/bin/sh", "-eu", "-c", script)
-		cmd.Env = append(os.Environ(),
-			"COLLECTOR_PACK_SOURCE="+src,
-			"COLLECTOR_PACK_TARGET_DIR="+dst,
-			"ESHU_COLLECTOR_PACK_DIGEST="+digest,
-		)
-		return cmd.CombinedOutput()
-	}
-
-	if out, err := runStage(srcFile, dstDir, ""); err != nil {
-		t.Fatalf("collector-http-stage failed on regular pack file: %v\n%s", err, out)
-	}
-	info, err := os.Lstat(filepath.Join(dstDir, "pack.yaml"))
-	if err != nil {
-		t.Fatalf("lstat staged pack: %v", err)
-	}
-	if !info.Mode().IsRegular() {
-		t.Fatalf("staged pack mode = %v, want regular file", info.Mode())
-	}
-	got, err := os.ReadFile(filepath.Join(dstDir, "pack.yaml"))
-	if err != nil || string(got) != packBody {
-		t.Fatalf("staged pack = %q (err=%v), want %q", got, err, packBody)
-	}
-
-	link := filepath.Join(srcDir, "pack-link.yaml")
-	if err := os.Symlink(srcFile, link); err != nil {
-		t.Fatalf("symlink pack: %v", err)
-	}
-	if out, err := runStage(link, dstDir, ""); err == nil {
-		t.Fatalf("collector-http-stage accepted symlink pack:\n%s", out)
-	}
-
-	realDir := filepath.Join(work, "real-src")
-	if err := os.MkdirAll(realDir, 0o755); err != nil {
-		t.Fatalf("mkdir real-src: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(realDir, "pack.yaml"), []byte(packBody), 0o644); err != nil {
-		t.Fatalf("write real pack.yaml: %v", err)
-	}
-	ancestor := filepath.Join(work, "ancestor-link")
-	if err := os.Symlink(realDir, ancestor); err != nil {
-		t.Fatalf("symlink ancestor: %v", err)
-	}
-	if out, err := runStage(filepath.Join(ancestor, "pack.yaml"), dstDir, ""); err == nil {
-		t.Fatalf("collector-http-stage accepted pack under ancestor symlink:\n%s", out)
-	}
-
-	validPin := "sha256:" + strings.Repeat("c", 64)
-	if out, err := runStage(srcFile, dstDir, validPin); err != nil {
-		t.Fatalf("collector-http-stage rejected canonical digest pin: %v\n%s", err, out)
-	}
-	for _, malformed := range []string{"sha256:NOTHEX", "sha256:" + strings.Repeat("a", 63), "sha256:" + strings.Repeat("A", 64)} {
-		if out, err := runStage(srcFile, dstDir, malformed); err == nil {
-			t.Fatalf("collector-http-stage accepted malformed digest %q:\n%s", malformed, out)
-		}
-	}
+	t.Run("componentExtensionCollector.env malformed pack digest", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.ReplaceAll(values, "        pack_digest: "+collectorPackDigest+"\n", "")
+		values = strings.ReplaceAll(values, "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: "+collectorPackDigest+"\n", "")
+		values = strings.Replace(values, "  pollInterval: 13s\n  activations:", "  pollInterval: 13s\n  env:\n    ESHU_COLLECTOR_PACK_DIGEST: sha256:NOTAVALIDDIGEST\n  activations:", 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "sha256:[a-f0-9]{64}")
+	})
 }
 
 func assertCollectorHTTPSeedCommand(t *testing.T, dep helmManifest, instanceID string) {

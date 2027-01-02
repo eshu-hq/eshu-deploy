@@ -314,10 +314,11 @@ environment, so it reads the variable by name.
 The chart refuses a config key that looks like a credential (names containing
 `password`, `secret`, `token`, `api_key`, and similar, unless the key ends in
 `env`, `_env_name`, or `ref`) and refuses values that start like known token
-formats, in `config` and in the value of a `process.env` entry (`KEY=VALUE`).
-These refusals are best-effort heuristics. They catch a pasted token or an
-obvious name, not every secret, so do not rely on them: credentials belong only
-in an activation's own `extraEnv` as a `secretKeyRef`. A top-level `extraEnv` is
+formats, in `config`, in the value of a `process.env` entry (`KEY=VALUE`), and
+in `componentExtensionCollector.env` or `activation.env` literal maps. These
+refusals are best-effort heuristics. They catch a pasted token or an obvious
+name, not every secret, so do not rely on them: credentials belong only in an
+activation's own `extraEnv` as a `secretKeyRef`. A top-level `extraEnv` is
 refused in this mode, so one collector never inherits another's secret.
 
 ## Upgrade, Roll Back, Remove

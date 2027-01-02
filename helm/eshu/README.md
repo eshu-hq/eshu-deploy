@@ -66,8 +66,9 @@ chart `0.6.0`).
   (`seed.Install`) or from a ConfigMap `subPath` mount with a
   `sha256:<64 hex>` `pack_digest` pin. A directory-level ConfigMap mount
   fails closed because kubelet `..data` symlinks trip `openat(O_NOFOLLOW)`.
-  Credential-named `extraEnv` entries must use `secretKeyRef`, and
-  `claimLeaseTTL` must be strictly greater than
+  Credential-named `extraEnv` entries must use `secretKeyRef`, literal
+  `componentExtensionCollector.env` and `activation.env` maps fail closed on
+  credential-named keys, and `claimLeaseTTL` must be strictly greater than
   `config.max_retry_after_seconds`. See
   `helm/eshu/ci/collector-pack.values.yaml`.
 

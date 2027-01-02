@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
+package runtime
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
+	t.Parallel()
+
+	root := deployRepositoryRoot(t)
+	raw := readRepositoryFile(t, root, "compose/fragments/docker-compose.collector-http.yaml")
+	var doc composeDocument
+	if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
+		t.Fatalf("parse compose/fragments/docker-compose.collector-http.yaml: %v", err)
+	}
+
+	seed := requireComposeService(t, doc, "collector-http-seed")
+	if seed.Image != collectorHTTPImage {
+		t.Fatalf("collector-http-seed image = %q, want digest-pinned collector-http", seed.Image)
+	}
+
+	stage := requireComposeService(t, doc, "collector-http-stage")
+	if !strings.Contains(stage.Image, "@sha256:") {
+		t.Fatalf("collector-http-stage image %q must be digest-pinned", stage.Image)
+	}
+	assertComposeScriptContains(t, stage, "openat(O_NOFOLLOW)")
+	assertComposeScriptContains(t, stage, "test ! -L")
+	assertComposeScriptContains(t, stage, "collectorpack.Pack.Digest()")
+
+	reconcile := requireComposeService(t, doc, "collector-http-reconcile")
+	if !strings.Contains(reconcile.Image, "@sha256:") {
+		t.Fatalf("collector-http-reconcile image %q must be digest-pinned", reconcile.Image)
+	}
+	assertComposeEnv(t, reconcile, "COMPONENT_ID", "dev.eshu.collector.http")
+	assertComposeEnv(t, reconcile, "INSTANCE_ID", "${ESHU_COMPONENT_COLLECTOR_INSTANCE_ID:-collector-http}")
+	assertComposeDependency(t, reconcile, "collector-http-seed")
+	assertComposeDependency(t, reconcile, "collector-http-stage")
+	assertComposeDependencyCondition(t, reconcile, "collector-http-seed", "service_completed_successfully")
+	assertComposeDependencyCondition(t, reconcile, "collector-http-stage", "service_completed_successfully")
+	assertComposeScriptContains(t, reconcile, "eshu component install")
+	assertComposeScriptContains(t, reconcile, "eshu component enable")
+	assertComposeScriptContains(t, reconcile, "--claims")
+	assertComposeScriptContains(t, reconcile, "api_token_env")
+	if strings.Contains(fmt.Sprintf("%#v %#v", reconcile.Entrypoint, reconcile.Command), "ESHU_COLLECTOR_HTTP_API_TOKEN:-") {
+		t.Fatal("collector-http-reconcile must write the api_token_env NAME, never interpolate the secret value")
+	}
+
+	worker := requireComposeService(t, doc, "component-extension-collector")
+	assertComposeEnv(t, worker, "ESHU_COLLECTOR_PACK_PATH", "${ESHU_COLLECTOR_PACK_PATH:-/etc/eshu/collector-packs/pack.yaml}")
+	assertComposeEnv(t, worker, "ESHU_COLLECTOR_PACK_DIGEST", "${ESHU_COLLECTOR_PACK_DIGEST:-}")
+	assertComposeEnv(t, worker, "ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL", "${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}")
+	assertComposeEnv(t, worker, "ESHU_COLLECTOR_HTTP_API_TOKEN", "${ESHU_COLLECTOR_HTTP_API_TOKEN:-}")
+	assertComposeDependency(t, worker, "collector-http-stage")
+	assertComposeDependency(t, worker, "collector-http-reconcile")
+	assertComposeDependencyCondition(t, worker, "collector-http-reconcile", "service_completed_successfully")
+
+	foundRO := false
+	for _, rawVol := range worker.Volumes {
+		m, ok := rawVol.(map[string]any)
+		if !ok {
+			continue
+		}
+		if m["source"] == "eshu_collector_http_pack" && m["read_only"] == true {
+			foundRO = true
+		}
+	}
+	if !foundRO {
+		t.Fatalf("component-extension-collector must mount eshu_collector_http_pack read_only=true, got %#v", worker.Volumes)
+	}
+
+	if !strings.Contains(raw, "ESHU_COLLECTOR_HTTP_API_TOKEN: ${ESHU_COLLECTOR_HTTP_API_TOKEN:-}") {
+		t.Fatal("compose fragment must take the API token from the environment, never a hardcoded value")
+	}
+	lower := strings.ToLower(raw)
+	for _, leak := range []string{"ghp_", "password:", "bearer "} {
+		if strings.Contains(lower, leak) {
+			t.Fatalf("compose fragment contains hardcoded secret marker %q", leak)
+		}
+	}
+
+	entrypoint, ok := stage.Entrypoint.([]any)
+	if !ok || len(entrypoint) < 4 {
+		t.Fatalf("collector-http-stage entrypoint = %#v, want [/bin/sh -eu -c <script>]", stage.Entrypoint)
+	}
+	script := strings.ReplaceAll(fmt.Sprint(entrypoint[3]), "$$", "$")
+
+	work := t.TempDir()
+	srcDir := filepath.Join(work, "src")
+	dstDir := filepath.Join(work, "dst")
+	if err := os.MkdirAll(srcDir, 0o755); err != nil {
+		t.Fatalf("mkdir src: %v", err)
+	}
+	packBody := "api_version: collector-pack/v1\n"
+	srcFile := filepath.Join(srcDir, "pack.yaml")
+	if err := os.WriteFile(srcFile, []byte(packBody), 0o644); err != nil {
+		t.Fatalf("write pack.yaml: %v", err)
+	}
+
+	runStage := func(src, dst, digest, cwd string) ([]byte, error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "/bin/sh", "-eu", "-c", script)
+		cmd.Dir = cwd
+		cmd.Env = append(os.Environ(),
+			"COLLECTOR_PACK_SOURCE="+src,
+			"COLLECTOR_PACK_TARGET_DIR="+dst,
+			"ESHU_COLLECTOR_PACK_DIGEST="+digest,
+		)
+		out, err := cmd.CombinedOutput()
+		if ctx.Err() == context.DeadlineExceeded {
+			t.Fatalf("collector-http-stage hung on src=%q dst=%q digest=%q:\n%s", src, dst, digest, out)
+		}
+		return out, err
+	}
+
+	if out, err := runStage(srcFile, dstDir, "", work); err != nil {
+		t.Fatalf("collector-http-stage failed on regular pack file: %v\n%s", err, out)
+	}
+	info, err := os.Lstat(filepath.Join(dstDir, "pack.yaml"))
+	if err != nil {
+		t.Fatalf("lstat staged pack: %v", err)
+	}
+	if !info.Mode().IsRegular() {
+		t.Fatalf("staged pack mode = %v, want regular file", info.Mode())
+	}
+	got, err := os.ReadFile(filepath.Join(dstDir, "pack.yaml"))
+	if err != nil || string(got) != packBody {
+		t.Fatalf("staged pack = %q (err=%v), want %q", got, err, packBody)
+	}
+
+	link := filepath.Join(srcDir, "pack-link.yaml")
+	if err := os.Symlink(srcFile, link); err != nil {
+		t.Fatalf("symlink pack: %v", err)
+	}
+	if out, err := runStage(link, dstDir, "", work); err == nil {
+		t.Fatalf("collector-http-stage accepted symlink pack:\n%s", out)
+	}
+
+	realDir := filepath.Join(work, "real-src")
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatalf("mkdir real-src: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(realDir, "pack.yaml"), []byte(packBody), 0o644); err != nil {
+		t.Fatalf("write real pack.yaml: %v", err)
+	}
+	ancestor := filepath.Join(work, "ancestor-link")
+	if err := os.Symlink(realDir, ancestor); err != nil {
+		t.Fatalf("symlink ancestor: %v", err)
+	}
+	if out, err := runStage(filepath.Join(ancestor, "pack.yaml"), dstDir, "", work); err == nil {
+		t.Fatalf("collector-http-stage accepted pack under ancestor symlink:\n%s", out)
+	}
+
+	if out, err := runStage("src/pack.yaml", dstDir, "", work); err == nil {
+		t.Fatalf("collector-http-stage accepted relative pack path:\n%s", out)
+	}
+
+	realDst := filepath.Join(work, "real-dst")
+	if err := os.MkdirAll(realDst, 0o755); err != nil {
+		t.Fatalf("mkdir real-dst: %v", err)
+	}
+	dstLink := filepath.Join(work, "dst-link")
+	if err := os.Symlink(realDst, dstLink); err != nil {
+		t.Fatalf("symlink dst_dir: %v", err)
+	}
+	if out, err := runStage(srcFile, dstLink, "", work); err == nil {
+		t.Fatalf("collector-http-stage accepted symlink dst_dir:\n%s", out)
+	}
+
+	validPin := "sha256:" + strings.Repeat("c", 64)
+	if out, err := runStage(srcFile, dstDir, validPin, work); err != nil {
+		t.Fatalf("collector-http-stage rejected canonical digest pin: %v\n%s", err, out)
+	}
+	for _, malformed := range []string{
+		"sha256:NOTHEX",
+		"sha256:" + strings.Repeat("a", 63),
+		"sha256:" + strings.Repeat("A", 64),
+		"sha256:" + strings.Repeat("a", 63) + "\n",
+		"sha256:" + strings.Repeat("a", 31) + "\n" + strings.Repeat("a", 32),
+	} {
+		if out, err := runStage(srcFile, dstDir, malformed, work); err == nil {
+			t.Fatalf("collector-http-stage accepted malformed digest %q:\n%s", malformed, out)
+		}
+	}
+}
