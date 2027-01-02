@@ -45,7 +45,7 @@ func TestHelmApiRoleGrantsDisabledByDefault(t *testing.T) {
 func TestHelmApiRoleGrantsThreeRoleAndFourRoleParity(t *testing.T) {
 	t.Parallel()
 
-	t.Run("3-role default renders 360 statements with folded audit grants", func(t *testing.T) {
+	t.Run("3-role default renders 359 statements with folded audit grants", func(t *testing.T) {
 		t.Parallel()
 
 		manifests := renderHelmChart(t, "--set", "extractedApi.roleGrants.enabled=true")
@@ -63,11 +63,14 @@ func TestHelmApiRoleGrantsThreeRoleAndFourRoleParity(t *testing.T) {
 
 		sql := helmString(helmMap(cm["data"])["grants.sql"])
 		stmts := extractGrantStatements(sql)
-		if len(stmts) != 360 {
-			t.Fatalf("3-role GRANT count = %d, want 360", len(stmts))
+		if len(stmts) != 359 {
+			t.Fatalf("3-role GRANT count = %d, want 359", len(stmts))
 		}
-		if got := countGrantsForRole(stmts, "eshu_api_read"); got != 137 {
-			t.Fatalf("eshu_api_read GRANT count = %d, want 137", got)
+		if got := countGrantsForRole(stmts, "eshu_api_read"); got != 136 {
+			t.Fatalf("eshu_api_read GRANT count = %d, want 136", got)
+		}
+		if strings.Contains(sql, `"aws_freshness_triggers"`) {
+			t.Fatal("rendered grants still reference retired table aws_freshness_triggers dropped in core migration 559")
 		}
 		if got := countGrantsForRole(stmts, "eshu_api_auth_write"); got != 78 {
 			t.Fatalf("eshu_api_auth_write GRANT count = %d, want 78", got)
@@ -81,7 +84,7 @@ func TestHelmApiRoleGrantsThreeRoleAndFourRoleParity(t *testing.T) {
 		assertRoleGrantLeastPrivilegeInvariants(t, stmts)
 	})
 
-	t.Run("4-role audit isolation renders 361 statements with zero excess writer grants", func(t *testing.T) {
+	t.Run("4-role audit isolation renders 360 statements with zero excess writer grants", func(t *testing.T) {
 		t.Parallel()
 
 		manifests := renderHelmChart(
@@ -94,11 +97,11 @@ func TestHelmApiRoleGrantsThreeRoleAndFourRoleParity(t *testing.T) {
 		cm := requireHelmManifest(t, manifests, "ConfigMap", "eshu-api-role-grants")
 		sql := helmString(helmMap(cm["data"])["grants.sql"])
 		stmts := extractGrantStatements(sql)
-		if len(stmts) != 361 {
-			t.Fatalf("4-role GRANT count = %d, want 361", len(stmts))
+		if len(stmts) != 360 {
+			t.Fatalf("4-role GRANT count = %d, want 360", len(stmts))
 		}
-		if got := countGrantsForRole(stmts, "eshu_api_read"); got != 137 {
-			t.Fatalf("eshu_api_read GRANT count = %d, want 137", got)
+		if got := countGrantsForRole(stmts, "eshu_api_read"); got != 136 {
+			t.Fatalf("eshu_api_read GRANT count = %d, want 136", got)
 		}
 		if got := countGrantsForRole(stmts, "eshu_api_auth_write"); got != 77 {
 			t.Fatalf("eshu_api_auth_write GRANT count = %d, want 77", got)
@@ -192,15 +195,15 @@ func TestHelmApiRoleGrantsCustomRolesCreateRolesAndArgoCD(t *testing.T) {
 				t.Fatalf("END $$; must terminate its own line, got: %q", line)
 			}
 		}
-		if !strings.Contains(sql, "-- Role: custom_read (137 statements)") {
+		if !strings.Contains(sql, "-- Role: custom_read (136 statements)") {
 			t.Fatal("rendered SQL header comment did not substitute custom read role name")
 		}
 		if !strings.Contains(sql, "-- Role: eshu_api_read base without folded audit append (77 statements)") {
 			t.Fatal("rendered SQL header comment did not substitute swapped authWrite role name")
 		}
 		stmts := extractGrantStatements(sql)
-		if got := countGrantsForRole(stmts, "custom_read"); got != 137 {
-			t.Fatalf("custom_read GRANT count = %d, want 137", got)
+		if got := countGrantsForRole(stmts, "custom_read"); got != 136 {
+			t.Fatalf("custom_read GRANT count = %d, want 136", got)
 		}
 		if got := countGrantsForRole(stmts, "eshu_api_read"); got != 78 {
 			t.Fatalf("swapped authWrite role (eshu_api_read) GRANT count = %d, want 78", got)

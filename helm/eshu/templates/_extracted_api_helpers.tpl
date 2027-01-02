@@ -11,8 +11,8 @@ Covers:
   - Unified auth (ESHU_API_UNIFIED_AUTH) dependency guard.
   - Fail-closed rejection of retired coreBaseURL, legacy ESHU_API_*_COMPUTE
     flags, and legacy per-lane ESHU_API_*_{DSN,MAX_CONNS} variables.
-  - Optional post-migration Postgres role-grant SQL assembly (3-role 360 stmts
-    vs 4-role audit-isolation 361 stmts).
+  - Optional post-migration Postgres role-grant SQL assembly (3-role 359 stmts
+    vs 4-role audit-isolation 360 stmts).
 */}}
 {{- define "eshu.extractedApiRoleGrantsFullname" -}}
 {{- printf "%s-api-role-grants" (include "eshu.fullname" .) | trunc 63 | trimSuffix "-" -}}
@@ -143,7 +143,7 @@ app.kubernetes.io/component: api-role-grants
 {{- end -}}
 {{- end -}}
 
-{{/* Assembles the verbatim role-grant SQL for 3-role (360 stmts) or 4-role audit-isolation (361 stmts) mode. */}}
+{{/* Assembles the verbatim role-grant SQL for 3-role (359 stmts) or 4-role audit-isolation (360 stmts) mode. */}}
 {{- define "eshu.renderExtractedApiRoleGrantsSQL" -}}
 {{- $rg := default dict .Values.extractedApi.roleGrants -}}
 {{- $roles := default dict $rg.roles -}}

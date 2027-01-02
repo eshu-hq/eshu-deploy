@@ -18,9 +18,9 @@ usage() {
 Usage: scripts/render-api-role-grants.sh [options]
 
 Options:
-  --audit-isolation         Render 4-role audit-isolation SQL (361 GRANTs, zero
+  --audit-isolation         Render 4-role audit-isolation SQL (360 GRANTs, zero
                             excess audit privileges on writers) instead of the
-                            default 3-role SQL (360 GRANTs).
+                            default 3-role SQL (359 GRANTs).
   --create-roles            Prepend idempotent CREATE ROLE ... LOGIN blocks.
   --read-role NAME          Override read role identifier (default: eshu_api_read).
   --auth-write-role NAME    Override auth writer identifier (default: eshu_api_auth_write).
