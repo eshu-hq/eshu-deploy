@@ -32,7 +32,7 @@ on `main` names the newest published chart. Chart versions are immutable;
 see [Upgrade and Rollback](upgrades-rollbacks.md#release-rollout-and-chart-immutability).
 
 ```bash
-export ESHU_CHART_VERSION="0.6.1"  # version: in helm/eshu/Chart.yaml
+export ESHU_CHART_VERSION="0.6.2"  # version: in helm/eshu/Chart.yaml
 helm show chart oci://ghcr.io/eshu-hq/charts/eshu --version "$ESHU_CHART_VERSION"
 ```
 

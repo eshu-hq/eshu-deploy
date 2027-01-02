@@ -3,6 +3,8 @@
 {{- include "eshu.validate.extractedApi" . -}}
 {{- include "eshu.validate.webhookSatellite" . -}}
 {{- include "eshu.validate.resolutionEngine" . -}}
+{{- include "eshu.validate.rulePacks" . -}}
+{{- include "eshu.validate.reducerPlugins" . -}}
 {{- include "eshu.validate.autoscaling" . -}}
 {{- include "eshu.validate.ssmHostInventory" . -}}
 {{- include "eshu.validate.retiredCollectors" . -}}

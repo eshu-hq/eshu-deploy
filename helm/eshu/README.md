@@ -11,7 +11,7 @@ chart `0.6.0`).
 
 ## Chart Surface
 
-- `Chart.yaml` — chart metadata (`version: 0.6.1`, `appVersion: "0.1.1"`).
+- `Chart.yaml` — chart metadata (`version: 0.6.2`, `appVersion: "0.1.1"`).
 - `values.yaml` — defaults for core `v0.1.1+`, air-gap `imagePullSecrets` and
   `image.digest` pins, hardened `serviceAccount.automountServiceAccountToken: false`,
   opt-in `autoscaling/v2` HPAs, and optional satellites.
@@ -23,7 +23,7 @@ chart `0.6.0`).
   rejection, retired monolith collectors, auth DEK, drain floors, HPA bounds,
   exposure, and claim-driven collector contracts).
 
-## Key Invariants (Chart `0.6.1` / Core `0.1.1`)
+## Key Invariants (Chart `0.6.2` / Core `0.1.1`)
 
 - **Core `v0.1.1` lockstep:** `extractedApi.enabled=true` deploys standalone
   `ghcr.io/eshu-hq/eshu-api` (`/eshu-api`) for `/api/*` and auth/session
@@ -47,8 +47,17 @@ chart `0.6.0`).
   When enabled, `spec.replicas` is omitted from the Deployment so Helm/ArgoCD
   syncs do not fight the HPA.
 - **Generation retention & typed guards:** `ESHU_GENERATION_RETENTION_ENABLED=false`
-  and raw overrides of `ESHU_SSM_HOST_MAX_*` or
-  `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` fail closed.
+  and raw overrides of `ESHU_SSM_HOST_MAX_*`,
+  `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED`, `ESHU_RULE_PACK_DIR` (when
+  `resolutionEngine.rulePacks.enabled=true`), or `ESHU_REDUCER_PLUGINS_DIR`
+  (when `resolutionEngine.plugins.enabled=true`) fail closed.
+- **Symlink-safe rule packs & Tier-3 plugins:** `resolutionEngine.rulePacks`
+  and `resolutionEngine.plugins` default to `enabled: false`. When enabled,
+  digest-only OCI seed initContainers (`repository@sha256:<64 hex>`) and a
+  staging initContainer materialize regular non-symlink files into read-only
+  `emptyDir` volumes across all `resolutionEngine` Deployments (single,
+  per-lane, and maintenance), satisfying `eshu-reducer`'s `os.OpenRoot`
+  non-symlink requirement. See `helm/eshu/ci/rule-packs.values.yaml`.
 
 ## Local Verification
 

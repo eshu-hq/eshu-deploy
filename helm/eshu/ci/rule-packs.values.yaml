@@ -1,0 +1,90 @@
+# CI values fixture proving digest-pinned external rule packs
+# (ESHU_RULE_PACK_DIR) and gated Tier-3 reducer plugins
+# (ESHU_REDUCER_PLUGINS_DIR) with symlink-safe initContainer staging and
+# ReducerGrant policy declarations across single and 4+1 lane Deployments.
+observability:
+  prometheus:
+    enabled: true
+resolutionEngine:
+  enabled: true
+  rulePacks:
+    enabled: true
+    mountPath: /etc/eshu/rule-packs
+    trustPolicy:
+      mode: allowlist
+      allowIds:
+        - dev.example.rulepack.cloud
+      allowPublishers:
+        - example
+    bundles:
+      - id: dev.example.rulepack.cloud
+        publisher: example
+        version: 0.1.0
+        image: ghcr.io/example/rulepack-cloud@sha256:1111111111111111111111111111111111111111111111111111111111111111
+        pullPolicy: IfNotPresent
+        command: ["/rulepack", "seed"]
+        packs:
+          - file: aws_custom_posture.yaml
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+            domain: aws_custom_posture
+            workerLane: reducer-cloud-infra
+            readinessKeyspace: canonical_nodes
+            readinessPhase: cloud_resources
+            grants:
+              labels:
+                - AWSAccount
+                - S3Bucket
+              edgeTypes:
+                - CUSTOM_POSTURE_LINK
+            edges:
+              CUSTOM_POSTURE_LINK:
+                sourceLabel: AWSAccount
+                sourceKey: id
+                targetLabel: S3Bucket
+                targetKey: id
+    grants:
+      - producerId: dev.example.rulepack.cloud
+        version: 0.1.0
+        surface: edge_type
+        name: CUSTOM_POSTURE_LINK
+        domain: aws_custom_posture
+        scope: aws_account
+        expiresIn: 720h
+  plugins:
+    enabled: true
+    mountPath: /var/lib/eshu/reducer-plugins
+    trustPolicy:
+      mode: allowlist
+      allowIds:
+        - dev.example.reducer.custom
+      allowPublishers:
+        - example
+    items:
+      - id: dev.example.reducer.custom
+        publisher: example
+        version: 0.1.0
+        image: ghcr.io/example/reducer-custom@sha256:3333333333333333333333333333333333333333333333333333333333333333
+        pullPolicy: IfNotPresent
+        command: ["/reducer-plugin", "seed"]
+        binaryName: reducer-custom
+        domains:
+          - custom_tier3_analysis
+        config:
+          mode: strict
+        grants:
+          - producerId: dev.example.reducer.custom
+            version: 0.1.0
+            surface: finding_kind
+            name: custom_risk_finding
+            domain: custom_tier3_analysis
+            scope: repository
+            expiresIn: 360h
+        env:
+          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi

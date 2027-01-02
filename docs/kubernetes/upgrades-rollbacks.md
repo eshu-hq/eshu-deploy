@@ -76,6 +76,30 @@ git diff --stat "$FROM..$TO" \
   `serviceAccount.automountServiceAccountToken` defaults to `false`. Set it to
   `true` only if a custom extension requires Kubernetes API access.
 
+**Chart `0.6.2` GitOps rule-pack and Tier-3 plugin rollouts:**
+
+- **Symlink-safe staging (`ESHU_RULE_PACK_DIR`):** Never mount a Kubernetes
+  ConfigMap or Secret directly onto `ESHU_RULE_PACK_DIR`. `eshu-reducer` opens
+  `ESHU_RULE_PACK_DIR` with `os.OpenRoot` and refuses kubelet `..data` symlinks.
+  Enable `resolutionEngine.rulePacks.enabled=true` with digest-only bundle
+  images (`repository@sha256:<64 hex>`), pack canonical `sha256:` digests,
+  `trustPolicy.allowIds`/`allowPublishers`, and `ReducerGrant` entries; the
+  chart stages regular non-symlink files into a read-only `emptyDir` across
+  single, per-lane, and maintenance Deployments and rolls pods automatically
+  via `checksum/rule-packs`.
+- **Tier-3 reducer plugins (`ESHU_REDUCER_PLUGINS_DIR`):** Enable
+  `resolutionEngine.plugins.enabled=true` only after verifying plugin OCI
+  digests and `ReducerGrant` policies. Keep credentials in
+  `resolutionEngine.plugins.items[].extraEnv` (`secretKeyRef`); secret-like
+  keys or credential values in `config` or literal `env` fail Helm render
+  closed.
+- **Upgrading rule packs or plugins via GitOps:** Bump the digest-pinned OCI
+  image and pack `digest` in your values overlay, run
+  `helm template eshu ./helm/eshu --namespace eshu -f values.eshu.yaml` to
+  confirm the updated `checksum/rule-packs` or `checksum/reducer-plugins`
+  annotation and `seed-*` image digests before merging, and roll back by
+  reverting the digest pin in Git.
+
 ```bash
 helm template eshu ./helm/eshu \
   --namespace eshu \

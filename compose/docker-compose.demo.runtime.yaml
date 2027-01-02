@@ -24,11 +24,11 @@ services:
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_DEMO_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
@@ -106,11 +106,11 @@ services:
       args:
         SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-0}
     environment:
-      ESHU_GRAPH_BACKEND: nornicdb
-      DEFAULT_DATABASE: nornic
-      ESHU_NEO4J_DATABASE: nornic
-      NEO4J_DATABASE: nornic
-      NEO4J_URI: bolt://nornicdb:7687
+      ESHU_GRAPH_BACKEND: neo4j
+      DEFAULT_DATABASE: neo4j
+      ESHU_NEO4J_DATABASE: neo4j
+      NEO4J_DATABASE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: neo4j
       NEO4J_PASSWORD: ${ESHU_DEMO_NEO4J_PASSWORD:-change-me}
       ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_DEMO_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu

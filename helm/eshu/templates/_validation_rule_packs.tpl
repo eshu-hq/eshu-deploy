@@ -1,0 +1,399 @@
+{{/*
+Fail-closed validation for resolutionEngine.rulePacks and
+resolutionEngine.plugins (mirroring _validation_component_activations.tpl).
+
+Every value interpolated into initContainer scripts, ConfigMaps, or file paths
+is strictly validated here so Helm render fails closed on unpinned images,
+secret-like ConfigMap keys or credential values, missing allowIds membership,
+invalid mount/file paths, or conflicting ReducerGrant declarations.
+*/}}
+
+{{- define "eshu.validate.rulePackDigestImagePattern" -}}
+^[a-z0-9][A-Za-z0-9._-]*(:[0-9]+(/[A-Za-z0-9._-]+)+|(/[A-Za-z0-9._-]+)*)@sha256:[a-f0-9]{64}$
+{{- end -}}
+
+{{- define "eshu.validate.rulePackNoSecrets" -}}
+{{- $path := .path -}}
+{{- $value := .value -}}
+{{- if kindIs "map" $value -}}
+{{- range $key, $child := $value -}}
+{{- if and (regexMatch "(?i)(password|passwd|secret|token|api[-_]?key|credential|private[-_]?key|authorization|bearer)" (toString $key)) (not (regexMatch "(?i)(_env|env|_env_name|envname|_ref|ref)$" (toString $key))) -}}
+{{- fail (printf "%s.%s looks like a credential; rule pack and plugin configs are stored in a ConfigMap, so pass secrets through extraEnv secretKeyRef and put only the env var NAME in config" $path $key) -}}
+{{- end -}}
+{{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.%s" $path $key) "value" $child) -}}
+{{- end -}}
+{{- else if kindIs "slice" $value -}}
+{{- range $index, $child := $value -}}
+{{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s[%d]" $path $index) "value" $child) -}}
+{{- end -}}
+{{- else if kindIs "string" $value -}}
+{{- if regexMatch (include "eshu.validate.componentActivationTokenPattern" .) (trim $value) -}}
+{{- fail (printf "%s holds a credential-shaped value; rule pack and plugin configs are stored in a ConfigMap, so pass secrets through extraEnv secretKeyRef" $path) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.rulePackMountPath" -}}
+{{- $path := trim (toString .path) -}}
+{{- $field := .field -}}
+{{- if not (regexMatch "^/[A-Za-z0-9._/-]+$" $path) -}}
+{{- fail (printf "%s %q must be a clean absolute path" $field $path) -}}
+{{- end -}}
+{{- if or (eq $path "/") (eq (trimSuffix "/" $path) "/tmp") (contains ".." $path) (contains "//" $path) -}}
+{{- fail (printf "%s %q cannot be /, /tmp, or contain .. or //" $field $path) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.rulePackTrustPolicy" -}}
+{{- $tp := default (dict) .trustPolicy -}}
+{{- $field := .field -}}
+{{- $mode := default "allowlist" $tp.mode -}}
+{{- if ne $mode "allowlist" -}}
+{{- fail (printf "%s.mode %q must be allowlist" $field $mode) -}}
+{{- end -}}
+{{- $allowIds := default (list) $tp.allowIds -}}
+{{- if eq (len $allowIds) 0 -}}
+{{- fail (printf "%s.allowIds must list at least one allowed ID" $field) -}}
+{{- end -}}
+{{- range $i, $id := $allowIds -}}
+{{- if not (regexMatch "^[a-z][a-z0-9._-]*$" (toString $id)) -}}
+{{- fail (printf "%s.allowIds[%d] %q must be a valid lowercase component ID" $field $i (toString $id)) -}}
+{{- end -}}
+{{- end -}}
+{{- $allowPublishers := default (list) $tp.allowPublishers -}}
+{{- if eq (len $allowPublishers) 0 -}}
+{{- fail (printf "%s.allowPublishers must list at least one allowed publisher" $field) -}}
+{{- end -}}
+{{- range $i, $pub := $allowPublishers -}}
+{{- if not (regexMatch "^[A-Za-z0-9._-]+$" (toString $pub)) -}}
+{{- fail (printf "%s.allowPublishers[%d] %q must be a valid publisher identifier" $field $i (toString $pub)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.reducerGrantsList" -}}
+{{- $grants := default (list) .grants -}}
+{{- $field := .field -}}
+{{- $allowIds := default (list) .allowIds -}}
+{{- $revokeIds := default (list) .revokeIds -}}
+{{- $knownProducers := default (dict) .knownProducers -}}
+{{- $seen := .seen -}}
+{{- range $gi, $grant := $grants -}}
+{{- $at := printf "%s[%d]" $field $gi -}}
+{{- $pid := toString (default "" $grant.producerId) -}}
+{{- if not (regexMatch "^[a-z][a-z0-9._-]*$" $pid) -}}
+{{- fail (printf "%s.producerId %q must be a valid lowercase producer ID" $at $pid) -}}
+{{- end -}}
+{{- if not (has $pid $allowIds) -}}
+{{- fail (printf "%s.producerId %q must be listed in trustPolicy.allowIds" $at $pid) -}}
+{{- end -}}
+{{- if has $pid $revokeIds -}}
+{{- fail (printf "%s.producerId %q is listed in trustPolicy.revokeIds" $at $pid) -}}
+{{- end -}}
+{{- if and (gt (len $knownProducers) 0) (not (hasKey $knownProducers $pid)) -}}
+{{- fail (printf "%s.producerId %q does not match any declared bundle or plugin ID" $at $pid) -}}
+{{- end -}}
+{{- $ver := toString (default "" $grant.version) -}}
+{{- if not (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" $ver) -}}
+{{- fail (printf "%s.version %q must be major.minor.patch without a leading v" $at $ver) -}}
+{{- end -}}
+{{- if and (hasKey $knownProducers $pid) (ne (get $knownProducers $pid) $ver) -}}
+{{- fail (printf "%s.version %q does not match declared version %q for %s" $at $ver (get $knownProducers $pid) $pid) -}}
+{{- end -}}
+{{- $surface := toString (default "" $grant.surface) -}}
+{{- if not (has $surface (list "label" "edge_type" "finding_kind")) -}}
+{{- fail (printf "%s.surface %q must be one of label, edge_type, or finding_kind" $at $surface) -}}
+{{- end -}}
+{{- $name := toString (default "" $grant.name) -}}
+{{- if not (regexMatch "^[A-Za-z0-9_.:-]+$" $name) -}}
+{{- fail (printf "%s.name %q is required" $at $name) -}}
+{{- end -}}
+{{- $domain := toString (default "" $grant.domain) -}}
+{{- if not (regexMatch "^[a-z0-9_]+$" $domain) -}}
+{{- fail (printf "%s.domain %q must be a lowercase domain identifier" $at $domain) -}}
+{{- end -}}
+{{- $scope := toString (default "" $grant.scope) -}}
+{{- if not (regexMatch "^[A-Za-z0-9._:-]+$" $scope) -}}
+{{- fail (printf "%s.scope %q is required" $at $scope) -}}
+{{- end -}}
+{{- $expiresIn := toString (default "720h" $grant.expiresIn) -}}
+{{- if not (regexMatch "^[1-9][0-9]*(h|m|s)([0-9]+(h|m|s))*$" $expiresIn) -}}
+{{- fail (printf "%s.expiresIn %q must be a positive Go duration such as 720h" $at $expiresIn) -}}
+{{- end -}}
+{{- $revoked := default false $grant.revoked -}}
+{{- $key := printf "%s|%s|%s|%s|%s|%s" $pid $ver $surface $name $domain $scope -}}
+{{- $sig := printf "%s|%t" $expiresIn $revoked -}}
+{{- if hasKey $seen $key -}}
+{{- $prev := get $seen $key -}}
+{{- if ne $prev.sig $sig -}}
+{{- fail (printf "conflicting ReducerGrant declarations for (%s, %s, %s, %s, %s, %s): %s sets (expiresIn=%s, revoked=%t) while %s sets (%s)" $pid $ver $surface $name $domain $scope $at $expiresIn $revoked $prev.at $prev.desc) -}}
+{{- end -}}
+{{- else -}}
+{{- $_ := set $seen $key (dict "sig" $sig "at" $at "desc" (printf "expiresIn=%s, revoked=%t" $expiresIn $revoked)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.rulePacks" -}}
+{{- $rp := default (dict) .Values.resolutionEngine.rulePacks -}}
+{{- if default false $rp.enabled -}}
+{{- if not .Values.resolutionEngine.enabled -}}
+{{- fail "resolutionEngine.rulePacks.enabled=true requires resolutionEngine.enabled=true" -}}
+{{- end -}}
+{{- include "eshu.validate.rulePackMountPath" (dict "path" (default "/etc/eshu/rule-packs" $rp.mountPath) "field" "resolutionEngine.rulePacks.mountPath") -}}
+{{- $rawEnvMaps := list (default (dict) .Values.env) (default (dict) .Values.resolutionEngine.env) -}}
+{{- range $lane := default (list) .Values.resolutionEngine.lanes -}}
+{{- $rawEnvMaps = append $rawEnvMaps (default (dict) $lane.env) -}}
+{{- end -}}
+{{- $maint := default (dict) .Values.resolutionEngine.maintenance -}}
+{{- if default false $maint.enabled -}}
+{{- $rawEnvMaps = append $rawEnvMaps (default (dict) $maint.env) -}}
+{{- end -}}
+{{- range $envMap := $rawEnvMaps -}}
+{{- if hasKey $envMap "ESHU_RULE_PACK_DIR" -}}
+{{- fail "ESHU_RULE_PACK_DIR must not be set in raw env maps when resolutionEngine.rulePacks.enabled=true; configure resolutionEngine.rulePacks.mountPath instead" -}}
+{{- end -}}
+{{- end -}}
+{{- $tp := default (dict) $rp.trustPolicy -}}
+{{- include "eshu.validate.rulePackTrustPolicy" (dict "trustPolicy" $tp "field" "resolutionEngine.rulePacks.trustPolicy") -}}
+{{- $allowIds := default (list) $tp.allowIds -}}
+{{- $allowPublishers := default (list) $tp.allowPublishers -}}
+{{- $revokeIds := default (list) $tp.revokeIds -}}
+{{- $revokePublishers := default (list) $tp.revokePublishers -}}
+{{- $bundles := default (list) $rp.bundles -}}
+{{- if eq (len $bundles) 0 -}}
+{{- fail "resolutionEngine.rulePacks.bundles must contain at least one bundle when resolutionEngine.rulePacks.enabled=true" -}}
+{{- end -}}
+{{- $declaredLanes := list -}}
+{{- range $lane := default (list) .Values.resolutionEngine.lanes -}}
+{{- $declaredLanes = append $declaredLanes (toString $lane.name) -}}
+{{- end -}}
+{{- $seenBundleIDs := dict -}}
+{{- $seenFiles := dict -}}
+{{- $seenDomains := dict -}}
+{{- $imgPattern := include "eshu.validate.rulePackDigestImagePattern" . -}}
+{{- range $bi, $bundle := $bundles -}}
+{{- $bat := printf "resolutionEngine.rulePacks.bundles[%d]" $bi -}}
+{{- $bid := toString (default "" $bundle.id) -}}
+{{- if not (regexMatch "^[a-z][a-z0-9._-]*$" $bid) -}}
+{{- fail (printf "%s.id %q must be a valid lowercase bundle ID" $bat $bid) -}}
+{{- end -}}
+{{- if hasKey $seenBundleIDs $bid -}}
+{{- fail (printf "%s.id %q is declared more than once" $bat $bid) -}}
+{{- end -}}
+{{- if not (has $bid $allowIds) -}}
+{{- fail (printf "%s.id %q must be listed in resolutionEngine.rulePacks.trustPolicy.allowIds" $bat $bid) -}}
+{{- end -}}
+{{- if has $bid $revokeIds -}}
+{{- fail (printf "%s.id %q is listed in resolutionEngine.rulePacks.trustPolicy.revokeIds" $bat $bid) -}}
+{{- end -}}
+{{- $pub := toString (default "" $bundle.publisher) -}}
+{{- if not (has $pub $allowPublishers) -}}
+{{- fail (printf "%s.publisher %q must be listed in resolutionEngine.rulePacks.trustPolicy.allowPublishers" $bat $pub) -}}
+{{- end -}}
+{{- if has $pub $revokePublishers -}}
+{{- fail (printf "%s.publisher %q is listed in resolutionEngine.rulePacks.trustPolicy.revokePublishers" $bat $pub) -}}
+{{- end -}}
+{{- $ver := toString (default "" $bundle.version) -}}
+{{- if not (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" $ver) -}}
+{{- fail (printf "%s.version %q must be major.minor.patch without a leading v" $bat $ver) -}}
+{{- end -}}
+{{- $_ := set $seenBundleIDs $bid $ver -}}
+{{- $image := toString (default "" $bundle.image) -}}
+{{- if not (regexMatch $imgPattern $image) -}}
+{{- fail (printf "%s.image %q must be pinned by digest only (repository@sha256:<64 hex>); tags are not accepted" $bat $image) -}}
+{{- end -}}
+{{- if hasKey $bundle "pullPolicy" -}}
+{{- if not (has (toString $bundle.pullPolicy) (list "Always" "IfNotPresent" "Never")) -}}
+{{- fail (printf "%s.pullPolicy %q must be Always, IfNotPresent, or Never" $bat (toString $bundle.pullPolicy)) -}}
+{{- end -}}
+{{- end -}}
+{{- range $arg := default (list) $bundle.command -}}
+{{- if not (regexMatch "^[A-Za-z0-9._/:=@-]+$" (toString $arg)) -}}
+{{- fail (printf "%s.command entries may only contain letters, digits, and ._/:=@-" $bat) -}}
+{{- end -}}
+{{- end -}}
+{{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.config" $bat) "value" (default (dict) $bundle.config)) -}}
+{{- $packs := default (list) $bundle.packs -}}
+{{- if eq (len $packs) 0 -}}
+{{- fail (printf "%s.packs must contain at least one pack entry" $bat) -}}
+{{- end -}}
+{{- range $pi, $pack := $packs -}}
+{{- $pat := printf "%s.packs[%d]" $bat $pi -}}
+{{- $file := toString (default "" $pack.file) -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$" $file)) (contains ".." $file) (eq $file "manifest.yaml") -}}
+{{- fail (printf "%s.file %q must be a clean relative path other than manifest.yaml" $pat $file) -}}
+{{- end -}}
+{{- if hasKey $seenFiles $file -}}
+{{- fail (printf "%s.file %q collides with %s" $pat $file (get $seenFiles $file)) -}}
+{{- end -}}
+{{- $_ := set $seenFiles $file $pat -}}
+{{- $digest := toString (default "" $pack.digest) -}}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" $digest) -}}
+{{- fail (printf "%s.digest %q must be sha256:<64 lowercase hex>" $pat $digest) -}}
+{{- end -}}
+{{- $domain := toString (default "" $pack.domain) -}}
+{{- if not (regexMatch "^[a-z0-9_]+$" $domain) -}}
+{{- fail (printf "%s.domain %q must be a lowercase domain identifier" $pat $domain) -}}
+{{- end -}}
+{{- if hasKey $seenDomains $domain -}}
+{{- fail (printf "%s.domain %q collides with %s" $pat $domain (get $seenDomains $domain)) -}}
+{{- end -}}
+{{- $_ := set $seenDomains $domain $pat -}}
+{{- $lane := toString (default "" $pack.workerLane) -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $lane) -}}
+{{- fail (printf "%s.workerLane %q must be a valid DNS label" $pat $lane) -}}
+{{- end -}}
+{{- if and (gt (len $declaredLanes) 0) (not (has $lane $declaredLanes)) -}}
+{{- fail (printf "%s.workerLane %q does not match any declared resolutionEngine.lanes entry" $pat $lane) -}}
+{{- end -}}
+{{- $rks := trim (toString (default "" $pack.readinessKeyspace)) -}}
+{{- $rph := trim (toString (default "" $pack.readinessPhase)) -}}
+{{- if ne (eq $rks "") (eq $rph "") -}}
+{{- fail (printf "%s readinessKeyspace and readinessPhase must be set together" $pat) -}}
+{{- end -}}
+{{- if and (gt (len (default (list) $pack.readinessEntityKeyPrefixes)) 0) (eq $rks "") -}}
+{{- fail (printf "%s.readinessEntityKeyPrefixes requires readinessKeyspace and readinessPhase" $pat) -}}
+{{- end -}}
+{{- $pks := trim (toString (default "" $pack.publishKeyspace)) -}}
+{{- $pph := trim (toString (default "" $pack.publishPhase)) -}}
+{{- if ne (eq $pks "") (eq $pph "") -}}
+{{- fail (printf "%s publishKeyspace and publishPhase must be set together" $pat) -}}
+{{- end -}}
+{{- $pg := default (dict) $pack.grants -}}
+{{- if and (eq (len (default (list) $pg.nodeLabels)) 0) (eq (len (default (list) $pg.labels)) 0) (eq (len (default (list) $pg.edgeTypes)) 0) -}}
+{{- fail (printf "%s.grants must declare at least one nodeLabels, labels, or edgeTypes entry" $pat) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $seenGrants := dict -}}
+{{- include "eshu.validate.reducerGrantsList" (dict "grants" (default (list) $rp.grants) "field" "resolutionEngine.rulePacks.grants" "allowIds" $allowIds "revokeIds" $revokeIds "knownProducers" $seenBundleIDs "seen" $seenGrants) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.reducerPlugins" -}}
+{{- $pl := default (dict) .Values.resolutionEngine.plugins -}}
+{{- if default false $pl.enabled -}}
+{{- if not .Values.resolutionEngine.enabled -}}
+{{- fail "resolutionEngine.plugins.enabled=true requires resolutionEngine.enabled=true" -}}
+{{- end -}}
+{{- $mountPath := trimSuffix "/" (default "/var/lib/eshu/reducer-plugins" $pl.mountPath) -}}
+{{- include "eshu.validate.rulePackMountPath" (dict "path" $mountPath "field" "resolutionEngine.plugins.mountPath") -}}
+{{- $rp := default (dict) .Values.resolutionEngine.rulePacks -}}
+{{- if and (default false $rp.enabled) (eq $mountPath (include "eshu.rulePacksMountPath" .)) -}}
+{{- fail (printf "resolutionEngine.plugins.mountPath %q must not equal resolutionEngine.rulePacks.mountPath" $mountPath) -}}
+{{- end -}}
+{{- $rawEnvMaps := list (default (dict) .Values.env) (default (dict) .Values.resolutionEngine.env) -}}
+{{- range $lane := default (list) .Values.resolutionEngine.lanes -}}
+{{- $rawEnvMaps = append $rawEnvMaps (default (dict) $lane.env) -}}
+{{- end -}}
+{{- $maint := default (dict) .Values.resolutionEngine.maintenance -}}
+{{- if default false $maint.enabled -}}
+{{- $rawEnvMaps = append $rawEnvMaps (default (dict) $maint.env) -}}
+{{- end -}}
+{{- range $envMap := $rawEnvMaps -}}
+{{- if hasKey $envMap "ESHU_REDUCER_PLUGINS_DIR" -}}
+{{- fail "ESHU_REDUCER_PLUGINS_DIR must not be set in raw env maps when resolutionEngine.plugins.enabled=true; configure resolutionEngine.plugins.mountPath instead" -}}
+{{- end -}}
+{{- end -}}
+{{- $tp := default (dict) $pl.trustPolicy -}}
+{{- include "eshu.validate.rulePackTrustPolicy" (dict "trustPolicy" $tp "field" "resolutionEngine.plugins.trustPolicy") -}}
+{{- $allowIds := default (list) $tp.allowIds -}}
+{{- $allowPublishers := default (list) $tp.allowPublishers -}}
+{{- $revokeIds := default (list) $tp.revokeIds -}}
+{{- $revokePublishers := default (list) $tp.revokePublishers -}}
+{{- $items := default (list) $pl.items -}}
+{{- if eq (len $items) 0 -}}
+{{- fail "resolutionEngine.plugins.items must contain at least one plugin when resolutionEngine.plugins.enabled=true" -}}
+{{- end -}}
+{{- $rulePackDomains := dict -}}
+{{- if default false $rp.enabled -}}
+{{- range $bundle := default (list) $rp.bundles -}}
+{{- range $pack := default (list) $bundle.packs -}}
+{{- $_ := set $rulePackDomains (toString $pack.domain) true -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $seenIDs := dict -}}
+{{- $seenDomains := dict -}}
+{{- $seenEnvNames := dict -}}
+{{- $imgPattern := include "eshu.validate.rulePackDigestImagePattern" . -}}
+{{- range $ii, $item := $items -}}
+{{- $iat := printf "resolutionEngine.plugins.items[%d]" $ii -}}
+{{- $pid := toString (default "" $item.id) -}}
+{{- if not (regexMatch "^[a-z][a-z0-9._-]*$" $pid) -}}
+{{- fail (printf "%s.id %q must be a valid lowercase plugin ID" $iat $pid) -}}
+{{- end -}}
+{{- if hasKey $seenIDs $pid -}}
+{{- fail (printf "%s.id %q is declared more than once" $iat $pid) -}}
+{{- end -}}
+{{- if not (has $pid $allowIds) -}}
+{{- fail (printf "%s.id %q must be listed in resolutionEngine.plugins.trustPolicy.allowIds" $iat $pid) -}}
+{{- end -}}
+{{- if has $pid $revokeIds -}}
+{{- fail (printf "%s.id %q is listed in resolutionEngine.plugins.trustPolicy.revokeIds" $iat $pid) -}}
+{{- end -}}
+{{- $pub := toString (default "" $item.publisher) -}}
+{{- if not (has $pub $allowPublishers) -}}
+{{- fail (printf "%s.publisher %q must be listed in resolutionEngine.plugins.trustPolicy.allowPublishers" $iat $pub) -}}
+{{- end -}}
+{{- if has $pub $revokePublishers -}}
+{{- fail (printf "%s.publisher %q is listed in resolutionEngine.plugins.trustPolicy.revokePublishers" $iat $pub) -}}
+{{- end -}}
+{{- $ver := toString (default "" $item.version) -}}
+{{- if not (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" $ver) -}}
+{{- fail (printf "%s.version %q must be major.minor.patch without a leading v" $iat $ver) -}}
+{{- end -}}
+{{- $_ := set $seenIDs $pid $ver -}}
+{{- $image := toString (default "" $item.image) -}}
+{{- if not (regexMatch $imgPattern $image) -}}
+{{- fail (printf "%s.image %q must be pinned by digest only (repository@sha256:<64 hex>); tags are not accepted" $iat $image) -}}
+{{- end -}}
+{{- if hasKey $item "pullPolicy" -}}
+{{- if not (has (toString $item.pullPolicy) (list "Always" "IfNotPresent" "Never")) -}}
+{{- fail (printf "%s.pullPolicy %q must be Always, IfNotPresent, or Never" $iat (toString $item.pullPolicy)) -}}
+{{- end -}}
+{{- end -}}
+{{- range $arg := default (list) $item.command -}}
+{{- if not (regexMatch "^[A-Za-z0-9._/:=@-]+$" (toString $arg)) -}}
+{{- fail (printf "%s.command entries may only contain letters, digits, and ._/:=@-" $iat) -}}
+{{- end -}}
+{{- end -}}
+{{- $binName := toString (default "plugin" $item.binaryName) -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9._-]+$" $binName)) (contains ".." $binName) (eq $binName "manifest.yaml") -}}
+{{- fail (printf "%s.binaryName %q must be a clean filename other than manifest.yaml" $iat $binName) -}}
+{{- end -}}
+{{- $domains := default (list) $item.domains -}}
+{{- if eq (len $domains) 0 -}}
+{{- fail (printf "%s.domains must list at least one domain" $iat) -}}
+{{- end -}}
+{{- range $di, $dom := $domains -}}
+{{- $d := toString $dom -}}
+{{- if not (regexMatch "^[a-z0-9_]+$" $d) -}}
+{{- fail (printf "%s.domains[%d] %q must be a lowercase domain identifier" $iat $di $d) -}}
+{{- end -}}
+{{- if hasKey $rulePackDomains $d -}}
+{{- fail (printf "%s.domains[%d] %q collides with a declared rulePack domain" $iat $di $d) -}}
+{{- end -}}
+{{- if hasKey $seenDomains $d -}}
+{{- fail (printf "%s.domains[%d] %q collides with %s" $iat $di $d (get $seenDomains $d)) -}}
+{{- end -}}
+{{- $_ := set $seenDomains $d (printf "%s.domains[%d]" $iat $di) -}}
+{{- end -}}
+{{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.config" $iat) "value" (default (dict) $item.config)) -}}
+{{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.env" $iat) "value" (default (dict) $item.env)) -}}
+{{- range $k, $_ := default (dict) $item.env -}}
+{{- if hasKey $seenEnvNames $k -}}
+{{- fail (printf "%s.env.%s duplicates env var declared by %s" $iat $k (get $seenEnvNames $k)) -}}
+{{- end -}}
+{{- $_ := set $seenEnvNames $k $iat -}}
+{{- end -}}
+{{- end -}}
+{{- $seenGrants := dict -}}
+{{- include "eshu.validate.reducerGrantsList" (dict "grants" (default (list) $pl.grants) "field" "resolutionEngine.plugins.grants" "allowIds" $allowIds "revokeIds" $revokeIds "knownProducers" $seenIDs "seen" $seenGrants) -}}
+{{- range $ii, $item := $items -}}
+{{- $iat := printf "resolutionEngine.plugins.items[%d].grants" $ii -}}
+{{- include "eshu.validate.reducerGrantsList" (dict "grants" (default (list) $item.grants) "field" $iat "allowIds" $allowIds "revokeIds" $revokeIds "knownProducers" (dict (toString $item.id) (toString $item.version)) "seen" $seenGrants) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

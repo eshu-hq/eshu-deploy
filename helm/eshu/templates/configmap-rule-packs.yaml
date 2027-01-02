@@ -1,0 +1,18 @@
+{{- if eq (include "eshu.rulePacksEnabled" .) "true" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "eshu.rulePacksConfigMapName" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: resolution-engine
+data:
+  manifest.yaml: |
+    {{- include "eshu.rulePacksManifestYAML" . | nindent 4 }}
+  reducer-grants.json: |
+    {{ include "eshu.rulePacksGrantsJSON" . }}
+  trust-policy.json: |
+    {{ toJson (default (dict) .Values.resolutionEngine.rulePacks.trustPolicy) }}
+  stage-rule-packs.sh: |
+    {{- include "eshu.rulePacksStageScript" . | nindent 4 }}
+{{- end }}

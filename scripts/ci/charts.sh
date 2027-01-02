@@ -67,6 +67,13 @@ helm template eshu "${chart}" --namespace eshu \
 helm template eshu "${chart}" --namespace eshu \
   -f "${chart}/ci/reducer-four-plus-one-lanes.values.yaml" \
   --set resolutionEngine.autoscaling.enabled=true > /dev/null
+# Opt-in digest-pinned external rule packs (ESHU_RULE_PACK_DIR) and gated
+# Tier-3 reducer plugins render cleanly in single-Deployment and 4+1 modes.
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/ci/rule-packs.values.yaml" > /dev/null
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/ci/reducer-four-plus-one-lanes.values.yaml" \
+  -f "${chart}/ci/rule-packs.values.yaml" > /dev/null
 
 # Published chart versions are immutable: a content change needs a version bump
 # (eshu-hq/eshu-deploy#27). The test is hermetic; the check reads the published

@@ -153,11 +153,11 @@ The remote proof profile also overrides the code-call sidecar defaults with
 `ESHU_CODE_CALL_PROJECTION_WORKERS=2` so full-corpus CALLS materialization
 proves file-scoped partition concurrency; tune those values in a private env
 file for larger hosts.
-It keeps `ESHU_REPO_DEPENDENCY_PROJECTION_WORKERS=4` for the retained
-full-corpus proof on the remote-E2E NornicDB test overlay (whereas the default
-local stack `compose/docker-compose.yaml` now runs Neo4j, and the source-build
-Neo4j Compose file `compose/docker-compose.neo4j.yml` remains at `1` until that
-overlay has equivalent headroom proof). The dedicated lane accepts only `1`,
+It keeps `ESHU_REPO_DEPENDENCY_PROJECTION_WORKERS=4` for the remote-E2E
+full-corpus proof on Neo4j (matching the default local stack
+`compose/docker-compose.yaml`; the source-build Neo4j Compose file
+`compose/docker-compose.neo4j.yml` remains at `1` until that overlay has
+equivalent headroom proof). The dedicated lane accepts only `1`,
 `2`, or `4`, and unsupported values fall back to the backend default. Fixed
 source-repository acceptance-unit sharding keeps one repository's complete
 retract-then-rewrite cycle serialized and ordered while unrelated repositories
@@ -247,8 +247,8 @@ when running concurrently with another stack that uses those ports:
 | `ESHU_DEMO_BIND_ADDR` | `127.0.0.1` | Host address the API and MCP ports publish on. Loopback by default because the demo serves reads open (no auth header); set it to a specific address or `0.0.0.0` only for intentional network exposure. |
 | `ESHU_DEMO_API_PORT` | `18080` | HTTP API port. |
 | `ESHU_DEMO_MCP_PORT` | `18091` | MCP HTTP port. |
-| `ESHU_DEMO_NORNICDB_HTTP_PORT` | `17474` | NornicDB HTTP port. |
-| `ESHU_DEMO_NORNICDB_BOLT_PORT` | `17687` | NornicDB Bolt port. |
+| `ESHU_DEMO_NEO4J_HTTP_PORT` | `17474` | Neo4j HTTP port. |
+| `ESHU_DEMO_NEO4J_BOLT_PORT` | `17687` | Neo4j Bolt port. |
 | `ESHU_DEMO_POSTGRES_PORT` | `18432` | Postgres port. |
 | `ESHU_DEMO_DRAIN_TIMEOUT_SECONDS` | `600` | Per-drain-pass timeout the orchestrator waits before failing. |
 | `ESHU_DEMO_DRAIN_POLL_SECONDS` | `3` | Orchestrator drain-residual poll interval. |

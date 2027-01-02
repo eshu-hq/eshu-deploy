@@ -30,12 +30,12 @@ check() {
 check -f compose/docker-compose.yaml
 check -f compose/docker-compose.neo4j.yml
 check -f compose/docker-compose.live-backend-neo4j.yml
-check -f compose/docker-compose.live-backend-nornicdb.yml
 check -f compose/docker-compose.demo.yaml
 check -f compose/docker-compose.demo.corpus.yaml
 check -f compose/docker-compose.e2e.yaml
 
 # Documented overlays on their bases.
+check -f compose/docker-compose.yaml -f compose/fragments/docker-compose.rule-packs.yaml
 check -f compose/docker-compose.e2e.yaml -f compose/docker-compose.e2e.mutation.yaml
 check -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
 check -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml

@@ -7,11 +7,11 @@ x-collector-env: &remote_e2e_collector_env
   ESHU_COLLECTOR_INSTANCES_JSON: "[\n  {\n    \"instance_id\": \"remote-e2e-git\",\n    \"collector_kind\": \"git\",\n    \"mode\": \"continuous\",\n    \"enabled\": true,\n    \"bootstrap\": true,\n    \"claims_enabled\": true,\n    \"configuration\": {\n      \"source\": \"remote-e2e-compose\",\n      \"fairness_weight\": 1\n    }\n  },\n  {\n    \"instance_id\": \"remote-e2e-vulnerability-intelligence\",\n    \"collector_kind\": \"vulnerability_intelligence\",\n    \"mode\": \"continuous\",\n    \"enabled\": true,\n    \"claims_enabled\": true,\n    \"configuration\": {\n      \"derive_from_owned_packages\": {\n        \"enabled\": true,\n        \"sources\": [\"osv\"],\n        \"ecosystems\": [\"npm\"],\n        \"planning_mode\": \"single_pass\",\n        \"target_limit\": ${ESHU_REMOTE_E2E_DERIVED_TARGET_LIMIT:-100}\n      },\n      \"targets\": [\n        {\n          \"source\": \"first_epss\",\n          \"scope_id\": \"vuln-intel://first/epss\",\n          \"cve_ids\": [\"${ESHU_VULNERABILITY_E2E_CVE_ID:-CVE-2021-44228}\"]\n        },\n        {\n          \"source\": \"cisa_kev\",\n          \"scope_id\": \"vuln-intel://cisa/kev\"\n        },\n        {\n          \"source\": \"osv\",\n          \"scope_id\": \"vuln-intel://osv/maven/log4j-core\",\n          \"ecosystem\": \"maven\",\n          \"queries\": [\n            {\n              \"package\": {\n                \"name\": \"org.apache.logging.log4j:log4j-core\",\n                \"ecosystem\": \"Maven\"\n              },\n              \"version\": \"2.14.1\"\n            }\n          ]\n        },\n        {\n          \"source\": \"nvd\",\n          \"scope_id\": \"vuln-intel://nvd/cve\",\n          \"cve_ids\": [\"${ESHU_VULNERABILITY_E2E_CVE_ID:-CVE-2021-44228}\"],\n          \"results_per_page\": 100,\n          \"api_key_env\": \"NVD_API_KEY\"\n        }\n      ]\n    }\n  }\n]\n"
 
 x-runtime-env: &remote_e2e_runtime_env
-  ESHU_GRAPH_BACKEND: nornicdb
-  DEFAULT_DATABASE: nornic
-  ESHU_NEO4J_DATABASE: nornic
-  NEO4J_DATABASE: nornic
-  NEO4J_URI: bolt://nornicdb:7687
+  ESHU_GRAPH_BACKEND: neo4j
+  DEFAULT_DATABASE: neo4j
+  ESHU_NEO4J_DATABASE: neo4j
+  NEO4J_DATABASE: neo4j
+  NEO4J_URI: bolt://neo4j:7687
   NEO4J_USERNAME: neo4j
   NEO4J_PASSWORD: ${ESHU_NEO4J_PASSWORD:-change-me}
   ESHU_CONTENT_STORE_DSN: postgresql://eshu:${ESHU_POSTGRES_PASSWORD:-change-me}@postgres:5432/eshu
