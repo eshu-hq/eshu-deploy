@@ -124,10 +124,15 @@ rg --fixed-strings --quiet 'fake cluster: cannot query Neo4j pod node assignment
 	|| die "failed Neo4j pod read did not emit its bounded diagnostic"
 
 wrong_version_dir="${tmp_root}/wrong-version"
-if run_capture "${expected_image}" "${wrong_version_dir}" \
-	"${expected_image}" false '' 'neo4j 0.0.0' >/dev/null 2>&1; then
+wrong_version_output=""
+if wrong_version_output="$(run_capture "${expected_image}" "${wrong_version_dir}" \
+	"${expected_image}" false '' 'neo4j 0.0.0' 2>&1)"; then
 	die "capture accepted a wrong Neo4j version string"
 fi
+rg --fixed-strings --quiet \
+	"fake cluster: Neo4j runtime version is neo4j 0.0.0, want the pinned image's honest neo4j 2026.08.1 self-report" \
+	<<<"${wrong_version_output}" \
+	|| die "wrong Neo4j version did not emit its bounded diagnostic"
 [[ ! -f "${wrong_version_dir}/provenance.json" ]] \
 	|| die "capture wrote accepted provenance for a wrong Neo4j version"
 
@@ -278,9 +283,12 @@ write_verify_sidecars() {
 		>"${dest}/network-policy.json"
 }
 
+# Capture records git rev-parse, which becomes "unknown" outside a checkout.
+# Pin a fixture commit so the verifier sub-tests stay hermetic.
 good_verify_dir="${tmp_root}/verify-good"
 mkdir -p "${good_verify_dir}"
-cp "${good_dir}/provenance.json" "${good_verify_dir}/provenance.json"
+jq '.eshu_commit = "abc1234"' "${good_dir}/provenance.json" \
+	>"${good_verify_dir}/provenance.json"
 write_verify_sidecars "${good_verify_dir}"
 bash "${verifier}" --artifacts "${good_verify_dir}" >/dev/null \
 	|| die "verifier rejected matching linux/amd64 provenance"
@@ -288,21 +296,31 @@ bash "${verifier}" --artifacts "${good_verify_dir}" >/dev/null \
 cross_platform_dir="${tmp_root}/verify-cross-platform"
 mkdir -p "${cross_platform_dir}"
 jq --arg image_id "docker-pullable://neo4j@${amd64_digest}" \
-	'.backend_platform = "linux/arm64" | .backend_runtime_image_id = $image_id' \
+	'.eshu_commit = "abc1234" | .backend_platform = "linux/arm64" | .backend_runtime_image_id = $image_id' \
 	"${good_dir}/provenance.json" >"${cross_platform_dir}/provenance.json"
 write_verify_sidecars "${cross_platform_dir}"
-if bash "${verifier}" --artifacts "${cross_platform_dir}" >/dev/null 2>&1; then
+cross_platform_output=""
+if cross_platform_output="$(bash "${verifier}" --artifacts "${cross_platform_dir}" 2>&1)"; then
 	die "verifier accepted linux/arm64 paired with the amd64 digest"
 fi
+rg --fixed-strings --quiet \
+	"provenance backend_runtime_image_id 'docker-pullable://neo4j@${amd64_digest}' does not match the linux/arm64 or index digest" \
+	<<<"${cross_platform_output}" \
+	|| die "cross-platform verifier rejection did not name the linux/arm64 digest mismatch"
 
 spoof_dir="${tmp_root}/verify-spoof"
 mkdir -p "${spoof_dir}"
 jq --arg image_id "docker-pullable://evilneo4j@${amd64_digest}" \
-	'.backend_runtime_image_id = $image_id' \
+	'.eshu_commit = "abc1234" | .backend_runtime_image_id = $image_id' \
 	"${good_dir}/provenance.json" >"${spoof_dir}/provenance.json"
 write_verify_sidecars "${spoof_dir}"
-if bash "${verifier}" --artifacts "${spoof_dir}" >/dev/null 2>&1; then
+spoof_output=""
+if spoof_output="$(bash "${verifier}" --artifacts "${spoof_dir}" 2>&1)"; then
 	die "verifier accepted suffix-spoofed docker-pullable://evilneo4j image id"
 fi
+rg --fixed-strings --quiet \
+	"provenance backend_runtime_image_id 'docker-pullable://evilneo4j@${amd64_digest}' is not the expected repository" \
+	<<<"${spoof_output}" \
+	|| die "spoofed image-id verifier rejection did not name the unexpected repository"
 
 printf 'Kubernetes governance provenance capture self-test passed\n'
