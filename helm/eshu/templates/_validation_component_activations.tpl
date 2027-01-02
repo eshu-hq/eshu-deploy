@@ -296,8 +296,8 @@ worker's own: 60s lease, 20s heartbeat.
 {{- end -}}
 
 {{- define "eshu.validate.sha256Digest" -}}
-{{- $digest := trim (toString .) -}}
-{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" $digest) -}}
+{{- $digest := toString . -}}
+{{- if not (and (regexMatch "\\Asha256:[a-f0-9]{64}\\z" $digest) (not (contains "\n" $digest)) (not (contains "\r" $digest))) -}}
 {{- fail (printf "collector pack digest %q must match sha256:[a-f0-9]{64}" $digest) -}}
 {{- end -}}
 {{- end -}}
@@ -321,8 +321,8 @@ activation.extraEnv, top-level values env, process.env, then process.args. */}}
 {{- range $key, $value := $maps -}}
 {{- if eq (toString $key) "ESHU_COLLECTOR_PACK_PATH" -}}{{- $packPath = toString $value -}}{{- end -}}
 {{- if eq (toString $key) "ESHU_COLLECTOR_PACK_DIGEST" -}}
-{{- $digest = trim (toString $value) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = toString $value -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -338,23 +338,23 @@ activation.extraEnv, top-level values env, process.env, then process.args. */}}
 {{- if or (hasKey $entry "valueFrom") (not (hasKey $entry "value")) -}}
 {{- fail (printf "%s.extraEnv[%d] (%s) must be a literal sha256:<64 hex> value so Helm can validate the digest pin at render time" $at $i $name) -}}
 {{- end -}}
-{{- $digest = trim (toString $entry.value) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = toString $entry.value -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- range $key, $value := default (dict) .root.Values.env -}}
 {{- if eq (toString $key) "ESHU_COLLECTOR_PACK_PATH" -}}{{- $packPath = toString $value -}}{{- end -}}
 {{- if eq (toString $key) "ESHU_COLLECTOR_PACK_DIGEST" -}}
-{{- $digest = trim (toString $value) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = toString $value -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- range $env := default (list) $process.env -}}
 {{- $text := toString $env -}}
 {{- if hasPrefix "ESHU_COLLECTOR_PACK_PATH=" $text -}}{{- $packPath = trimPrefix "ESHU_COLLECTOR_PACK_PATH=" $text -}}{{- end -}}
 {{- if hasPrefix "ESHU_COLLECTOR_PACK_DIGEST=" $text -}}
-{{- $digest = trim (trimPrefix "ESHU_COLLECTOR_PACK_DIGEST=" $text) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = trimPrefix "ESHU_COLLECTOR_PACK_DIGEST=" $text -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- $args := default (list) $process.args -}}
@@ -368,20 +368,20 @@ activation.extraEnv, top-level values env, process.env, then process.args. */}}
 {{- else if or (eq $a "--pack-digest") (eq $a "-pack-digest") -}}
 {{- $next := add1 $i -}}
 {{- if lt $next (len $args) -}}
-{{- $digest = trim (toString (index $args $next)) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = toString (index $args $next) -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- else if hasPrefix "--pack-digest=" $a -}}
-{{- $digest = trim (trimPrefix "--pack-digest=" $a) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = trimPrefix "--pack-digest=" $a -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- else if hasPrefix "-pack-digest=" $a -}}
-{{- $digest = trim (trimPrefix "-pack-digest=" $a) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = trimPrefix "-pack-digest=" $a -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- if hasKey $config "pack_digest" -}}
-{{- $digest = trim (toString (index $config "pack_digest")) -}}
-{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- $digest = toString (index $config "pack_digest") -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
 {{- end -}}
 {{- $packPath = include "eshu.validate.collectorPackCleanPath" $packPath -}}
 {{- if ne $packPath "" -}}

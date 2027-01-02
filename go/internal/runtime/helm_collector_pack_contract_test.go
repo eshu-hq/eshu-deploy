@@ -131,6 +131,8 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 	packMount := "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs/pack.yaml\n          subPath: pack.yaml\n          readOnly: true"
 	tokenEnv := "        - name: HTTP_API_TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: collector-http-credentials\n              key: api-token"
 	packPathEnv := "        - name: ESHU_COLLECTOR_PACK_PATH\n          value: /var/lib/eshu/collector-packs/pack.yaml"
+	packDigestCfg := "        pack_digest: " + collectorPackDigest
+	packDigestEnv := "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: " + collectorPackDigest
 	directoryMount := "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs\n          readOnly: true"
 
 	tests := []struct {
@@ -252,10 +254,33 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 		},
 		{
 			name: "valueFrom ESHU_COLLECTOR_PACK_DIGEST",
-			old:  "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: " + collectorPackDigest,
+			old:  packDigestEnv,
 			new:  "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          valueFrom:\n            configMapKeyRef:\n              name: eshu-collector-http-pack\n              key: digest",
 			want: "must be a literal sha256:<64 hex> value",
 		},
+	}
+
+	for _, tc := range []struct{ label, raw string }{
+		{"leading space", `" ` + collectorPackDigest + `"`},
+		{"trailing space", `"` + collectorPackDigest + ` "`},
+		{"newline suffix", `"` + collectorPackDigest + `\n"`},
+		{"whitespace only", `"   "`},
+		{"newline only", `"\n"`},
+	} {
+		tests = append(tests,
+			struct{ name, old, new, want string }{
+				name: tc.label + " in config.pack_digest",
+				old:  packDigestCfg,
+				new:  "        pack_digest: " + tc.raw,
+				want: "sha256:[a-f0-9]{64}",
+			},
+			struct{ name, old, new, want string }{
+				name: tc.label + " in ESHU_COLLECTOR_PACK_DIGEST",
+				old:  packDigestEnv,
+				new:  "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: " + tc.raw,
+				want: "sha256:[a-f0-9]{64}",
+			},
+		)
 	}
 
 	for _, tt := range tests {
@@ -350,6 +375,23 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 		values = strings.Replace(values, packPathEnv, "        - name: ESHU_COLLECTOR_PACK_PATH\n          valueFrom:\n            configMapKeyRef:\n              name: eshu-collector-http-pack\n              key: path", 1)
 		values = strings.Replace(values, "      extraEnv:\n", "      env:\n        ESHU_COLLECTOR_PACK_PATH: /safe/bundled/pack.yaml\n      extraEnv:\n", 1)
 		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "must be a literal value")
+	})
+
+	t.Run("subPath pack mount empty string digest treated as unset", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, packDigestCfg, `        pack_digest: ""`, 1)
+		values = strings.Replace(values, packDigestEnv, "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: \"\"", 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "requires a sha256 pack_digest pin")
+	})
+
+	t.Run("bundled pack allows empty string digest", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, "        api_token_env: HTTP_BUNDLE_API_TOKEN\n", "        api_token_env: HTTP_BUNDLE_API_TOKEN\n        pack_digest: \"\"\n", 1)
+		valuesPath := writeCollectorPackValues(t, values)
+		renderHelmChart(t, "-f", valuesPath)
+		renderHelmChart(t, "--skip-schema-validation", "-f", valuesPath)
 	})
 
 	t.Run("top-level env pack path covers directory ConfigMap mount", func(t *testing.T) {
