@@ -6,10 +6,12 @@
 # keeps the cluster shape reviewable in one place.
 #
 # These manifests carry no secret material themselves: the Postgres password is
-# interpolated from the driver-generated ${pg_password}, and the seed image tag
-# from ${seed_image}. Both are per-run, throwaway, and torn down by the driver.
+# interpolated from the driver-generated ${pg_password}, the Neo4j password from
+# ${neo4j_password}, the Neo4j image from ${neo4j_image}, and the seed image tag
+# from ${seed_image}. These values are per-run, throwaway, and torn down by the
+# driver.
 
-# shellcheck disable=SC2154 # pg_password/neo4j_password/seed_image are driver-generated per run; this file is sourced, not executed.
+# shellcheck disable=SC2154 # pg_password/neo4j_password/neo4j_image/seed_image are driver-generated per run; this file is sourced, not executed.
 
 # postgres_manifest emits a minimal single-replica Postgres (Secret + Deployment
 # + Service) used as the chart's external content store for the proof. It uses an
@@ -89,13 +91,13 @@ postgres_manifest() {
 # used as the chart's external graph backend for the proof. The chart no longer
 # bundles a graph database, and helm/eshu/ci/governance-two-team-k8s.values.yaml
 # already points neo4j.uri at bolt://neo4j:7687 with NetworkPolicy selecting
-# app.kubernetes.io/name=neo4j. Image and auth match Compose/Helm pins:
-# neo4j:2026-community digest from docs/compatibility-matrix.md, password
-# ${neo4j_password} shared with the seed Job and the values file.
+# app.kubernetes.io/name=neo4j. Image comes from the driver pin ${neo4j_image}
+# (neo4j:2026-community digest from docs/compatibility-matrix.md). Auth uses
+# ${neo4j_password}, shared with the seed Job and the values file.
 neo4j_manifest() {
 	# printf, not a heredoc: see postgres_manifest() above for the #5074
-	# pipe-deadlock rationale. Lines that expand "${neo4j_password}" are
-	# double-quoted; every other line is single-quoted.
+	# pipe-deadlock rationale. Lines that expand "${neo4j_password}" or
+	# "${neo4j_image}" are double-quoted; every other line is single-quoted.
 	printf '%s\n' \
 		'apiVersion: apps/v1' \
 		'kind: Deployment' \
@@ -115,7 +117,7 @@ neo4j_manifest() {
 		'    spec:' \
 		'      containers:' \
 		'        - name: neo4j' \
-		'          image: neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f' \
+		"          image: ${neo4j_image}" \
 		'          env:' \
 		'            - name: NEO4J_AUTH' \
 		"              value: neo4j/${neo4j_password}" \
@@ -135,6 +137,7 @@ neo4j_manifest() {
 		"              command: [\"cypher-shell\", \"-u\", \"neo4j\", \"-p\", \"${neo4j_password}\", \"RETURN 1\"]" \
 		'            initialDelaySeconds: 15' \
 		'            periodSeconds: 5' \
+		'            timeoutSeconds: 10' \
 		'          volumeMounts:' \
 		'            - name: data' \
 		'              mountPath: /data' \
@@ -152,9 +155,11 @@ neo4j_manifest() {
 		'  selector:' \
 		'    app.kubernetes.io/name: neo4j' \
 		'  ports:' \
-		'    - port: 7687' \
+		'    - name: bolt' \
+		'      port: 7687' \
 		'      targetPort: 7687' \
-		'    - port: 7474' \
+		'    - name: http' \
+		'      port: 7474' \
 		'      targetPort: 7474'
 }
 

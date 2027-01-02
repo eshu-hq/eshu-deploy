@@ -122,4 +122,72 @@ rg --fixed-strings --quiet 'fake cluster: cannot query Neo4j pod node assignment
 	<<<"${read_failure_output}" \
 	|| die "failed Neo4j pod read did not emit its bounded diagnostic"
 
+# Render the production Neo4j manifests and pin the Kubernetes contract the
+# live proof depends on: named Service ports, a probe timeout long enough for
+# cypher-shell, interpolated image, valid YAML, and no NornicDB residue.
+manifests="${repo_root}/scripts/k8s-two-team-governance-manifests.sh"
+[[ -f "${manifests}" ]] || die "missing manifests helper: ${manifests}"
+pg_password='test-pg-password'
+neo4j_password='test-neo4j-password'
+neo4j_image='example.invalid/neo4j:manifest-pin'
+seed_image='example.invalid/eshu-gov-seed:test'
+# shellcheck source=scripts/k8s-two-team-governance-manifests.sh
+. "${manifests}"
+
+neo4j_rendered="${tmp_root}/neo4j-manifest.yaml"
+neo4j_manifest >"${neo4j_rendered}" || die "neo4j_manifest failed to render"
+if rg --ignore-case --quiet 'nornicdb' "${neo4j_rendered}"; then
+	die "rendered neo4j_manifest still mentions nornicdb"
+fi
+python3 - "${neo4j_rendered}" "${neo4j_image}" <<'PY' \
+	|| die "rendered neo4j_manifest failed YAML or Kubernetes contract checks"
+import sys
+import yaml
+
+path, expected_image = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    docs = [doc for doc in yaml.safe_load_all(handle) if doc]
+
+if len(docs) != 2:
+    raise SystemExit(f"expected Deployment+Service, got {len(docs)} documents")
+
+deploy = next(
+    (
+        doc
+        for doc in docs
+        if doc.get("kind") == "Deployment" and doc.get("metadata", {}).get("name") == "neo4j"
+    ),
+    None,
+)
+svc = next(
+    (
+        doc
+        for doc in docs
+        if doc.get("kind") == "Service" and doc.get("metadata", {}).get("name") == "neo4j"
+    ),
+    None,
+)
+if deploy is None or svc is None:
+    raise SystemExit("rendered neo4j_manifest missing Deployment/neo4j or Service/neo4j")
+
+container = deploy["spec"]["template"]["spec"]["containers"][0]
+if container.get("image") != expected_image:
+    raise SystemExit(
+        f"Deployment image {container.get('image')!r} != interpolated {expected_image!r}"
+    )
+
+timeout = (container.get("readinessProbe") or {}).get("timeoutSeconds")
+if timeout != 10:
+    raise SystemExit(f"readinessProbe.timeoutSeconds is {timeout!r}, want 10")
+
+ports = svc.get("spec", {}).get("ports", [])
+named = {(port.get("name"), port.get("port")) for port in ports}
+if ("bolt", 7687) not in named:
+    raise SystemExit(f"Service/neo4j missing name: bolt on port 7687; got {sorted(named)}")
+if ("http", 7474) not in named:
+    raise SystemExit(f"Service/neo4j missing name: http on port 7474; got {sorted(named)}")
+if any(not port.get("name") for port in ports):
+    raise SystemExit("Service/neo4j has an unnamed port")
+PY
+
 printf 'Kubernetes governance provenance capture self-test passed\n'
