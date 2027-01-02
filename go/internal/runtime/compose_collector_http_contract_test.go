@@ -46,6 +46,7 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 	assertComposeEnv(t, reconcile, "COMPONENT_ID", "dev.eshu.collector.http")
 	assertComposeEnv(t, reconcile, "COMPONENT_VERSION", "${ESHU_COLLECTOR_HTTP_COMPONENT_VERSION:-0.1.0}")
 	assertComposeEnv(t, reconcile, "INSTANCE_ID", "${ESHU_COMPONENT_COLLECTOR_INSTANCE_ID:-collector-http}")
+	assertComposeEnv(t, reconcile, "ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL", "${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}")
 	assertComposeDependency(t, reconcile, "collector-http-seed")
 	assertComposeDependency(t, reconcile, "collector-http-stage")
 	assertComposeDependencyCondition(t, reconcile, "collector-http-seed", "service_completed_successfully")
@@ -87,6 +88,7 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 	assertComposeEnv(t, worker, "ESHU_COLLECTOR_PACK_PATH", "${ESHU_COLLECTOR_PACK_PATH:-/etc/eshu/collector-packs/pack.yaml}")
 	assertComposeEnv(t, worker, "ESHU_COLLECTOR_PACK_DIGEST", "${ESHU_COLLECTOR_PACK_DIGEST:-}")
 	assertComposeEnv(t, worker, "ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL", "${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}")
+	assertComposeEnv(t, worker, "ESHU_COMPONENT_COLLECTOR_SCOPE_KIND", "${ESHU_COMPONENT_COLLECTOR_SCOPE_KIND:-http_api}")
 	assertComposeEnv(t, worker, "ESHU_COLLECTOR_HTTP_API_TOKEN", "${ESHU_COLLECTOR_HTTP_API_TOKEN:-}")
 	assertComposeDependency(t, worker, "collector-http-stage")
 	assertComposeDependency(t, worker, "collector-http-reconcile")
@@ -220,5 +222,109 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 		if out, err := runStage(srcFile, dstDir, malformed, work); err == nil {
 			t.Fatalf("collector-http-stage accepted malformed digest %q:\n%s", malformed, out)
 		}
+	}
+}
+
+func TestComposeCollectorHTTPReconcileValidatesConfigInputs(t *testing.T) {
+	t.Parallel()
+
+	root := deployRepositoryRoot(t)
+	raw := readRepositoryFile(t, root, "compose/fragments/docker-compose.collector-http.yaml")
+	var doc composeDocument
+	if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
+		t.Fatalf("parse compose/fragments/docker-compose.collector-http.yaml: %v", err)
+	}
+	reconcile := requireComposeService(t, doc, "collector-http-reconcile")
+	entrypoint, ok := reconcile.Entrypoint.([]any)
+	if !ok || len(entrypoint) < 4 {
+		t.Fatalf("collector-http-reconcile entrypoint = %#v, want [/bin/sh -eu -c <script>]", reconcile.Entrypoint)
+	}
+	script := strings.ReplaceAll(fmt.Sprint(entrypoint[3]), "$$", "$")
+
+	work := t.TempDir()
+	home := filepath.Join(work, "components")
+	runtime := filepath.Join(home, "runtime", "collector-http")
+	if err := os.MkdirAll(runtime, 0o755); err != nil {
+		t.Fatalf("mkdir runtime: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(runtime, "collector"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatalf("write collector stub: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(runtime, "manifest.yaml"), []byte("name: collector-http\n"), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	binDir := filepath.Join(work, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatalf("mkdir bin: %v", err)
+	}
+	for _, name := range []string{"eshu-admin", "chown"} {
+		stub := filepath.Join(binDir, name)
+		if err := os.WriteFile(stub, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatalf("write %s stub: %v", name, err)
+		}
+	}
+
+	runReconcile := func(t *testing.T, retry, ttl, digest string) (string, error) {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "collector-http.yaml")
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "/bin/sh", "-eu", "-c", script)
+		cmd.Dir = work
+		cmd.Env = append(os.Environ(),
+			"PATH="+binDir+":"+os.Getenv("PATH"),
+			"ESHU_COMPONENT_HOME="+home,
+			"COMPONENT_ID=dev.eshu.collector.http",
+			"COMPONENT_VERSION=0.1.0",
+			"INSTANCE_ID=collector-http",
+			"MODE=scheduled",
+			"CONFIG_PATH="+configPath,
+			"ALLOW_IDS=dev.eshu.collector.http",
+			"ALLOW_PUBLISHERS=eshu-hq",
+			"ESHU_COLLECTOR_PACK_DIGEST="+digest,
+			"ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS="+retry,
+			"ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL="+ttl,
+		)
+		out, err := cmd.CombinedOutput()
+		if ctx.Err() == context.DeadlineExceeded {
+			t.Fatalf("collector-http-reconcile hung on retry=%q ttl=%q digest=%q:\n%s", retry, ttl, digest, out)
+		}
+		if err != nil {
+			return string(out), err
+		}
+		body, readErr := os.ReadFile(configPath)
+		if readErr != nil {
+			t.Fatalf("read reconcile config: %v", readErr)
+		}
+		return string(body), nil
+	}
+
+	validDigest := "sha256:" + strings.Repeat("c", 64)
+	body, err := runReconcile(t, "120", "5m", validDigest)
+	if err != nil {
+		t.Fatalf("collector-http-reconcile rejected valid retry/ttl/digest: %v\n%s", err, body)
+	}
+	if !strings.Contains(body, "max_retry_after_seconds: 120\n") {
+		t.Fatalf("reconcile config missing max_retry_after_seconds: 120:\n%s", body)
+	}
+	if !strings.Contains(body, "pack_digest: "+validDigest+"\n") {
+		t.Fatalf("reconcile config missing pack_digest:\n%s", body)
+	}
+
+	for _, tt := range []struct {
+		name, retry, ttl, digest string
+	}{
+		{name: "newline injection in retry", retry: "120\n  injected_key: evil", ttl: "5m", digest: validDigest},
+		{name: "zero retry", retry: "0", ttl: "5m", digest: validDigest},
+		{name: "retry equal to lease ttl", retry: "300", ttl: "5m", digest: validDigest},
+		{name: "retry above lease ttl", retry: "400", ttl: "5m", digest: validDigest},
+		{name: "invalid lease ttl", retry: "120", ttl: "5x", digest: validDigest},
+		{name: "newline injection in pack digest", retry: "120", ttl: "5m", digest: validDigest + "\n  injected_key: evil"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if out, err := runReconcile(t, tt.retry, tt.ttl, tt.digest); err == nil {
+				t.Fatalf("collector-http-reconcile accepted invalid input %s:\n%s", tt.name, out)
+			}
+		})
 	}
 }

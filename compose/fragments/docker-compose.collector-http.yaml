@@ -150,6 +150,7 @@ services:
       ALLOW_PUBLISHERS: ${ESHU_COMPONENT_ALLOW_PUBLISHERS:-eshu-hq}
       ESHU_COLLECTOR_PACK_DIGEST: ${ESHU_COLLECTOR_PACK_DIGEST:-}
       ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS: ${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS:-}
+      ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}
     volumes:
       - type: volume
         source: eshu_data
@@ -171,6 +172,94 @@ services:
         if ! command -v "$${eshu_cli}" >/dev/null 2>&1; then
           eshu_cli="eshu"
         fi
+        retry_raw="$${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS:-}"
+        max_retry_after_seconds=""
+        if [ -n "$${retry_raw}" ]; then
+          leftover="$$(printf '%sx' "$${retry_raw}" | tr -d '0123456789')"
+          if [ "$${leftover}" != "x" ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS must be a positive integer\n' >&2
+            exit 1
+          fi
+          while [ "$${retry_raw}" != "$${retry_raw#0}" ]; do
+            retry_raw="$${retry_raw#0}"
+          done
+          if [ -z "$${retry_raw}" ] || [ "$${retry_raw}" -le 0 ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS must be a positive integer > 0\n' >&2
+            exit 1
+          fi
+          max_retry_after_seconds="$${retry_raw}"
+        fi
+        parse_duration_seconds() {
+          duration_rest="$$1"
+          duration_total=0
+          if [ -z "$${duration_rest}" ]; then
+            return 1
+          fi
+          while [ -n "$${duration_rest}" ]; do
+            duration_digits="$${duration_rest%%[!0-9]*}"
+            if [ -z "$${duration_digits}" ]; then
+              return 1
+            fi
+            duration_rest="$${duration_rest#"$${duration_digits}"}"
+            while [ "$${duration_digits}" != "$${duration_digits#0}" ]; do
+              duration_digits="$${duration_digits#0}"
+            done
+            if [ -z "$${duration_digits}" ]; then
+              duration_digits=0
+            fi
+            if [ "$${#duration_digits}" -gt 9 ]; then
+              return 1
+            fi
+            case "$${duration_rest}" in
+              h*) duration_total=$$((duration_total + duration_digits * 3600)); duration_rest="$${duration_rest#h}" ;;
+              m*) duration_total=$$((duration_total + duration_digits * 60)); duration_rest="$${duration_rest#m}" ;;
+              s*) duration_total=$$((duration_total + duration_digits)); duration_rest="$${duration_rest#s}" ;;
+              *) return 1 ;;
+            esac
+          done
+          printf '%s' "$${duration_total}"
+        }
+        ttl_raw="$${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}"
+        if ! ttl_seconds="$$(parse_duration_seconds "$${ttl_raw}")"; then
+          printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s must be a positive duration written with h, m and s\n' "$${ttl_raw}" >&2
+          exit 1
+        fi
+        case "$${ttl_seconds}" in
+          ''|*[!0-9]*)
+            printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s must be a positive duration\n' "$${ttl_raw}" >&2
+            exit 1
+            ;;
+        esac
+        if [ "$${ttl_seconds}" -le 0 ]; then
+          printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s must be a positive duration\n' "$${ttl_raw}" >&2
+          exit 1
+        fi
+        if [ -n "$${max_retry_after_seconds}" ] && [ "$${max_retry_after_seconds}" -ge "$${ttl_seconds}" ]; then
+          printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s (%ss) must be strictly greater than ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS %s\n' "$${ttl_raw}" "$${ttl_seconds}" "$${max_retry_after_seconds}" >&2
+          exit 1
+        fi
+        if [ -n "$${ESHU_COLLECTOR_PACK_DIGEST:-}" ]; then
+          digest="$${ESHU_COLLECTOR_PACK_DIGEST}"
+          digest_ok=""
+          nl="$$(printf '\nx')"
+          nl="$${nl%x}"
+          case "$${digest}" in
+            *"$${nl}"*) ;;
+            *[[:space:]]*) ;;
+            sha256:*)
+              hex="$${digest#sha256:}"
+              leftover="$$(printf '%sx' "$${hex}" | tr -d '0123456789abcdef')"
+              hexlen="$$(printf '%s' "$${hex}" | wc -c | tr -d ' ')"
+              if [ "$${leftover}" = "x" ] && [ "$${hexlen}" = "64" ]; then
+                digest_ok=1
+              fi
+              ;;
+          esac
+          if [ -z "$${digest_ok}" ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_PACK_DIGEST must match sha256:<64 lowercase hex>\n' >&2
+            exit 1
+          fi
+        fi
         mkdir -p "$$(dirname "$${CONFIG_PATH:?CONFIG_PATH must be set}")"
         {
           printf '%s\n' "host:"
@@ -186,8 +275,8 @@ services:
           if [ -n "$${ESHU_COLLECTOR_PACK_DIGEST:-}" ]; then
             printf '  pack_digest: %s\n' "$${ESHU_COLLECTOR_PACK_DIGEST}"
           fi
-          if [ -n "$${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS:-}" ]; then
-            printf '  max_retry_after_seconds: %s\n' "$${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS}"
+          if [ -n "$${max_retry_after_seconds}" ]; then
+            printf '  max_retry_after_seconds: %s\n' "$${max_retry_after_seconds}"
           fi
         } > "$${CONFIG_PATH}"
         for kind in incident_routing.observed_pagerduty_service incident_routing.observed_pagerduty_integration; do
@@ -226,6 +315,7 @@ services:
       ESHU_COMPONENT_ALLOW_PUBLISHERS: ${ESHU_COMPONENT_ALLOW_PUBLISHERS:-eshu-hq}
       ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: ${ESHU_COMPONENT_COLLECTOR_INSTANCE_ID:-collector-http}
       ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}
+      ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: ${ESHU_COMPONENT_COLLECTOR_SCOPE_KIND:-http_api}
       ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL:-30s}
       ESHU_COLLECTOR_PACK_PATH: ${ESHU_COLLECTOR_PACK_PATH:-/etc/eshu/collector-packs/pack.yaml}
       ESHU_COLLECTOR_PACK_DIGEST: ${ESHU_COLLECTOR_PACK_DIGEST:-}

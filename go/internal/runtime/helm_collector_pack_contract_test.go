@@ -232,6 +232,30 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 			new:  "        - name: HTTP_API_TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: \" \"\n              key: api-token",
 			want: "secretKeyRef",
 		},
+		{
+			name: "dotdot pack path with directory ConfigMap mount",
+			old:  packPathEnv,
+			new:  "        - name: ESHU_COLLECTOR_PACK_PATH\n          value: /var/lib/eshu/other/../collector-packs/pack.yaml",
+			want: "openat(O_NOFOLLOW)",
+		},
+		{
+			name: "dot mountPath with directory ConfigMap mount",
+			old:  packMount,
+			new:  "        - name: collector-http-pack\n          mountPath: /var/lib/eshu/collector-packs/.\n          readOnly: true",
+			want: "openat(O_NOFOLLOW)",
+		},
+		{
+			name: "valueFrom ESHU_COLLECTOR_PACK_PATH",
+			old:  packPathEnv,
+			new:  "        - name: ESHU_COLLECTOR_PACK_PATH\n          valueFrom:\n            configMapKeyRef:\n              name: eshu-collector-http-pack\n              key: path",
+			want: "must be a literal value",
+		},
+		{
+			name: "valueFrom ESHU_COLLECTOR_PACK_DIGEST",
+			old:  "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          value: " + collectorPackDigest,
+			new:  "        - name: ESHU_COLLECTOR_PACK_DIGEST\n          valueFrom:\n            configMapKeyRef:\n              name: eshu-collector-http-pack\n              key: digest",
+			want: "must be a literal sha256:<64 hex> value",
+		},
 	}
 
 	for _, tt := range tests {
@@ -246,7 +270,8 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 				values = strings.Replace(values, packMount, directoryMount, 1)
 				valuesPath = writeCollectorPackValues(t, values)
 			case "projected ConfigMap volume without subPath",
-				"leading-space ESHU_COLLECTOR_PACK_PATH":
+				"leading-space ESHU_COLLECTOR_PACK_PATH",
+				"dotdot pack path with directory ConfigMap mount":
 				values := collectorPackValues(t)
 				values = strings.Replace(values, tt.old, tt.new, 1)
 				values = strings.Replace(values, packMount, directoryMount, 1)
@@ -317,6 +342,14 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 		values = strings.Replace(values, "      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH", "      env:\n        ESHU_COLLECTOR_PACK_PATH: /safe/bundled/pack.yaml\n      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH", 1)
 		values = strings.Replace(values, packMount, directoryMount, 1)
 		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "openat(O_NOFOLLOW)")
+	})
+
+	t.Run("valueFrom extraEnv pack path shadows literal activation.env", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, packPathEnv, "        - name: ESHU_COLLECTOR_PACK_PATH\n          valueFrom:\n            configMapKeyRef:\n              name: eshu-collector-http-pack\n              key: path", 1)
+		values = strings.Replace(values, "      extraEnv:\n", "      env:\n        ESHU_COLLECTOR_PACK_PATH: /safe/bundled/pack.yaml\n      extraEnv:\n", 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "must be a literal value")
 	})
 
 	t.Run("top-level env pack path covers directory ConfigMap mount", func(t *testing.T) {

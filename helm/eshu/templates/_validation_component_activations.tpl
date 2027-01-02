@@ -303,7 +303,8 @@ worker's own: 60s lease, 20s heartbeat.
 {{- end -}}
 
 {{- define "eshu.validate.collectorPackCleanPath" -}}
-{{- regexReplaceAll "/+" (trim (toString .)) "/" -}}
+{{- $raw := trim (toString .) -}}
+{{- if ne $raw "" -}}{{- clean $raw -}}{{- end -}}
 {{- end -}}
 
 {{- define "eshu.validate.componentActivationCollectorPack" -}}
@@ -325,10 +326,18 @@ activation.extraEnv, top-level values env, process.env, then process.args. */}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- range $entry := default (list) $activation.extraEnv -}}
+{{- range $i, $entry := default (list) $activation.extraEnv -}}
 {{- $name := toString (default "" $entry.name) -}}
-{{- if and (eq $name "ESHU_COLLECTOR_PACK_PATH") (hasKey $entry "value") -}}{{- $packPath = toString $entry.value -}}{{- end -}}
-{{- if and (eq $name "ESHU_COLLECTOR_PACK_DIGEST") (hasKey $entry "value") -}}
+{{- if eq $name "ESHU_COLLECTOR_PACK_PATH" -}}
+{{- if or (hasKey $entry "valueFrom") (not (hasKey $entry "value")) -}}
+{{- fail (printf "%s.extraEnv[%d] (%s) is non-secret configuration and must be a literal value so Helm can verify symlink-safe collector pack mounts" $at $i $name) -}}
+{{- end -}}
+{{- $packPath = toString $entry.value -}}
+{{- end -}}
+{{- if eq $name "ESHU_COLLECTOR_PACK_DIGEST" -}}
+{{- if or (hasKey $entry "valueFrom") (not (hasKey $entry "value")) -}}
+{{- fail (printf "%s.extraEnv[%d] (%s) must be a literal sha256:<64 hex> value so Helm can validate the digest pin at render time" $at $i $name) -}}
+{{- end -}}
 {{- $digest = trim (toString $entry.value) -}}
 {{- include "eshu.validate.sha256Digest" $digest -}}
 {{- end -}}
