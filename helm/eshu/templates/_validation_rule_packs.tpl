@@ -13,7 +13,7 @@ invalid mount/file paths, env collisions, or conflicting ReducerGrant entries.
 {{- end -}}
 
 {{- define "eshu.validate.rulePackCredentialValuePattern" -}}
-(^(ghp_|gho_|ghs_|ghr_|github_pat_|glpat-|npm_|pypi-|xox[abprs]-|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20}|-----BEGIN )|://[^:@/[:space:]]+:[^@/[:space:]]+@)
+(^(ghp_|gho_|ghs_|ghr_|github_pat_|glpat-|npm_|pypi-|xox[abprs]-|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20}|-----BEGIN )|://[^:@/[:space:]]*:[^@/[:space:]]+@)
 {{- end -}}
 
 {{- define "eshu.validate.rulePackNoSecrets" -}}
@@ -49,8 +49,8 @@ invalid mount/file paths, env collisions, or conflicting ReducerGrant entries.
 {{- if or (eq $trimmed "") (has "." $segs) (has ".." $segs) (contains "//" $path) -}}
 {{- fail (printf "%s %q cannot be /, contain . or .. segments, or contain //" $field $path) -}}
 {{- end -}}
-{{- range $reserved := list "/tmp" "/usr" "/bin" "/sbin" "/lib" "/etc/eshu/rule-packs-config" "/etc/eshu/reducer-plugins-config" "/var/run/eshu" -}}
-{{- if or (eq $trimmed $reserved) (hasPrefix (printf "%s/" $reserved) $trimmed) -}}
+{{- range $reserved := list "/tmp" "/usr" "/bin" "/sbin" "/lib" "/proc" "/dev" "/sys" "/etc/eshu/rule-packs-config" "/etc/eshu/reducer-plugins-config" "/var/run/eshu" -}}
+{{- if or (eq $trimmed $reserved) (hasPrefix (printf "%s/" $reserved) $trimmed) (hasPrefix (printf "%s/" $trimmed) $reserved) -}}
 {{- fail (printf "%s %q conflicts with reserved system or chart path %s" $field $path $reserved) -}}
 {{- end -}}
 {{- end -}}
@@ -336,7 +336,8 @@ invalid mount/file paths, env collisions, or conflicting ReducerGrant entries.
 {{- $_ := set $occupiedEnv (toString $ek) true -}}
 {{- end -}}
 {{- end -}}
-{{- $reservedEnv := list "ESHU_RULE_PACK_DIR" "ESHU_REDUCER_PLUGINS_DIR" "ESHU_GRAPH_BACKEND" "ESHU_GENERATION_RETENTION_ENABLED" "ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED" "NEO4J_URI" "ESHU_REDUCER_CLAIM_DOMAINS" "ESHU_REDUCER_WORKERS" "ESHU_REDUCER_MAINTENANCE_ENABLED" "ESHU_HOME" "HOME" "PYTHONUNBUFFERED" -}}
+{{- $reservedEnv := list "ESHU_RULE_PACK_DIR" "ESHU_REDUCER_PLUGINS_DIR" "ESHU_GRAPH_BACKEND" "ESHU_GENERATION_RETENTION_ENABLED" "ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED" "ESHU_REDUCER_CLAIM_DOMAIN" "ESHU_REDUCER_CLAIM_DOMAINS" "ESHU_REDUCER_WORKERS" "ESHU_REDUCER_MAINTENANCE_ENABLED" "ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_ENABLED" "ESHU_ADVISORY_CATALOG_ROLLUP_ENABLED" "ESHU_SECRET_LINES_REPAIR_ENABLED" "ESHU_HOME" "HOME" "PYTHONUNBUFFERED" "ESHU_POSTGRES_DSN" "ESHU_CONTENT_STORE_DSN" "ESHU_DEPLOYMENT_ENVIRONMENT" -}}
+{{- $reservedPrefixes := list "NEO4J_" "ESHU_NEO4J_" "ESHU_POSTGRES_" "OTEL_" "ESHU_OTEL_" "ESHU_PROMETHEUS_" "ESHU_SSM_HOST_MAX_" -}}
 {{- $tp := default (dict) $pl.trustPolicy -}}
 {{- include "eshu.validate.rulePackTrustPolicy" (dict "trustPolicy" $tp "field" "resolutionEngine.plugins.trustPolicy") -}}
 {{- $allowIds := default (list) $tp.allowIds -}}
@@ -440,7 +441,9 @@ invalid mount/file paths, env collisions, or conflicting ReducerGrant entries.
 {{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.env" $iat) "value" (default (dict) $item.env)) -}}
 {{- range $k, $_ := default (dict) $item.env -}}
 {{- $ks := toString $k -}}
-{{- if or (has $ks $reservedEnv) (hasPrefix "ESHU_SSM_HOST_MAX_" $ks) (hasKey $occupiedEnv $ks) -}}
+{{- $prefixBlocked := false -}}
+{{- range $pfx := $reservedPrefixes -}}{{- if hasPrefix $pfx $ks -}}{{- $prefixBlocked = true -}}{{- end -}}{{- end -}}
+{{- if or (has $ks $reservedEnv) $prefixBlocked (hasKey $occupiedEnv $ks) -}}
 {{- fail (printf "%s.env.%s must not override chart-managed or existing env var %s" $iat $ks $ks) -}}
 {{- end -}}
 {{- if hasKey $seenEnvNames $ks -}}
@@ -450,7 +453,9 @@ invalid mount/file paths, env collisions, or conflicting ReducerGrant entries.
 {{- end -}}
 {{- range $ei, $ev := default (list) $item.extraEnv -}}
 {{- $evName := toString (default "" $ev.name) -}}
-{{- if or (has $evName $reservedEnv) (hasPrefix "ESHU_SSM_HOST_MAX_" $evName) (hasKey $occupiedEnv $evName) -}}
+{{- $evPrefixBlocked := false -}}
+{{- range $pfx := $reservedPrefixes -}}{{- if hasPrefix $pfx $evName -}}{{- $evPrefixBlocked = true -}}{{- end -}}{{- end -}}
+{{- if or (has $evName $reservedEnv) $evPrefixBlocked (hasKey $occupiedEnv $evName) -}}
 {{- fail (printf "%s.extraEnv[%d] (%s) must not override chart-managed or existing env var %s" $iat $ei $evName $evName) -}}
 {{- end -}}
 {{- if hasKey $seenEnvNames $evName -}}

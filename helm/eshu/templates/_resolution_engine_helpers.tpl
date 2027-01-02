@@ -110,8 +110,9 @@ When resolutionEngine.maintenance.enabled=true:
 
 {{/*
 Effective ESHU_REDUCER_CLAIM_DOMAINS list for one worker lane in 4+1 mode:
-combines $lane.domains with any enabled rulePacks pack domains and enabled
-plugins item domains assigned to $lane.name, deduplicated in order.
+combines $lane.domains with any enabled rulePacks pack domains assigned to
+$lane.name, deduplicated in order. Tier-3 plugin domains are intentionally not
+appended until core registers plugin domains ahead of claim-domain parsing.
 */}}
 {{- define "eshu.resolutionEngineLaneClaimDomains" -}}
 {{- $root := .root -}}
@@ -131,19 +132,6 @@ plugins item domains assigned to $lane.name, deduplicated in order.
 {{- range $pack := default (list) $bundle.packs -}}
 {{- if eq (toString $pack.workerLane) $laneName -}}
 {{- $ds := toString $pack.domain -}}
-{{- if not (hasKey $seen $ds) -}}
-{{- $_ := set $seen $ds true -}}
-{{- $domains = append $domains $ds -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- if eq (include "eshu.reducerPluginsEnabled" $root) "true" -}}
-{{- range $item := default (list) $root.Values.resolutionEngine.plugins.items -}}
-{{- if eq (toString (default "" $item.workerLane)) $laneName -}}
-{{- range $d := default (list) $item.domains -}}
-{{- $ds := toString $d -}}
 {{- if not (hasKey $seen $ds) -}}
 {{- $_ := set $seen $ds true -}}
 {{- $domains = append $domains $ds -}}

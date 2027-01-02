@@ -75,8 +75,8 @@ func TestHelmRulePacksAndPluginsRenderAcrossAllThreeDeploymentBlocks(t *testing.
 			}
 			if depName == "eshu-resolution-engine-reducer-correlation" {
 				claimDomains := helmString(helmEnvByName(requireHelmContainer(t, dep, "resolution-engine"))["ESHU_REDUCER_CLAIM_DOMAINS"]["value"])
-				if !strings.Contains(","+claimDomains+",", ",custom_tier3_analysis,") {
-					t.Fatalf("%s ESHU_REDUCER_CLAIM_DOMAINS missing plugin domain custom_tier3_analysis: %q", depName, claimDomains)
+				if strings.Contains(","+claimDomains+",", ",custom_tier3_analysis,") {
+					t.Fatalf("%s ESHU_REDUCER_CLAIM_DOMAINS must not append un-wired plugin domain custom_tier3_analysis: %q", depName, claimDomains)
 				}
 			}
 		}
@@ -101,6 +101,12 @@ func assertRulePacksConfigMaps(t *testing.T, manifests []helmManifest) {
 				Labels    []string `yaml:"labels"`
 				EdgeTypes []string `yaml:"edge_types"`
 			} `yaml:"grants"`
+			Edges map[string]struct {
+				SourceLabel string `yaml:"source_label"`
+				SourceKey   string `yaml:"source_key"`
+				TargetLabel string `yaml:"target_label"`
+				TargetKey   string `yaml:"target_key"`
+			} `yaml:"edges"`
 		} `yaml:"packs"`
 	}
 	if err := yaml.Unmarshal([]byte(helmString(rpData["manifest.yaml"])), &manifestDoc); err != nil {
@@ -116,6 +122,11 @@ func assertRulePacksConfigMaps(t *testing.T, manifests []helmManifest) {
 		manifestDoc.Packs[0].ReadinessKeyspace != "cloud_resource_uid" ||
 		manifestDoc.Packs[0].ReadinessPhase != "canonical_nodes_committed" {
 		t.Fatalf("manifest pack wiring mismatch: %+v", manifestDoc.Packs[0])
+	}
+	logsTo := manifestDoc.Packs[0].Edges["LOGS_TO"]
+	if logsTo.SourceLabel != "CloudResource" || logsTo.SourceKey != "uid" ||
+		logsTo.TargetLabel != "CloudResource" || logsTo.TargetKey != "uid" {
+		t.Fatalf("LOGS_TO edge binding = %+v, want CloudResource uid->uid", logsTo)
 	}
 
 	var grants []map[string]any

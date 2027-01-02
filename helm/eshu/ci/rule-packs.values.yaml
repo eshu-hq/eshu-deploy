@@ -42,9 +42,9 @@ resolutionEngine:
             edges:
               LOGS_TO:
                 sourceLabel: CloudResource
-                sourceKey: id
+                sourceKey: uid
                 targetLabel: CloudResource
-                targetKey: id
+                targetKey: uid
     grants:
       - producerId: dev.example.rulepack.cloud
         version: 0.1.0

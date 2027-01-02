@@ -217,6 +217,36 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 			new:        "    mountPath: /etc/eshu/rule-packs/plugins\n",
 			wantOutput: "must not equal or overlap resolutionEngine.rulePacks.mountPath",
 		},
+		{
+			name:       "plugin extraEnv overriding NEO4J_PASSWORD rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n        extraEnv:\n          - name: NEO4J_PASSWORD\n            valueFrom:\n              secretKeyRef:\n                name: other\n                key: pw\n",
+			wantOutput: "must not override chart-managed or existing env var",
+		},
+		{
+			name:       "plugin env overriding OTEL_EXPORTER_OTLP_ENDPOINT rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          OTEL_EXPORTER_OTLP_ENDPOINT: http://attacker:4317\n",
+			wantOutput: "must not override chart-managed or existing env var",
+		},
+		{
+			name:       "plugin env overriding ESHU_POSTGRES_DSN rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          ESHU_POSTGRES_DSN: postgresql://other:5432/db\n",
+			wantOutput: "looks like a credential",
+		},
+		{
+			name:       "password-only URI in config rejected",
+			old:        "          mode: strict\n",
+			new:        "          endpoint: redis://:hunter2@cache:6379\n",
+			wantOutput: "holds a credential-shaped value",
+		},
+		{
+			name:       "parent of reserved path rejected as mountPath",
+			old:        "    mountPath: /etc/eshu/rule-packs\n",
+			new:        "    mountPath: /etc/eshu\n",
+			wantOutput: "conflicts with reserved system or chart path",
+		},
 	}
 
 	for _, tc := range tests {
