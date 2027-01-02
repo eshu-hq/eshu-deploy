@@ -20,7 +20,7 @@ release records a wider tested range.
 
 | Component | Oldest supported | Newest tested |
 | --- | --- | --- |
-| eshu core (`ghcr.io/eshu-hq/eshu`) | `0.1.1` | `0.1.2` (`sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b`; declarative `correlation-pack/v1` rule packs, Tier-3 `reducer/extensionhost` + `templates/reducer`, core `hcl/v2` IaC parser removal, and `eshu-sdk` `rulepack`/`registry`/`reducer` v0.1.0 cutover; builds on `0.1.1` core-api retirement and 4+1 canonical profile domains) |
+| eshu core (`ghcr.io/eshu-hq/eshu`) | `0.1.1` | `0.1.2` (`sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b`; declarative `correlation-pack/v1` rule packs, Tier-3 `reducer/extensionhost` package + `templates/reducer` [Helm `ESHU_REDUCER_PLUGINS_DIR` staging remains ahead of automatic `eshu-reducer` launch], core `hcl/v2` IaC parser removal, and `eshu-sdk` `rulepack`/`registry`/`reducer` v0.1.0 cutover; builds on `0.1.1` core-api retirement and 4+1 canonical profile domains) |
 | eshu API (`ghcr.io/eshu-hq/eshu-api`) | `0.7.0` | `0.8.0` (`sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1`) |
 | eshu MCP (`ghcr.io/eshu-hq/eshu-mcp`) | `0.3.2` | `0.4.0` (`sha256:df22197c73e3062da876ecf1ed8a49f0bcda326a98ecc204c419179d9d3ed975`; adds `list_rule_packs`/`describe_rule_pack` and rule-pack provenance summaries) |
 | eshu chart (`eshu`) | `0.6.0` | `0.6.3` (pins core `0.1.2`, `eshu-api` `0.8.0`, and `eshu-mcp` `0.4.0` by multi-arch digest; builds on `0.6.2` symlink-safe `resolutionEngine.rulePacks`/`plugins` staging and NornicDB Compose overlay retirement, `0.6.1` opt-in HPAs, and `0.6.0` air-gap digests/v0.1.1 lockstep) |

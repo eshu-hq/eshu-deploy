@@ -81,11 +81,11 @@ git diff --stat "$FROM..$TO" \
 - **Symlink-safe staging (`ESHU_RULE_PACK_DIR`):** Never mount a Kubernetes
   ConfigMap or Secret directly onto `ESHU_RULE_PACK_DIR`. `eshu-reducer` opens
   `ESHU_RULE_PACK_DIR` with `os.OpenRoot` and refuses kubelet `..data` symlinks.
-  `ESHU_RULE_PACK_DIR` requires a core image built from `eshu` `main` after
-  `0.1.1` (older `0.1.1` images ignore `ESHU_RULE_PACK_DIR` in single-Deployment
-  mode and fail closed on appended pack domains in 4+1 lane mode; newer manifest
-  fields such as `retract_nodes`, `publish_*`, `property_types`, and
-  `readiness_entity_key_prefixes` require current `eshu` `main`). Enable
+  `ESHU_RULE_PACK_DIR` requires core `0.1.2+` (the default `image.tag`, which
+  includes `retract_nodes`, `publish_*`, `property_types`, and
+  `readiness_entity_key_prefixes`; older `0.1.1` images ignore
+  `ESHU_RULE_PACK_DIR` in single-Deployment mode and fail closed on appended
+  pack domains in 4+1 lane mode). Enable
   `resolutionEngine.rulePacks.enabled=true` with digest-only bundle images
   (`repository@sha256:<64 hex>`), pack canonical `sha256:` digests,
   `trustPolicy.allowIds`/`allowPublishers`, and declarative `ReducerGrant`
@@ -98,9 +98,9 @@ git diff --stat "$FROM..$TO" \
 - **Tier-3 reducer plugins (`ESHU_REDUCER_PLUGINS_DIR`):** Gated off by
   default. Enabling `resolutionEngine.plugins.enabled=true` stages digest-pinned
   plugin artifacts and policy files into `/var/lib/eshu/reducer-plugins` ahead
-  of core's Tier-3 `reducer/extensionhost` runtime integration (current core
-  `0.1.1` and `main` builds do not launch plugins from
-  `ESHU_REDUCER_PLUGINS_DIR` yet). Keep credentials in
+  of automatic `eshu-reducer` plugin-directory launch (core `0.1.2` ships the
+  `reducer/extensionhost` package and `templates/reducer`, but does not
+  auto-launch plugins from `ESHU_REDUCER_PLUGINS_DIR` yet). Keep credentials in
   `resolutionEngine.plugins.items[].extraEnv` (`secretKeyRef`); secret-like
   keys or credential values in `config`, literal `env`, or literal `extraEnv`
   fail Helm render closed.
