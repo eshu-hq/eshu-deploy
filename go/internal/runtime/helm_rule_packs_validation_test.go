@@ -176,6 +176,12 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 			wantOutput: "must use valueFrom (secretKeyRef) instead of a literal value",
 		},
 		{
+			name:       "plugin extraEnv literal connection_string rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n        extraEnv:\n          - name: PLUGIN_CONNECTION_STRING\n            value: host=db dbname=eshu\n",
+			wantOutput: "must use valueFrom (secretKeyRef) instead of a literal value",
+		},
+		{
 			name:       "plugin extraEnv credential-shaped value under harmless name rejected",
 			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
 			new:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n        extraEnv:\n          - name: PLUGIN_SETTING\n            value: glpat-1234567890abcdefghij\n",

@@ -463,7 +463,7 @@ invalid mount/file paths, env collisions, or conflicting ReducerGrant entries.
 {{- end -}}
 {{- $_ := set $seenEnvNames $evName (printf "%s.extraEnv[%d]" $iat $ei) -}}
 {{- if hasKey $ev "value" -}}
-{{- if regexMatch "(?i)(password|passwd|secret|token|api[-_]?key|credential|private[-_]?key|authorization|bearer|dsn)" $evName -}}
+{{- if regexMatch "(?i)(password|passwd|secret|token|api[-_]?key|credential|private[-_]?key|authorization|bearer|dsn|connection[-_]?string)" $evName -}}
 {{- fail (printf "%s.extraEnv[%d] (%s) must use valueFrom (secretKeyRef) instead of a literal value" $iat $ei $evName) -}}
 {{- end -}}
 {{- include "eshu.validate.rulePackNoSecrets" (dict "path" (printf "%s.extraEnv[%d].value" $iat $ei) "value" (toString $ev.value)) -}}
