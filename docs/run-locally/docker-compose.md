@@ -13,8 +13,8 @@ runs the full local product stack (API, MCP, ingestion, reduction, projector,
 Postgres, and Neo4j). Use `compose/docker-compose.yaml` for published pre-built
 images, or `compose/docker-compose.neo4j.yml` with `ESHU_REPO_ROOT` when
 editing Eshu source code. Embedded [Local binaries](local-binaries.md)
-(`eshu graph start` with embedded NornicDB) are not currently validated and are
-deferred until an embedded graph backend is qualified.
+(`eshu graph start`) relied on NornicDB, which is retired and unsupported
+(ADR-001). Use Compose with Neo4j for local graph development.
 
 ## What You Need
 

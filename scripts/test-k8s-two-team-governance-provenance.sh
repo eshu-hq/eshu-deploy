@@ -7,8 +7,8 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 helper="${repo_root}/scripts/lib/k8s-two-team-governance-provenance.sh"
 driver="${repo_root}/scripts/run-k8s-two-team-governance-proof.sh"
-expected_image="ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5"
-expected_image_id="docker-pullable://ghcr.io/eshu-hq/nornicdb-amd64-cpu@sha256:fbb1226d8b276532de401893ca923568896436ba18859e2c003413e292f13313"
+expected_image="neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f"
+expected_image_id="docker-pullable://neo4j@sha256:e702d6b535d9d3ae01ee7b132ec87aa40e23d3f0ace82fbfc344e2048cb81960"
 
 die() {
 	printf 'test-k8s-two-team-governance-provenance: %s\n' "$*" >&2
@@ -42,11 +42,11 @@ run_capture() (
 			return 1
 		fi
 		case "${joined}" in
-			'get pods -l app.kubernetes.io/component=nornicdb '*) printf 'nornicdb-pod' ;;
+			'get pods -l app.kubernetes.io/name=neo4j '*) printf 'neo4j-pod' ;;
 			*'.spec.nodeName}'*) printf 'worker-a' ;;
-			*'.spec.containers[?(@.name=="nornicdb")].image}'*) printf '%s' "${configured_image}" ;;
-			*'.status.containerStatuses[?(@.name=="nornicdb")].imageID}'*) printf '%s' "${expected_image_id}" ;;
-			'exec nornicdb-pod -c nornicdb -- /app/nornicdb version') printf 'NornicDB v1.3.3\n' ;;
+			*'.spec.containers[?(@.name=="neo4j")].image}'*) printf '%s' "${configured_image}" ;;
+			*'.status.containerStatuses[?(@.name=="neo4j")].imageID}'*) printf '%s' "${expected_image_id}" ;;
+			'exec neo4j-pod -c neo4j -- neo4j version') printf 'neo4j 2026.08.1\n' ;;
 			*) return 1 ;;
 		esac
 	}
@@ -73,8 +73,10 @@ good_dir="${tmp_root}/good"
 run_capture "${expected_image}" "${good_dir}" || die "matching Pod image was rejected"
 rg --fixed-strings --quiet "\"backend_image\": \"${expected_image}\"" "${good_dir}/provenance.json" \
 	|| die "provenance did not record the observed Pod image"
+rg --fixed-strings --quiet '"backend": "neo4j"' "${good_dir}/provenance.json" \
+	|| die "provenance did not record backend neo4j"
 
-escaped_image=$'registry.example/nornicdb:quote"-slash\\-line\ntwo'
+escaped_image=$'registry.example/neo4j:quote"-slash\\-line\ntwo'
 escaped_dir="${tmp_root}/escaped"
 run_capture "${escaped_image}" "${escaped_dir}" "${escaped_image}" \
 	|| die "capture rejected an escapable configured image"
@@ -98,8 +100,8 @@ shopt -u nullglob
 
 for case_name in tag-only wrong-digest missing-container; do
 	case "${case_name}" in
-		tag-only) configured_image='ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix' ;;
-		wrong-digest) configured_image='ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' ;;
+		tag-only) configured_image='neo4j:2026-community' ;;
+		wrong-digest) configured_image='neo4j:2026-community@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' ;;
 		missing-container) configured_image='' ;;
 	esac
 	case_dir="${tmp_root}/${case_name}"
@@ -113,11 +115,11 @@ done
 read_failure_dir="${tmp_root}/read-failure"
 read_failure_output=""
 if read_failure_output="$(run_capture "${expected_image}" "${read_failure_dir}" \
-	"${expected_image}" false 'get pod nornicdb-pod' 2>&1)"; then
-	die "capture accepted a failed NornicDB pod read"
+	"${expected_image}" false 'get pod neo4j-pod' 2>&1)"; then
+	die "capture accepted a failed Neo4j pod read"
 fi
-rg --fixed-strings --quiet 'fake cluster: cannot query NornicDB pod node assignment' \
+rg --fixed-strings --quiet 'fake cluster: cannot query Neo4j pod node assignment' \
 	<<<"${read_failure_output}" \
-	|| die "failed NornicDB pod read did not emit its bounded diagnostic"
+	|| die "failed Neo4j pod read did not emit its bounded diagnostic"
 
 printf 'Kubernetes governance provenance capture self-test passed\n'

@@ -26,9 +26,10 @@ set -euo pipefail
 
 list_only=false
 artifacts_dir=""
-readonly expected_backend_image="ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5"
-readonly expected_index_digest="sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5"
-readonly expected_amd64_digest="sha256:fbb1226d8b276532de401893ca923568896436ba18859e2c003413e292f13313"
+readonly expected_backend_image="neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f"
+readonly expected_index_digest="sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f"
+readonly expected_amd64_digest="sha256:e702d6b535d9d3ae01ee7b132ec87aa40e23d3f0ace82fbfc344e2048cb81960"
+readonly expected_arm64_digest="sha256:601a3ee11ce68883caf135f285053bcf4d423684af932dea390738e2a20d3a33"
 
 usage() {
 	# printf, not a heredoc: Homebrew bash >= 5.1 writes an entire heredoc
@@ -100,7 +101,7 @@ print_checks() {
 			"  6. team-b denied: team-B list excludes team-A's repo; selector returns non-disclosing 403 permission_denied or 404 not_found" \
 		'  7. parity: API and MCP scoped readbacks agree per team' \
 		'  8. network policy: api + mcp NetworkPolicies applied in-cluster with restricted egress' \
-		'  9. provenance: platform=kubernetes, exact NornicDB index/platform digest and version, eshu_commit, token count' \
+		'  9. provenance: platform=kubernetes, exact Neo4j index/platform digest and version, eshu_commit, token count' \
 		' 10. redaction canary: no bearer tokens, token hashes, host paths, DSNs, keys, or raw IPs'
 }
 
@@ -194,23 +195,25 @@ for field in eshu_commit backend backend_image backend_platform backend_runtime_
 		|| die "provenance missing or empty field: ${field}"
 done
 require_eq "$(json_str "${provenance}" platform)" "kubernetes" "provenance platform"
-require_eq "$(json_str "${provenance}" backend)" "nornicdb" "provenance backend"
+require_eq "$(json_str "${provenance}" backend)" "neo4j" "provenance backend"
 require_eq "$(json_str "${provenance}" backend_image)" "${expected_backend_image}" "provenance configured backend image"
-# Upstream's v1.3.2 tag retained a stale embedded VERSION file reporting
-# v1.3.1; v1.3.3 corrects it and self-reports v1.3.3. The immutable image
-# identity above proves the release artifact; this field records the binary's
-# honest self-report instead of inventing a version.
-require_eq "$(json_str "${provenance}" backend_version)" "NornicDB v1.3.3" "provenance backend version"
+# The pinned neo4j:2026-community image self-reports neo4j 2026.08.1. The
+# immutable image identity above proves the release artifact; this field
+# records the binary's honest self-report instead of inventing a version.
+require_eq "$(json_str "${provenance}" backend_version)" "neo4j 2026.08.1" "provenance backend version"
 require_eq "$(json_str "${provenance}" backend_source_revision)" "unavailable" "official image source revision status"
 
 backend_platform="$(json_str "${provenance}" backend_platform)"
-require_eq "${backend_platform}" "linux/amd64" "live-proven NornicDB platform"
+case "${backend_platform}" in
+	linux/amd64|linux/arm64) ;;
+	*) die "live-proven Neo4j platform: got '${backend_platform}', want linux/amd64 or linux/arm64" ;;
+esac
 backend_runtime_image_id="$(json_str "${provenance}" backend_runtime_image_id)"
-[[ "${backend_runtime_image_id}" == *"ghcr.io/eshu-hq/nornicdb-amd64-cpu@"* ]] \
+[[ "${backend_runtime_image_id}" == *"neo4j@"* ]] \
 	|| die "provenance backend_runtime_image_id '${backend_runtime_image_id}' is not the expected repository"
 case "${backend_runtime_image_id}" in
-	*@"${expected_amd64_digest}"|*@"${expected_index_digest}") ;;
-	*) die "provenance backend_runtime_image_id '${backend_runtime_image_id}' matches neither the immutable v1.3.3 index nor linux/amd64 digest ${expected_amd64_digest}" ;;
+	*@"${expected_amd64_digest}"|*@"${expected_arm64_digest}"|*@"${expected_index_digest}") ;;
+	*) die "provenance backend_runtime_image_id '${backend_runtime_image_id}' matches neither the immutable Neo4j index nor a linux/amd64 or linux/arm64 digest" ;;
 esac
 rg --quiet '"eshu_commit"[[:space:]]*:[[:space:]]*"unknown"' "${provenance}" \
 	&& die "provenance eshu_commit is unknown (capture ran outside a checkout)"

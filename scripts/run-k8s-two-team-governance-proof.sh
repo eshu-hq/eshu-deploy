@@ -7,8 +7,9 @@ set -euo pipefail
 #
 #   - installs the Eshu Helm chart into a UNIQUE namespace on the current
 #     kubectl context (designed for a single-node local cluster such as
-#     OrbStack) with bundled NornicDB, a minimal in-namespace Postgres, restricted
-#     NetworkPolicy egress, and the scoped-token Secret mounted into API + MCP,
+#     OrbStack) with an in-namespace Neo4j graph backend, a minimal in-namespace
+#     Postgres, restricted NetworkPolicy egress, and the scoped-token Secret
+#     mounted into API + MCP,
 #   - seeds two repositories with a one-shot bootstrap-index Job (filesystem
 #     fixtures baked into a seed image FROM the chart image),
 #   - asserts through the LIVE in-cluster API and MCP (via kubectl port-forward)
@@ -30,8 +31,8 @@ set -euo pipefail
 # Environment overrides mirror the flags (K8S_GOV_*). Without --no-build, the
 # driver builds the chart image from the repo Dockerfile (monorepo) or pulls
 # the chart's pinned published image (repos without a Dockerfile), caches the
-# exact published NornicDB artifact, and builds the seed image from the chart
-# image. With --no-build, the chart and pinned NornicDB images must already be
+# exact published Neo4j artifact, and builds the seed image from the chart
+# image. With --no-build, the chart and pinned Neo4j images must already be
 # available to the cluster; the driver still builds the seed image from the
 # chart image.
 
@@ -40,7 +41,7 @@ repo_root="$(git rev-parse --show-toplevel 2>/dev/null || (cd "$(dirname "$0")/.
 image_repo="${K8S_GOV_IMAGE_REPO:-eshu}"
 image_tag="${K8S_GOV_IMAGE_TAG:-local}"
 seed_image="${K8S_GOV_SEED_IMAGE:-eshu-gov-seed:local}"
-nornicdb_image="ghcr.io/eshu-hq/nornicdb-amd64-cpu:v1.5.2-hotfix@sha256:ece888de07a150a353f8fbf4755bb92f1126b3878828b81b964fcefaec956ac5"
+neo4j_image="neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f"
 release="${K8S_GOV_RELEASE:-eshu}"
 ns_suffix="$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom 2>/dev/null | head -c 6 || echo "$$")"
 namespace="${K8S_GOV_NAMESPACE:-eshu-gov-proof-${ns_suffix}}"
@@ -48,6 +49,8 @@ artifacts_dir=""
 keep_up=false
 do_build=true
 pg_password="gov-proof-pg-$(date +%s)"
+# Must match helm/eshu/ci/governance-two-team-k8s.values.yaml neo4j.auth.password.
+neo4j_password="CI-Test-Value-1234"
 admin_token="gov-proof-admin-$(date +%s)"
 team_a_token="gov-proof-team-a-$(date +%s)"
 team_b_token="gov-proof-team-b-$(date +%s)"
@@ -92,8 +95,8 @@ values_file="${chart}/ci/governance-two-team-k8s.values.yaml"
 [[ -d "${chart}" ]] || die "chart not found: ${chart}"
 [[ -f "${values_file}" ]] || die "values file not found: ${values_file}"
 
-# Cluster manifest emitters (Postgres + seed Job) live in a sibling file to keep
-# this driver under the repo file-size cap.
+# Cluster manifest emitters (Postgres + Neo4j + seed Job) live in a sibling file
+# to keep this driver under the repo file-size cap.
 manifests_lib="$(dirname "$0")/k8s-two-team-governance-manifests.sh"
 [[ -f "${manifests_lib}" ]] || die "manifests helper not found: ${manifests_lib}"
 # shellcheck source=scripts/k8s-two-team-governance-manifests.sh
@@ -155,8 +158,8 @@ if [[ "${do_build}" == true ]]; then
 		printf '==> pulling chart image %s:%s (no Dockerfile in this repo)\n' "${image_repo}" "${image_tag}"
 		docker pull "${image_repo}:${image_tag}" >/dev/null
 	fi
-	printf '==> caching exact relationship-identity backend %s\n' "${nornicdb_image}"
-	docker pull "${nornicdb_image}" >/dev/null
+	printf '==> caching exact relationship-identity backend %s\n' "${neo4j_image}"
+	docker pull "${neo4j_image}" >/dev/null
 fi
 
 # Two generic fixture repositories (no tenant/provider/private data).
@@ -199,6 +202,12 @@ postgres_manifest | kc apply -f - >/dev/null
 printf '==> waiting for Postgres Ready\n'
 kc rollout status deployment/postgres --timeout=180s
 
+printf '==> deploying in-namespace Neo4j\n'
+neo4j_manifest | kc apply -f - >/dev/null
+
+printf '==> waiting for Neo4j Ready\n'
+kc rollout status deployment/neo4j --timeout=240s
+
 # ---------------------------------------------------------------------------
 # Phase 2: helm install (NO scoped-token registry yet) so the admin token can
 # enumerate both seeded repositories. The scoped-tokens Secret is optional in the
@@ -216,18 +225,15 @@ helm_common=(
 	--set "apiAuth.key=api-key"
 )
 
-# Install WITHOUT --wait: the bundled NornicDB needs a few seconds to accept
-# Bolt connections, and the schema-bootstrap Job + API/MCP may briefly fail
-# (connection-refused / CrashLoopBackOff) until it does. The Job's raised
-# backoffLimit and the deployments' restart loops ride through that warmup; the
-# explicit waits below assert the steady state instead of failing on the race.
+# Install WITHOUT --wait: schema-bootstrap and API/MCP may briefly fail while
+# they open Bolt connections. The Job's raised backoffLimit and the deployments'
+# restart loops ride through that warmup; the explicit waits below assert the
+# steady state instead of failing on the race.
 printf '==> helm install %s into %s\n' "${release}" "${namespace}"
 helm install "${release}" "${helm_common[@]}" >/dev/null \
 	|| { kc get pods >&2 || true; die "helm install failed"; }
 
-printf '==> waiting for graph backend (NornicDB) Ready\n'
-kc rollout status deployment/eshu-nornicdb --timeout=240s
-printf '==> waiting for schema bootstrap Job to complete (rides NornicDB warmup)\n'
+printf '==> waiting for schema bootstrap Job to complete\n'
 if ! kc wait --for=condition=complete job/eshu-schema-bootstrap --timeout=300s; then
 	kc logs -l app.kubernetes.io/component=schema-bootstrap --tail=40 >&2 || true
 	die "schema-bootstrap job did not complete"
@@ -468,7 +474,7 @@ JSON
 # ---------------------------------------------------------------------------
 # Provenance (low-cardinality, port-only handle; no token/host/IP).
 # ---------------------------------------------------------------------------
-capture_k8s_governance_provenance "${repo_root}" "${artifacts_dir}" "${nornicdb_image}"
+capture_k8s_governance_provenance "${repo_root}" "${artifacts_dir}" "${neo4j_image}"
 
 printf 'captured live K8s proof artifacts to %s\n' "${artifacts_dir}"
 "${repo_root}/scripts/verify-k8s-two-team-governance-proof.sh" --artifacts "${artifacts_dir}"

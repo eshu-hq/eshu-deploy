@@ -9,7 +9,7 @@
 # interpolated from the driver-generated ${pg_password}, and the seed image tag
 # from ${seed_image}. Both are per-run, throwaway, and torn down by the driver.
 
-# shellcheck disable=SC2154 # pg_password/seed_image are driver-generated per run; this file is sourced, not executed.
+# shellcheck disable=SC2154 # pg_password/neo4j_password/seed_image are driver-generated per run; this file is sourced, not executed.
 
 # postgres_manifest emits a minimal single-replica Postgres (Secret + Deployment
 # + Service) used as the chart's external content store for the proof. It uses an
@@ -85,15 +85,88 @@ postgres_manifest() {
 		'      targetPort: 5432'
 }
 
+# neo4j_manifest emits a minimal single-replica Neo4j (Deployment + Service)
+# used as the chart's external graph backend for the proof. The chart no longer
+# bundles a graph database, and helm/eshu/ci/governance-two-team-k8s.values.yaml
+# already points neo4j.uri at bolt://neo4j:7687 with NetworkPolicy selecting
+# app.kubernetes.io/name=neo4j. Image and auth match Compose/Helm pins:
+# neo4j:2026-community digest from docs/compatibility-matrix.md, password
+# ${neo4j_password} shared with the seed Job and the values file.
+neo4j_manifest() {
+	# printf, not a heredoc: see postgres_manifest() above for the #5074
+	# pipe-deadlock rationale. Lines that expand "${neo4j_password}" are
+	# double-quoted; every other line is single-quoted.
+	printf '%s\n' \
+		'apiVersion: apps/v1' \
+		'kind: Deployment' \
+		'metadata:' \
+		'  name: neo4j' \
+		'  labels:' \
+		'    app.kubernetes.io/name: neo4j' \
+		'spec:' \
+		'  replicas: 1' \
+		'  selector:' \
+		'    matchLabels:' \
+		'      app.kubernetes.io/name: neo4j' \
+		'  template:' \
+		'    metadata:' \
+		'      labels:' \
+		'        app.kubernetes.io/name: neo4j' \
+		'    spec:' \
+		'      containers:' \
+		'        - name: neo4j' \
+		'          image: neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f' \
+		'          env:' \
+		'            - name: NEO4J_AUTH' \
+		"              value: neo4j/${neo4j_password}" \
+		'            - name: NEO4J_PLUGINS' \
+		'              value: "[]"' \
+		'            - name: NEO4J_server_memory_heap_initial__size' \
+		'              value: 512m' \
+		'            - name: NEO4J_server_memory_heap_max__size' \
+		'              value: 512m' \
+		'            - name: NEO4J_server_memory_pagecache_size' \
+		'              value: 512m' \
+		'          ports:' \
+		'            - containerPort: 7474' \
+		'            - containerPort: 7687' \
+		'          readinessProbe:' \
+		'            exec:' \
+		"              command: [\"cypher-shell\", \"-u\", \"neo4j\", \"-p\", \"${neo4j_password}\", \"RETURN 1\"]" \
+		'            initialDelaySeconds: 15' \
+		'            periodSeconds: 5' \
+		'          volumeMounts:' \
+		'            - name: data' \
+		'              mountPath: /data' \
+		'      volumes:' \
+		'        - name: data' \
+		'          emptyDir: {}' \
+		'---' \
+		'apiVersion: v1' \
+		'kind: Service' \
+		'metadata:' \
+		'  name: neo4j' \
+		'  labels:' \
+		'    app.kubernetes.io/name: neo4j' \
+		'spec:' \
+		'  selector:' \
+		'    app.kubernetes.io/name: neo4j' \
+		'  ports:' \
+		'    - port: 7687' \
+		'      targetPort: 7687' \
+		'    - port: 7474' \
+		'      targetPort: 7474'
+}
+
 # seed_job_manifest emits the one-shot bootstrap-index Job that seeds two
 # repositories from the filesystem fixtures baked into ${seed_image}. It writes
-# facts to the same Postgres + NornicDB the chart workloads use.
+# facts to the same Postgres + Neo4j the chart workloads use.
 seed_job_manifest() {
 	# printf, not a heredoc: see postgres_manifest() above for the #5074
-	# pipe-deadlock rationale. This body expands "${seed_image}" on one
-	# line, so it cannot move to a static scripts/lib/ data file; that line
-	# is double-quoted and every other line is single-quoted to preserve the
-	# original heredoc's expansion behavior byte for byte.
+	# pipe-deadlock rationale. This body expands "${seed_image}" and
+	# "${neo4j_password}", so it cannot move to a static scripts/lib/ data
+	# file; those lines are double-quoted and every other line is
+	# single-quoted to preserve the original expansion behavior.
 	printf '%s\n' \
 		'apiVersion: batch/v1' \
 		'kind: Job' \
@@ -112,17 +185,17 @@ seed_job_manifest() {
 		'          command: ["/usr/local/bin/eshu-bootstrap-index"]' \
 		'          env:' \
 		'            - name: ESHU_GRAPH_BACKEND' \
-		'              value: nornicdb' \
+		'              value: neo4j' \
 		'            - name: DEFAULT_DATABASE' \
-		'              value: nornic' \
+		'              value: neo4j' \
 		'            - name: NEO4J_DATABASE' \
-		'              value: nornic' \
+		'              value: neo4j' \
 		'            - name: NEO4J_URI' \
-		'              value: bolt://eshu-nornicdb:7687' \
+		'              value: bolt://neo4j:7687' \
 		'            - name: NEO4J_USERNAME' \
 		'              value: neo4j' \
 		'            - name: NEO4J_PASSWORD' \
-		'              value: change-me' \
+		"              value: ${neo4j_password}" \
 		'            - name: ESHU_HOME' \
 		'              value: /tmp/.eshu' \
 		'            - name: HOME' \
