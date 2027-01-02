@@ -361,7 +361,10 @@ func assertCollectorHTTPReconcileGrants(t *testing.T, dep helmManifest, instance
 		}
 		script := strings.Join(helmStringSlice(container["command"]), " ")
 		for _, want := range []string{
-			`eshu component grant "${COMPONENT_ID}"`,
+			`eshu_cli="eshu-admin"`,
+			`"${eshu_cli}" component grant "${COMPONENT_ID}"`,
+			`"${eshu_cli}" component install "${runtime}/manifest.yaml"`,
+			`"${eshu_cli}" component enable "${COMPONENT_ID}"`,
 			`--component-home "${ESHU_COMPONENT_HOME}"`,
 			`--version "${COMPONENT_VERSION}"`,
 			`--kind 'incident_routing.observed_pagerduty_service' --schema-version '1.0.0' --scope 'http' --expires-in '720h'`,
@@ -371,8 +374,8 @@ func assertCollectorHTTPReconcileGrants(t *testing.T, dep helmManifest, instance
 				t.Fatalf("%s script missing %q:\n%s", name, want, script)
 			}
 		}
-		if strings.Index(script, "eshu component grant") > strings.Index(script, "eshu component install") {
-			t.Fatalf("%s must record grants before eshu component install", name)
+		if strings.Index(script, `"${eshu_cli}" component grant`) > strings.Index(script, `"${eshu_cli}" component install`) {
+			t.Fatalf(`%s must record grants before "${eshu_cli}" component install`, name)
 		}
 		return
 	}

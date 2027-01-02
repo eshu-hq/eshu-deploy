@@ -50,15 +50,18 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 	assertComposeDependency(t, reconcile, "collector-http-stage")
 	assertComposeDependencyCondition(t, reconcile, "collector-http-seed", "service_completed_successfully")
 	assertComposeDependencyCondition(t, reconcile, "collector-http-stage", "service_completed_successfully")
-	assertComposeScriptContains(t, reconcile, "eshu component install")
-	assertComposeScriptContains(t, reconcile, "eshu component enable")
 	reconcileEntrypoint, ok := reconcile.Entrypoint.([]any)
 	if !ok || len(reconcileEntrypoint) < 4 {
 		t.Fatalf("collector-http-reconcile entrypoint = %#v, want [/bin/sh -eu -c <script>]", reconcile.Entrypoint)
 	}
 	reconcileScript := fmt.Sprint(reconcileEntrypoint[3])
 	for _, want := range []string{
-		`eshu component grant "$${COMPONENT_ID}"`,
+		`eshu_cli="eshu-admin"`,
+		`if ! command -v "$${eshu_cli}" >/dev/null 2>&1; then`,
+		`eshu_cli="eshu"`,
+		`"$${eshu_cli}" component grant "$${COMPONENT_ID}"`,
+		`"$${eshu_cli}" component install "$${runtime}/manifest.yaml"`,
+		`"$${eshu_cli}" component enable "$${COMPONENT_ID}"`,
 		`--component-home "$${home}"`,
 		`--version "$${COMPONENT_VERSION}"`,
 		`--kind "$${kind}"`,
@@ -71,8 +74,8 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 			t.Fatalf("collector-http-reconcile script missing %q:\n%s", want, reconcileScript)
 		}
 	}
-	if strings.Index(reconcileScript, "eshu component grant") > strings.Index(reconcileScript, "eshu component install") {
-		t.Fatal("collector-http-reconcile must record grants before eshu component install")
+	if strings.Index(reconcileScript, `"$${eshu_cli}" component grant`) > strings.Index(reconcileScript, `"$${eshu_cli}" component install`) {
+		t.Fatal(`collector-http-reconcile must record grants before "${eshu_cli}" component install`)
 	}
 	assertComposeScriptContains(t, reconcile, "--claims")
 	assertComposeScriptContains(t, reconcile, "api_token_env")

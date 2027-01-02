@@ -167,6 +167,10 @@ services:
           printf '[collector-http-reconcile] seed image did not write %s/collector and %s/manifest.yaml\n' "$${runtime}" "$${runtime}" >&2
           exit 1
         fi
+        eshu_cli="eshu-admin"
+        if ! command -v "$${eshu_cli}" >/dev/null 2>&1; then
+          eshu_cli="eshu"
+        fi
         mkdir -p "$$(dirname "$${CONFIG_PATH:?CONFIG_PATH must be set}")"
         {
           printf '%s\n' "host:"
@@ -187,7 +191,7 @@ services:
           fi
         } > "$${CONFIG_PATH}"
         for kind in incident_routing.observed_pagerduty_service incident_routing.observed_pagerduty_integration; do
-          eshu component grant "$${COMPONENT_ID}" \
+          "$${eshu_cli}" component grant "$${COMPONENT_ID}" \
             --component-home "$${home}" \
             --version "$${COMPONENT_VERSION}" \
             --kind "$${kind}" \
@@ -195,9 +199,9 @@ services:
             --scope http \
             --expires-in 720h
         done
-        eshu component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
+        "$${eshu_cli}" component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
         status=0
-        out="$$(eshu component enable "$${COMPONENT_ID}" --component-home "$${home}" --instance "$${INSTANCE_ID}" --mode "$${MODE}" --claims --config "$${CONFIG_PATH}" 2>&1)" || status=$$?
+        out="$$("$${eshu_cli}" component enable "$${COMPONENT_ID}" --component-home "$${home}" --instance "$${INSTANCE_ID}" --mode "$${MODE}" --claims --config "$${CONFIG_PATH}" 2>&1)" || status=$$?
         printf '%s\n' "$${out}"
         if [ "$${status}" -ne 0 ]; then
           case "$${out}" in

@@ -159,11 +159,15 @@ if [ ! -x "${runtime}/collector" ] || [ ! -s "${runtime}/manifest.yaml" ]; then
   echo "seed image did not write ${runtime}/collector and ${runtime}/manifest.yaml" >&2
   exit 1
 fi
+eshu_cli="eshu-admin"
+if ! command -v "${eshu_cli}" >/dev/null 2>&1; then
+  eshu_cli="eshu"
+fi
 {{- range $grant := default (list) .activation.grants }}
-eshu component grant "${COMPONENT_ID}" --component-home "${ESHU_COMPONENT_HOME}" --version "${COMPONENT_VERSION}" --kind {{ $grant.kind | squote }}{{ range $version := $grant.schemaVersions }} --schema-version {{ $version | squote }}{{ end }} --scope {{ $grant.scope | squote }} --expires-in {{ default "720h" $grant.expiresIn | squote }}
+"${eshu_cli}" component grant "${COMPONENT_ID}" --component-home "${ESHU_COMPONENT_HOME}" --version "${COMPONENT_VERSION}" --kind {{ $grant.kind | squote }}{{ range $version := $grant.schemaVersions }} --schema-version {{ $version | squote }}{{ end }} --scope {{ $grant.scope | squote }} --expires-in {{ default "720h" $grant.expiresIn | squote }}
 {{- end }}
-eshu component install "${runtime}/manifest.yaml" --component-home "${ESHU_COMPONENT_HOME}" --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"}
-raw="$(eshu component list --component-home "${ESHU_COMPONENT_HOME}" --json)"
+"${eshu_cli}" component install "${runtime}/manifest.yaml" --component-home "${ESHU_COMPONENT_HOME}" --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"}
+raw="$("${eshu_cli}" component list --component-home "${ESHU_COMPONENT_HOME}" --json)"
 listed="$(printf '%s' "${raw}" | tr -d ' \n')"
 # The CLI prints one object per component, each opening with {"id":" and holding
 # its own "version" later (name and publisher sit between the two). Walk the
@@ -188,7 +192,7 @@ if [ -z "${found}" ]; then
   exit 1
 fi
 status=0
-out="$(eshu component enable "${COMPONENT_ID}" --component-home "${ESHU_COMPONENT_HOME}" --instance "${INSTANCE_ID}" --mode "${MODE}" --claims --config "${CONFIG_PATH}" 2>&1)" || status=$?
+out="$("${eshu_cli}" component enable "${COMPONENT_ID}" --component-home "${ESHU_COMPONENT_HOME}" --instance "${INSTANCE_ID}" --mode "${MODE}" --claims --config "${CONFIG_PATH}" 2>&1)" || status=$?
 printf '%s\n' "${out}"
 if [ "${status}" -ne 0 ]; then
   # Only the CLI's duplicate-activation message is a restart. Any other failure

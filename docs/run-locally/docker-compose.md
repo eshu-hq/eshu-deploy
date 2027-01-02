@@ -385,11 +385,13 @@ To run `eshu-collector-http` locally with a `collector-pack/v1` file, layer
 `compose/fragments/docker-compose.collector-http.yaml`. The overlay seeds the
 digest-pinned collector image, copies a regular non-symlink `pack.yaml` into a
 named volume (`openat(O_NOFOLLOW)` rejects a relative path, a symlink pack,
-ancestor, or destination), reconciles the activation with
-`eshu component grant` for the core-owned `incident_routing.observed_pagerduty_service`
-and `incident_routing.observed_pagerduty_integration` kinds, `eshu component install`
-and `eshu component enable --claims`, and mounts the
-pack volume read-only on `component-extension-collector`:
+ancestor, or destination), reconciles the activation by resolving the admin
+CLI (`eshu-admin` when present, as in core `0.1.2`; otherwise `eshu` for
+`0.1.1` compatibility) and running `component grant` for the core-owned
+`incident_routing.observed_pagerduty_service` and
+`incident_routing.observed_pagerduty_integration` kinds, `component install`
+and `component enable --claims`, and mounts the pack volume read-only on
+`component-extension-collector`:
 
 ```bash
 ESHU_COLLECTOR_PACK_HOST_DIR="/path/to/pack-dir" \

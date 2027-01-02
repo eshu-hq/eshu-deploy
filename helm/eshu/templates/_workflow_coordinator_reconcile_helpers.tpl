@@ -42,6 +42,10 @@ render instead of silently keeping one.
 
 {{- define "eshu.workflowCoordinatorReconcileScript" -}}
 set -eu
+eshu_cli="eshu-admin"
+if ! command -v "${eshu_cli}" >/dev/null 2>&1; then
+  eshu_cli="eshu"
+fi
 
 stage_activation() {
   instance_id="$1"
@@ -75,9 +79,9 @@ run_grant() {
   instance_id="$1"
   shift
   status=0
-  eshu component grant "$@" || status=$?
+  "${eshu_cli}" component grant "$@" || status=$?
   if [ "${status}" -ne 0 ]; then
-    printf '[reconcile-activations:%s] eshu component grant failed (exit %s)\n' "${instance_id}" "${status}" >&2
+    printf '[reconcile-activations:%s] %s component grant failed (exit %s)\n' "${instance_id}" "${eshu_cli}" "${status}" >&2
     exit "${status}"
   fi
 }
@@ -91,16 +95,16 @@ reconcile_activation() {
   runtime_dir="${ESHU_COMPONENT_HOME%/}/runtime/${instance_id}"
 
   status=0
-  eshu component install "${runtime_dir}/manifest.yaml" --component-home "${ESHU_COMPONENT_HOME}" --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"} || status=$?
+  "${eshu_cli}" component install "${runtime_dir}/manifest.yaml" --component-home "${ESHU_COMPONENT_HOME}" --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"} || status=$?
   if [ "${status}" -ne 0 ]; then
-    printf '[reconcile-activations:%s] eshu component install failed (exit %s)\n' "${instance_id}" "${status}" >&2
+    printf '[reconcile-activations:%s] %s component install failed (exit %s)\n' "${instance_id}" "${eshu_cli}" "${status}" >&2
     exit "${status}"
   fi
 
   status=0
-  raw="$(eshu component list --component-home "${ESHU_COMPONENT_HOME}" --json)" || status=$?
+  raw="$("${eshu_cli}" component list --component-home "${ESHU_COMPONENT_HOME}" --json)" || status=$?
   if [ "${status}" -ne 0 ]; then
-    printf '[reconcile-activations:%s] eshu component list failed (exit %s)\n' "${instance_id}" "${status}" >&2
+    printf '[reconcile-activations:%s] %s component list failed (exit %s)\n' "${instance_id}" "${eshu_cli}" "${status}" >&2
     exit "${status}"
   fi
   listed="$(printf '%s' "${raw}" | tr -d ' \n')"
@@ -124,7 +128,7 @@ reconcile_activation() {
   fi
 
   status=0
-  out="$(eshu component enable "${component_id}" --component-home "${ESHU_COMPONENT_HOME}" --instance "${instance_id}" --mode "${mode}" --claims --config "${config_path}" 2>&1)" || status=$?
+  out="$("${eshu_cli}" component enable "${component_id}" --component-home "${ESHU_COMPONENT_HOME}" --instance "${instance_id}" --mode "${mode}" --claims --config "${config_path}" 2>&1)" || status=$?
   printf '%s\n' "${out}"
   if [ "${status}" -ne 0 ]; then
     case "${out}" in
@@ -132,7 +136,7 @@ reconcile_activation() {
         printf '[reconcile-activations:%s] activation %s already enabled; continuing\n' "${instance_id}" "${instance_id}"
         ;;
       *)
-        printf '[reconcile-activations:%s] eshu component enable failed (exit %s)\n' "${instance_id}" "${status}" >&2
+        printf '[reconcile-activations:%s] %s component enable failed (exit %s)\n' "${instance_id}" "${eshu_cli}" "${status}" >&2
         exit "${status}"
         ;;
     esac
@@ -188,9 +192,9 @@ reconcile_activation {{ $activation.instanceId | squote }} {{ $activation.compon
 {{- end }}
 
 status=0
-eshu component export-instances --component-home "${ESHU_COMPONENT_HOME}" --static-instances-env ESHU_COLLECTOR_INSTANCES_JSON --out /config/instances.json --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"} || status=$?
+"${eshu_cli}" component export-instances --component-home "${ESHU_COMPONENT_HOME}" --static-instances-env ESHU_COLLECTOR_INSTANCES_JSON --out /config/instances.json --trust-mode allowlist --allow-id "${ALLOW_IDS}" --allow-publisher "${ALLOW_PUBLISHERS}" ${REVOKE_IDS:+--revoke-id "${REVOKE_IDS}"} ${REVOKE_PUBLISHERS:+--revoke-publisher "${REVOKE_PUBLISHERS}"} || status=$?
 if [ "${status}" -ne 0 ]; then
-  printf '[reconcile-activations] eshu component export-instances failed (exit %s)\n' "${status}" >&2
+  printf '[reconcile-activations] %s component export-instances failed (exit %s)\n' "${eshu_cli}" "${status}" >&2
   exit "${status}"
 fi
 {{- end -}}
