@@ -248,9 +248,9 @@ digest-pinned multi-arch image that can be overridden via environment variable:
 - `NEO4J_IMAGE`: `neo4j:2026-community@sha256:eabfbb042bdaca2fd5e1950db1329b22c794eee80f0eacc4e7a729d44b2e863f`
 - `POSTGRES_IMAGE`: `postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5`
 - `PYTHON_IMAGE`: `python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e` (used by `workflow-coordinator-config`)
-- `ESHU_IMAGE`: `ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5` (core services)
-- `ESHU_API_IMAGE`: `ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1` (HTTP API)
-- `ESHU_MCP_IMAGE`: `ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04` (MCP server)
+- `ESHU_IMAGE`: `ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b` (core services)
+- `ESHU_API_IMAGE`: `ghcr.io/eshu-hq/eshu-api:0.8.0@sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1` (HTTP API)
+- `ESHU_MCP_IMAGE`: `ghcr.io/eshu-hq/eshu-mcp:0.4.0@sha256:df22197c73e3062da876ecf1ed8a49f0bcda326a98ecc204c419179d9d3ed975` (MCP server)
 - `ESHU_COLLECTOR_GIT_IMAGE`: `ghcr.io/eshu-hq/eshu-collector-git:v0.3.0@sha256:fd6ecdb23f8f298c6a7a827bde455b0514521fc7b4b8c755256371d2c17dc656` (seeded into `/data/.eshu/collector-git/collector` by `git-satellite-seed` for `bootstrap-index` and `ingester`; override with `ESHU_COLLECTOR_GIT_IMAGE` / `ESHU_COLLECTOR_GIT_IMAGE_REF` / `ESHU_COLLECTOR_GIT_SATELLITE_BINARY`)
 - `ESHU_WORKFLOW_IMAGE`: `ghcr.io/eshu-hq/eshu-workflow:v0.3.0@sha256:b388e05c7e3e9622b86f40897f53f359c2afec0e3bd0166328f51e8568a4bbe8` (`--profile workflow-coordinator`)
 - `ESHU_WEBHOOK_IMAGE`: `ghcr.io/eshu-hq/eshu-webhook:v0.2.0@sha256:63d7ffdea4af7dece9a4a124d7904de764adda5e5dcc63e560e4f2015d0efb53` (`--profile webhook`)
@@ -363,8 +363,7 @@ Neo4j, the sole supported deployed graph backend.
 
 `compose/docker-compose.yaml` passes an opt-in `ESHU_RULE_PACK_DIR` variable
 (blank by default) into `resolution-engine`. Reading `ESHU_RULE_PACK_DIR`
-requires a core image built at or after `eshu` commit `338a9d91b4` (the release
-following `0.1.1`; override `ESHU_IMAGE` when using `0.1.1` defaults). To load
+requires core `0.1.2+` (the default `ESHU_IMAGE` pin). To load
 external `correlation-pack/v1` rule packs locally without tripping `os.OpenRoot`
 symlink rejection, layer `compose/fragments/docker-compose.rule-packs.yaml`:
 

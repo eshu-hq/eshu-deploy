@@ -159,8 +159,8 @@ func TestHelmAirgapImageDigestsAndAppVersionFallback(t *testing.T) {
 
 		manifests := renderHelmChart(t, "--set-string", "image.tag=")
 		c := requireHelmContainer(t, requireHelmManifest(t, manifests, "StatefulSet", "eshu"), "ingester")
-		if got := helmString(c["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.1" {
-			t.Fatalf("empty-tag fallback image = %q, want ghcr.io/eshu-hq/eshu:0.1.1", got)
+		if got := helmString(c["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.2" {
+			t.Fatalf("empty-tag fallback image = %q, want ghcr.io/eshu-hq/eshu:0.1.2", got)
 		}
 	})
 

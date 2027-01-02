@@ -82,7 +82,7 @@ services:
       retries: 10
 
   db-migrate:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     command: ["/usr/local/bin/eshu-bootstrap-data-plane"]
     healthcheck:
       disable: true
@@ -143,7 +143,7 @@ services:
         condition: service_completed_successfully
 
   workspace-setup:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     user: "0:0"
     healthcheck:
       disable: true
@@ -189,7 +189,7 @@ services:
         condition: service_completed_successfully
 
   bootstrap-index:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     healthcheck:
       disable: true
     ports:
@@ -248,7 +248,7 @@ services:
         condition: service_completed_successfully
 
   eshu:
-    image: ${ESHU_API_IMAGE:-ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1}
+    image: ${ESHU_API_IMAGE:-ghcr.io/eshu-hq/eshu-api:0.8.0@sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1}
     command: ["-addr=:8080"]
     ports:
       - "${ESHU_BIND_ADDR:-127.0.0.1}:${ESHU_HTTP_PORT:-8080}:8080"
@@ -321,7 +321,7 @@ services:
         condition: service_completed_successfully
 
   mcp-server:
-    image: ${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04}
+    image: ${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.4.0@sha256:df22197c73e3062da876ecf1ed8a49f0bcda326a98ecc204c419179d9d3ed975}
     # Published eshu-mcp satellite (entrypoint /eshu-mcp, distroless). It is
     # a core-forwarding edge: -core-base-url is required and the listen
     # address travels on -addr. No healthcheck: the image has no curl.
@@ -388,7 +388,7 @@ services:
         condition: service_started
 
   ingester:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
       interval: 15s
@@ -570,7 +570,7 @@ services:
   component-extension-collector:
     profiles:
       - component-extension-collector
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     command: ["/usr/local/bin/eshu-collector-component-extension"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -621,7 +621,7 @@ services:
   # Production (8+ vCPU): ESHU_REDUCER_WORKERS=8, ESHU_SHARED_PROJECTION_WORKERS=4,
   # ESHU_SHARED_PROJECTION_PARTITION_COUNT=8, ESHU_REDUCER_BATCH_CLAIM_SIZE=64
   resolution-engine:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     command: ["/usr/local/bin/eshu-reducer"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
@@ -698,7 +698,7 @@ services:
   # writer that co-claims with the ingester; keep the combined in-flight total
   # near the backend throughput knee (#4728).
   projector:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     restart: on-failure
     command: ["/usr/local/bin/eshu-ingester", "--role=project"]
     healthcheck:
@@ -755,7 +755,7 @@ services:
   # Provider edge (#9950): the extracted eshu-webhook satellite verifies
   # provider signatures and submits normalized triggers to the intake host
   # below. The satellite is a pinned image; the intake host also runs a
-  # published image (${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}), not a build
+  # published image (${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}), not a build
   # from an eshu checkout.
   webhook-satellite:
     profiles:
@@ -789,7 +789,7 @@ services:
   webhook-intake:
     profiles:
       - webhook
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     command: ["/usr/local/bin/eshu-ingester", "--role=project"]
     restart: on-failure
     healthcheck:

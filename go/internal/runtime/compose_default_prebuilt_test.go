@@ -39,7 +39,7 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 	}
 
 	api := requireComposeService(t, doc, "eshu")
-	wantAPIImage := "${ESHU_API_IMAGE:-ghcr.io/eshu-hq/eshu-api:0.7.0@sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1}"
+	wantAPIImage := "${ESHU_API_IMAGE:-ghcr.io/eshu-hq/eshu-api:0.8.0@sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1}"
 	if api.Image != wantAPIImage {
 		t.Fatalf("eshu image = %q, want %q", api.Image, wantAPIImage)
 	}
@@ -56,7 +56,7 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 	}
 
 	mcp := requireComposeService(t, doc, "mcp-server")
-	wantMCPImage := "${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04}"
+	wantMCPImage := "${ESHU_MCP_IMAGE:-ghcr.io/eshu-hq/eshu-mcp:0.4.0@sha256:df22197c73e3062da876ecf1ed8a49f0bcda326a98ecc204c419179d9d3ed975}"
 	if mcp.Image != wantMCPImage {
 		t.Fatalf("mcp-server image = %q, want %q", mcp.Image, wantMCPImage)
 	}
@@ -72,7 +72,7 @@ func TestDefaultComposeUsesNeo4jAndPrebuiltGAImages(t *testing.T) {
 		t.Fatal("default compose still declares retired core-api service (removed in core v0.1.1)")
 	}
 
-	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}"
+	wantCoreImage := "${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}"
 	// workflow-coordinator runs the prebuilt eshu-workflow satellite image
 	// (verified in compose_workflow_satellite_test.go), not the core image.
 	for _, name := range []string{

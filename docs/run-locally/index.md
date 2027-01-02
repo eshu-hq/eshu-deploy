@@ -17,8 +17,8 @@ repository and one useful answer.
 ## What you need
 
 The default Docker Compose stack (`compose/docker-compose.yaml`) pulls the
-published pre-built images (`ghcr.io/eshu-hq/eshu:0.1.1`, `eshu-api:0.7.0`,
-`eshu-mcp:0.3.2`) with
+published pre-built images (`ghcr.io/eshu-hq/eshu:0.1.2`, `eshu-api:0.8.0`,
+`eshu-mcp:0.4.0`) with
 Neo4j and Postgres and needs only a clone of this repo plus a local directory
 of repositories to index; the SSO/MCP E2E stack (`compose/docker-compose.e2e.yaml`)
 likewise pulls digest-pinned pre-built GHCR images for its Eshu and mock

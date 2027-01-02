@@ -3,10 +3,9 @@
 # resolution-engine at ESHU_RULE_PACK_DIR (default /etc/eshu/rule-packs).
 #
 # Core version requirement: ESHU_RULE_PACK_DIR is consumed by eshu-reducer
-# builds from eshu main after core 0.1.1 (basic loading landed in 338a9d91b4;
-# newer manifest fields require later eshu main builds). Older core images such
-# as 0.1.1 ignore ESHU_RULE_PACK_DIR; override ESHU_IMAGE with a compatible
-# digest-pinned build when enabling this overlay.
+# in core 0.1.2+ (the default ESHU_IMAGE pin). Older core images such as
+# 0.1.1 ignore ESHU_RULE_PACK_DIR and require an ESHU_IMAGE override when
+# enabling this overlay.
 #
 # Why a staging init service is required: eshu-reducer opens ESHU_RULE_PACK_DIR
 # with os.OpenRoot and rejects symlinks via Lstat().Mode().IsRegular(). Copying
@@ -24,7 +23,7 @@
 
 services:
   rule-packs-stage:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     user: "0:0"
     restart: "no"
     healthcheck:
