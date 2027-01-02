@@ -264,14 +264,15 @@
         },
         "domain": {
           "type": "string",
-          "pattern": "^[a-z0-9_]+$"
+          "pattern": "^[a-z][a-z0-9_]*$"
         },
         "scope": {
           "type": "string",
           "pattern": "^[A-Za-z0-9._:-]+$"
         },
         "expiresIn": {
-          "$ref": "#/definitions/positiveGoDuration"
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(h|m|s)([0-9]+(h|m|s))*$"
         },
         "revoked": {
           "type": "boolean"
@@ -371,14 +372,17 @@
         },
         "domain": {
           "type": "string",
-          "pattern": "^[a-z0-9_]+$"
+          "pattern": "^[a-z][a-z0-9_]*$"
         },
         "workerLane": {
           "type": "string",
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
         },
         "readinessKeyspace": { "type": "string" },
-        "readinessPhase": { "type": "string" },
+        "readinessPhase": {
+          "type": "string",
+          "enum": ["", "canonical_nodes_committed"]
+        },
         "readinessEntityKeyPrefixes": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
@@ -511,8 +515,12 @@
           "minItems": 1,
           "items": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+$"
+            "pattern": "^[a-z][a-z0-9_]*$"
           }
+        },
+        "workerLane": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
         },
         "config": {
           "type": "object"

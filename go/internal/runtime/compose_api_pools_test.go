@@ -102,17 +102,17 @@ func TestComposeStacksWireThreeCohesivePoolsAndRespectGraphReadGuard(t *testing.
 			wantUnifiedAuth: true,
 		},
 		{
-			name:          "demo NornicDB compose",
+			name:          "demo Neo4j compose",
 			args:          []string{"-f", filepath.Join("compose", "docker-compose.demo.yaml")},
-			wantGraphRead: false,
+			wantGraphRead: true,
 		},
 		{
-			name: "remote-e2e NornicDB compose",
+			name: "remote-e2e Neo4j compose",
 			args: []string{
 				"--env-file", ".env.remote-e2e.example",
 				"-f", filepath.Join("compose", "docker-compose.remote-e2e.yaml"),
 			},
-			wantGraphRead: false,
+			wantGraphRead: true,
 		},
 	}
 

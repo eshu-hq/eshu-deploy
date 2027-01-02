@@ -67,6 +67,18 @@ func TestHelmRulePacksAndPluginsRenderAcrossAllThreeDeploymentBlocks(t *testing.
 		} {
 			dep := requireHelmManifest(t, manifests, "Deployment", depName)
 			assertResolutionEngineRulePacksAndPluginsDeployment(t, dep)
+			if depName == "eshu-resolution-engine-reducer-cloud-infra" {
+				claimDomains := helmString(helmEnvByName(requireHelmContainer(t, dep, "resolution-engine"))["ESHU_REDUCER_CLAIM_DOMAINS"]["value"])
+				if !strings.Contains(","+claimDomains+",", ",aws_custom_posture,") {
+					t.Fatalf("%s ESHU_REDUCER_CLAIM_DOMAINS missing rulePack domain aws_custom_posture: %q", depName, claimDomains)
+				}
+			}
+			if depName == "eshu-resolution-engine-reducer-correlation" {
+				claimDomains := helmString(helmEnvByName(requireHelmContainer(t, dep, "resolution-engine"))["ESHU_REDUCER_CLAIM_DOMAINS"]["value"])
+				if !strings.Contains(","+claimDomains+",", ",custom_tier3_analysis,") {
+					t.Fatalf("%s ESHU_REDUCER_CLAIM_DOMAINS missing plugin domain custom_tier3_analysis: %q", depName, claimDomains)
+				}
+			}
 		}
 	})
 }
@@ -101,8 +113,8 @@ func assertRulePacksConfigMaps(t *testing.T, manifests []helmManifest) {
 		t.Fatalf("manifest packs = %+v, want single aws_custom_posture.yaml entry", manifestDoc.Packs)
 	}
 	if manifestDoc.Packs[0].WorkerLane != "reducer-cloud-infra" ||
-		manifestDoc.Packs[0].ReadinessKeyspace != "canonical_nodes" ||
-		manifestDoc.Packs[0].ReadinessPhase != "cloud_resources" {
+		manifestDoc.Packs[0].ReadinessKeyspace != "cloud_resource_uid" ||
+		manifestDoc.Packs[0].ReadinessPhase != "canonical_nodes_committed" {
 		t.Fatalf("manifest pack wiring mismatch: %+v", manifestDoc.Packs[0])
 	}
 

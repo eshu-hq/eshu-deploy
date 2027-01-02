@@ -11,6 +11,8 @@ data:
     {{- include "eshu.rulePacksManifestYAML" . | nindent 4 }}
   reducer-grants.json: |
     {{ include "eshu.rulePacksGrantsJSON" . }}
+  bundle-configs.json: |
+    {{ include "eshu.rulePacksBundleConfigsJSON" . }}
   trust-policy.json: |
     {{ toJson (default (dict) .Values.resolutionEngine.rulePacks.trustPolicy) }}
   stage-rule-packs.sh: |

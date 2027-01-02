@@ -6,10 +6,10 @@
 # combined with the base they layer on, and remote E2E entrypoints validate
 # with the example env file. Standalone validation of an overlay is
 # meaningless by design (it is a partial service set), so overlays appear only
-# overlays appear only in their documented combos. Fragment overlays with a
-# documented base combo (such as compose/fragments/docker-compose.rule-packs.yaml)
-# are validated below; remaining standalone fragments are syntax-checked by
-# yamllint in the lint lane.
+# in their documented combos. Fragment overlays with a documented base combo
+# (such as compose/fragments/docker-compose.rule-packs.yaml) are validated
+# below; remaining standalone fragments are syntax-checked by yamllint in the
+# lint lane.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

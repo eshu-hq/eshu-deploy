@@ -112,7 +112,7 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 		{
 			name:       "conflicting ReducerGrant declarations rejected in rulePacks",
 			old:        "        expiresIn: 720h\n",
-			new:        "        expiresIn: 720h\n      - producerId: dev.example.rulepack.cloud\n        version: 0.1.0\n        surface: edge_type\n        name: CUSTOM_POSTURE_LINK\n        domain: aws_custom_posture\n        scope: aws_account\n        expiresIn: 360h\n",
+			new:        "        expiresIn: 720h\n      - producerId: dev.example.rulepack.cloud\n        version: 0.1.0\n        surface: edge_type\n        name: LOGS_TO\n        domain: aws_custom_posture\n        scope: aws_account\n        expiresIn: 360h\n",
 			wantOutput: "conflicting ReducerGrant declarations",
 		},
 		{
@@ -123,7 +123,7 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 		},
 		{
 			name:       "unpaired readinessKeyspace without readinessPhase rejected",
-			old:        "            readinessPhase: cloud_resources\n",
+			old:        "            readinessPhase: canonical_nodes_committed\n",
 			new:        "",
 			wantOutput: "readinessKeyspace and readinessPhase must be set together",
 		},
@@ -149,7 +149,7 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 			name:       "colliding rulePacks and plugins mountPath rejected",
 			old:        "    mountPath: /var/lib/eshu/reducer-plugins\n",
 			new:        "    mountPath: /etc/eshu/rule-packs\n",
-			wantOutput: "must not equal resolutionEngine.rulePacks.mountPath",
+			wantOutput: "must not equal or overlap resolutionEngine.rulePacks.mountPath",
 		},
 		{
 			name:       "plugin domain colliding with rulePack domain rejected",
@@ -174,6 +174,48 @@ func TestHelmRulePacksAndPluginsValidationFailClosed(t *testing.T) {
 			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
 			new:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n        extraEnv:\n          - name: PLUGIN_API_TOKEN\n            value: raw-literal-secret\n",
 			wantOutput: "must use valueFrom (secretKeyRef) instead of a literal value",
+		},
+		{
+			name:       "plugin extraEnv credential-shaped value under harmless name rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n        extraEnv:\n          - name: PLUGIN_SETTING\n            value: glpat-1234567890abcdefghij\n",
+			wantOutput: "holds a credential-shaped value",
+		},
+		{
+			name:       "plugin env overriding chart-managed ESHU_GENERATION_RETENTION_ENABLED rejected",
+			old:        "          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info\n",
+			new:        "          ESHU_GENERATION_RETENTION_ENABLED: \"false\"\n",
+			wantOutput: "must not override chart-managed or existing env var",
+		},
+		{
+			name:       "plugin env colliding with resolutionEngine.env rejected",
+			old:        "resolutionEngine:\n  enabled: true\n",
+			new:        "resolutionEngine:\n  enabled: true\n  env:\n    ESHU_CUSTOM_PLUGIN_LOG_LEVEL: debug\n",
+			wantOutput: "must not override chart-managed or existing env var",
+		},
+		{
+			name:       "grant domain outside producer declared domains rejected",
+			old:        "            domain: custom_tier3_analysis\n",
+			new:        "            domain: unrelated_domain\n",
+			wantOutput: "does not match any declared domain for producer",
+		},
+		{
+			name:       "dsn credential URI in config rejected",
+			old:        "          mode: strict\n",
+			new:        "          endpoint: postgres://user:hunter2@db:5432/eshu\n",
+			wantOutput: "holds a credential-shaped value",
+		},
+		{
+			name:       "non-canonical workerLane without lanes rejected",
+			old:        "workerLane: reducer-cloud-infra",
+			new:        "workerLane: bogus-lane",
+			wantOutput: "must be one of the canonical lanes",
+		},
+		{
+			name:       "overlapping rulePacks and plugins mountPath rejected",
+			old:        "    mountPath: /var/lib/eshu/reducer-plugins\n",
+			new:        "    mountPath: /etc/eshu/rule-packs/plugins\n",
+			wantOutput: "must not equal or overlap resolutionEngine.rulePacks.mountPath",
 		},
 	}
 

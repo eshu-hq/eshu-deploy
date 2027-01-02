@@ -3,16 +3,17 @@
 # resolution-engine at ESHU_RULE_PACK_DIR (default /etc/eshu/rule-packs).
 #
 # Core version requirement: ESHU_RULE_PACK_DIR is consumed by eshu-reducer
-# builds at or after eshu commit 338a9d91b4 (next release after core 0.1.1).
-# Older core images such as 0.1.1 ignore ESHU_RULE_PACK_DIR; override
-# ESHU_IMAGE with a compatible digest-pinned build when enabling this overlay.
+# builds from eshu main after core 0.1.1 (basic loading landed in 338a9d91b4;
+# newer manifest fields require later eshu main builds). Older core images such
+# as 0.1.1 ignore ESHU_RULE_PACK_DIR; override ESHU_IMAGE with a compatible
+# digest-pinned build when enabling this overlay.
 #
 # Why a staging init service is required: eshu-reducer opens ESHU_RULE_PACK_DIR
 # with os.OpenRoot and rejects symlinks via Lstat().Mode().IsRegular(). Copying
 # from the host pack directory (ESHU_RULE_PACK_HOST_DIR) into the named
 # eshu_rule_packs volume via rule-packs-stage validates the entire source tree
 # (including dotfiles and nested subdirectories) before modifying the target
-# volume, then materializes regular non-symlink files atomically.
+# volume, then materializes regular non-symlink files.
 #
 # Usage:
 #   ESHU_RULE_PACK_HOST_DIR=/path/to/rule-packs \

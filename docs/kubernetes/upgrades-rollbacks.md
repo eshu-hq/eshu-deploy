@@ -81,20 +81,28 @@ git diff --stat "$FROM..$TO" \
 - **Symlink-safe staging (`ESHU_RULE_PACK_DIR`):** Never mount a Kubernetes
   ConfigMap or Secret directly onto `ESHU_RULE_PACK_DIR`. `eshu-reducer` opens
   `ESHU_RULE_PACK_DIR` with `os.OpenRoot` and refuses kubelet `..data` symlinks.
-  `ESHU_RULE_PACK_DIR` requires a core image built at or after `eshu` commit
-  `338a9d91b4` (the release following `0.1.1`; older images ignore the env
-  variable). Enable `resolutionEngine.rulePacks.enabled=true` with digest-only
-  bundle images (`repository@sha256:<64 hex>`), pack canonical `sha256:`
-  digests, `trustPolicy.allowIds`/`allowPublishers`, and `ReducerGrant`
-  entries; the chart stages regular non-symlink files into a read-only
-  `emptyDir` across single, per-lane, and maintenance Deployments and rolls
+  `ESHU_RULE_PACK_DIR` requires a core image built from `eshu` `main` after
+  `0.1.1` (older `0.1.1` images ignore the env variable; newer manifest fields
+  such as `retract_nodes`, `publish_*`, `property_types`, and
+  `readiness_entity_key_prefixes` require current `eshu` `main`). Enable
+  `resolutionEngine.rulePacks.enabled=true` with digest-only bundle images
+  (`repository@sha256:<64 hex>`), pack canonical `sha256:` digests,
+  `trustPolicy.allowIds`/`allowPublishers`, and declarative `ReducerGrant`
+  entries (stored in the `eshu-rule-packs` ConfigMap as checksum-tracked policy
+  artifacts while core `LoadExternal` enforces pack `manifest.yaml` grants).
+  The chart stages regular non-symlink files into a read-only `emptyDir` across
+  single, per-lane, and maintenance Deployments, appends pack domains to their
+  assigned worker lane's `ESHU_REDUCER_CLAIM_DOMAINS` in 4+1 mode, and rolls
   pods automatically via `checksum/rule-packs`.
-- **Tier-3 reducer plugins (`ESHU_REDUCER_PLUGINS_DIR`):** Enable
-  `resolutionEngine.plugins.enabled=true` only after verifying plugin OCI
-  digests and `ReducerGrant` policies. Keep credentials in
+- **Tier-3 reducer plugins (`ESHU_REDUCER_PLUGINS_DIR`):** Gated off by
+  default. Enabling `resolutionEngine.plugins.enabled=true` stages digest-pinned
+  plugin artifacts and policy files into `/var/lib/eshu/reducer-plugins` ahead
+  of core's Tier-3 `reducer/extensionhost` runtime integration (current core
+  `0.1.1` and `main` builds do not launch plugins from
+  `ESHU_REDUCER_PLUGINS_DIR` yet). Keep credentials in
   `resolutionEngine.plugins.items[].extraEnv` (`secretKeyRef`); secret-like
-  keys or credential values in `config` or literal `env` fail Helm render
-  closed.
+  keys or credential values in `config`, literal `env`, or literal `extraEnv`
+  fail Helm render closed.
 - **Upgrading rule packs or plugins via GitOps:** Bump the digest-pinned OCI
   image and pack `digest` in your values overlay, run
   `helm template eshu ./helm/eshu --namespace eshu -f values.eshu.yaml` to

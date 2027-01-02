@@ -174,6 +174,10 @@ stage_pack_file() (
   src="${src_root}/${rel_path}"
   dst="${RULE_PACKS_TARGET_DIR%/}/${rel_path}"
 
+  if [ -L "${src_root}" ]; then
+    printf '[stage-rule-packs] refusing symlink bundle root %s\n' "${src_root}" >&2
+    exit 1
+  fi
   check_no_symlink_components "${src_root}" "${rel_path}"
   if [ ! -f "${src}" ] || [ -L "${src}" ] || [ ! -s "${src}" ]; then
     printf '[stage-rule-packs] missing, empty, or non-regular pack file %s\n' "${src}" >&2
@@ -247,6 +251,10 @@ stage_plugin() (
   src_dir="${REDUCER_PLUGINS_STAGING_DIR%/}/${plugin_hash}"
   dst_dir="${REDUCER_PLUGINS_TARGET_DIR%/}/${plugin_id}"
 
+  if [ -L "${src_dir}" ]; then
+    printf '[stage-reducer-plugins] refusing symlink plugin root %s\n' "${src_dir}" >&2
+    exit 1
+  fi
   for name in "${binary_name}" "manifest.yaml"; do
     src="${src_dir}/${name}"
     if [ ! -f "${src}" ] || [ -L "${src}" ] || [ ! -s "${src}" ]; then
@@ -285,9 +293,20 @@ stage_plugin {{ $hash | squote }} {{ $item.id | squote }} {{ (default "plugin" $
 walk_no_symlinks "${REDUCER_PLUGINS_TARGET_DIR%/}"
 {{- end -}}
 
+{{- define "eshu.rulePacksBundleConfigsJSON" -}}
+{{- $rp := default (dict) .Values.resolutionEngine.rulePacks -}}
+{{- $out := dict -}}
+{{- range $bundle := default (list) $rp.bundles -}}
+{{- if gt (len (default (dict) $bundle.config)) 0 -}}
+{{- $_ := set $out (toString $bundle.id) $bundle.config -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
 {{- define "eshu.rulePacksChecksum" -}}
 {{- $rp := default (dict) .Values.resolutionEngine.rulePacks -}}
-{{- $payload := printf "%s\n---\n%s\n---\n%s\n---\n%s" (include "eshu.rulePacksManifestYAML" .) (include "eshu.rulePacksGrantsJSON" .) (toJson (default (dict) $rp.trustPolicy)) (include "eshu.rulePacksStageScript" .) -}}
+{{- $payload := printf "%s\n---\n%s\n---\n%s\n---\n%s\n---\n%s" (include "eshu.rulePacksManifestYAML" .) (include "eshu.rulePacksGrantsJSON" .) (include "eshu.rulePacksBundleConfigsJSON" .) (toJson (default (dict) $rp.trustPolicy)) (include "eshu.rulePacksStageScript" .) -}}
 {{- $payload | sha256sum -}}
 {{- end -}}
 

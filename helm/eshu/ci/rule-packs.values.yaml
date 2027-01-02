@@ -2,6 +2,10 @@
 # (ESHU_RULE_PACK_DIR) and gated Tier-3 reducer plugins
 # (ESHU_REDUCER_PLUGINS_DIR) with symlink-safe initContainer staging and
 # ReducerGrant policy declarations across single and 4+1 lane Deployments.
+#
+# Readiness keyspace/phase and graph vocabulary use real core-declared values
+# (cloud_resource_uid, canonical_nodes_committed, CloudResource, LOGS_TO) so
+# the rendered rule-pack-manifest/v1 document matches core rulepack.Compile.
 observability:
   prometheus:
     enabled: true
@@ -28,25 +32,24 @@ resolutionEngine:
             digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
             domain: aws_custom_posture
             workerLane: reducer-cloud-infra
-            readinessKeyspace: canonical_nodes
-            readinessPhase: cloud_resources
+            readinessKeyspace: cloud_resource_uid
+            readinessPhase: canonical_nodes_committed
             grants:
               labels:
-                - AWSAccount
-                - S3Bucket
+                - CloudResource
               edgeTypes:
-                - CUSTOM_POSTURE_LINK
+                - LOGS_TO
             edges:
-              CUSTOM_POSTURE_LINK:
-                sourceLabel: AWSAccount
+              LOGS_TO:
+                sourceLabel: CloudResource
                 sourceKey: id
-                targetLabel: S3Bucket
+                targetLabel: CloudResource
                 targetKey: id
     grants:
       - producerId: dev.example.rulepack.cloud
         version: 0.1.0
         surface: edge_type
-        name: CUSTOM_POSTURE_LINK
+        name: LOGS_TO
         domain: aws_custom_posture
         scope: aws_account
         expiresIn: 720h
@@ -67,6 +70,7 @@ resolutionEngine:
         pullPolicy: IfNotPresent
         command: ["/reducer-plugin", "seed"]
         binaryName: reducer-custom
+        workerLane: reducer-correlation
         domains:
           - custom_tier3_analysis
         config:

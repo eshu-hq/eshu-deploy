@@ -182,7 +182,7 @@ spec:
             - name: NEO4J_URI
               value: {{ $root.Values.neo4j.uri | quote }}
             - name: ESHU_REDUCER_CLAIM_DOMAINS
-              value: {{ join "," $lane.domains | quote }}
+              value: {{ include "eshu.resolutionEngineLaneClaimDomains" (dict "root" $root "lane" $lane) | quote }}
             {{- if $maintenanceEnabled }}
             - name: ESHU_REDUCER_MAINTENANCE_ENABLED
               value: "false"

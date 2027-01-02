@@ -57,7 +57,10 @@ chart `0.6.0`).
   staging initContainer materialize regular non-symlink files into read-only
   `emptyDir` volumes across all `resolutionEngine` Deployments (single,
   per-lane, and maintenance), satisfying `eshu-reducer`'s `os.OpenRoot`
-  non-symlink requirement. See `helm/eshu/ci/rule-packs.values.yaml`.
+  non-symlink requirement (`ESHU_RULE_PACK_DIR` requires a core image built
+  from `eshu` `main` after `0.1.1`; `ESHU_REDUCER_PLUGINS_DIR` is gated staging
+  ahead of core's Tier-3 `reducer/extensionhost` runtime wiring). See
+  `helm/eshu/ci/rule-packs.values.yaml`.
 
 ## Local Verification
 
