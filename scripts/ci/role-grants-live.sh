@@ -2,7 +2,7 @@
 # role-grants-live lane: apply rendered eshu-api role-grant SQL to a live
 # PostgreSQL 18 server bootstrapped with Eshu's real production schema in
 # 3-role, 4-role audit-isolation, and custom-role modes, verify exact GRANT
-# counts (360 / 361), byte-for-byte Helm-vs-script parity (diff -u), idempotent
+# counts (359 / 360), byte-for-byte Helm-vs-script parity (diff -u), idempotent
 # re-application, and live pg_catalog privileges.
 #
 # Usage:
@@ -220,7 +220,7 @@ for role in "${scratch_roles[@]}"; do
 done
 
 # ---------------------------------------------------------------------------
-# 1. 3-role default mode (folded governance_audit_events grants; 360 GRANTs)
+# 1. 3-role default mode (folded governance_audit_events grants; 359 GRANTs)
 # ---------------------------------------------------------------------------
 printf 'role-grants-live: [1/3] 3-role mode (role_grants_3role)\n'
 prepare_scratch_db "role_grants_3role"
@@ -232,8 +232,8 @@ render_configmap_sql "${sql_3role}" \
   --set extractedApi.roleGrants.createRoles=true
 bash scripts/render-api-role-grants.sh --create-roles > "${script_3role}"
 
-assert_grant_count "${sql_3role}" 360 "3-role helm"
-assert_grant_count "${script_3role}" 360 "3-role script"
+assert_grant_count "${sql_3role}" 359 "3-role helm"
+assert_grant_count "${script_3role}" 359 "3-role script"
 assert_sql_parity "${sql_3role}" "${script_3role}" "3-role"
 
 psql "${dsn_3role}" -v ON_ERROR_STOP=1 -q -f "${sql_3role}"
@@ -312,10 +312,10 @@ BEGIN
   END IF;
 END $$;
 SQL
-printf 'role-grants-live: [1/3] 3-role mode passed (360 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
+printf 'role-grants-live: [1/3] 3-role mode passed (359 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
 
 # ---------------------------------------------------------------------------
-# 2. 4-role audit-isolated mode (361 GRANTs)
+# 2. 4-role audit-isolated mode (360 GRANTs)
 # ---------------------------------------------------------------------------
 printf 'role-grants-live: [2/3] 4-role audit-isolated mode (role_grants_4role)\n'
 prepare_scratch_db "role_grants_4role"
@@ -330,8 +330,8 @@ render_configmap_sql "${sql_4role}" \
   --set extractedApi.postgres.auditWrite.enabled=true
 bash scripts/render-api-role-grants.sh --create-roles --audit-isolation > "${script_4role}"
 
-assert_grant_count "${sql_4role}" 361 "4-role helm"
-assert_grant_count "${script_4role}" 361 "4-role script"
+assert_grant_count "${sql_4role}" 360 "4-role helm"
+assert_grant_count "${script_4role}" 360 "4-role script"
 assert_sql_parity "${sql_4role}" "${script_4role}" "4-role"
 
 psql "${dsn_4role}" -v ON_ERROR_STOP=1 -q -f "${sql_4role}"
@@ -383,10 +383,10 @@ BEGIN
   END IF;
 END $$;
 SQL
-printf 'role-grants-live: [2/3] 4-role mode passed (361 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
+printf 'role-grants-live: [2/3] 4-role mode passed (360 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
 
 # ---------------------------------------------------------------------------
-# 3. Custom role names + 4-role audit-isolation mode (361 GRANTs)
+# 3. Custom role names + 4-role audit-isolation mode (360 GRANTs)
 # ---------------------------------------------------------------------------
 printf 'role-grants-live: [3/3] custom-role mode (role_grants_custom)\n'
 prepare_scratch_db "role_grants_custom"
@@ -411,8 +411,8 @@ bash scripts/render-api-role-grants.sh \
   --admin-write-role cust_admin \
   --audit-write-role cust_audit > "${script_custom}"
 
-assert_grant_count "${sql_custom}" 361 "custom 4-role helm"
-assert_grant_count "${script_custom}" 361 "custom 4-role script"
+assert_grant_count "${sql_custom}" 360 "custom 4-role helm"
+assert_grant_count "${script_custom}" 360 "custom 4-role script"
 assert_sql_parity "${sql_custom}" "${script_custom}" "custom 4-role"
 
 psql "${dsn_custom}" -v ON_ERROR_STOP=1 -q -f "${sql_custom}"
@@ -484,6 +484,6 @@ BEGIN
   END LOOP;
 END $$;
 SQL
-printf 'role-grants-live: [3/3] custom-role mode passed (361 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
+printf 'role-grants-live: [3/3] custom-role mode passed (360 GRANTs + diff -u parity + applied x2 + pg_catalog assertions)\n'
 
 printf 'role-grants-live: pass\n'
