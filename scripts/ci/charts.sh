@@ -74,6 +74,11 @@ helm template eshu "${chart}" --namespace eshu \
 helm template eshu "${chart}" --namespace eshu \
   -f "${chart}/ci/reducer-four-plus-one-lanes.values.yaml" \
   -f "${chart}/ci/rule-packs.values.yaml" > /dev/null
+# Digest-pinned eshu-collector-http activations with ConfigMap subPath and
+# seed.Install pack staging.
+helm template eshu "${chart}" --namespace eshu \
+  -f "${chart}/ci/collector-pack.values.yaml" \
+  --set-string neo4j.auth.password=CI-Test-Value-1234 > /dev/null
 
 # Published chart versions are immutable: a content change needs a version bump
 # (eshu-hq/eshu-deploy#27). The test is hermetic; the check reads the published

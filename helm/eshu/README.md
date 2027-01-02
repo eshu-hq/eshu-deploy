@@ -11,7 +11,7 @@ chart `0.6.0`).
 
 ## Chart Surface
 
-- `Chart.yaml` — chart metadata (`version: 0.6.4`, `appVersion: "0.1.2"`).
+- `Chart.yaml` — chart metadata (`version: 0.6.5`, `appVersion: "0.1.2"`).
 - `values.yaml` — defaults for core `v0.1.1+`, air-gap `imagePullSecrets` and
   `image.digest` pins, hardened `serviceAccount.automountServiceAccountToken: false`,
   opt-in `autoscaling/v2` HPAs, and optional satellites.
@@ -23,7 +23,7 @@ chart `0.6.0`).
   rejection, retired monolith collectors, auth DEK, drain floors, HPA bounds,
   exposure, and claim-driven collector contracts).
 
-## Key Invariants (Chart `0.6.4` / Core `0.1.2`)
+## Key Invariants (Chart `0.6.5` / Core `0.1.2`)
 
 - **Core `v0.1.1` lockstep:** `extractedApi.enabled=true` deploys standalone
   `ghcr.io/eshu-hq/eshu-api` (`/eshu-api`) for `/api/*` and auth/session
@@ -61,6 +61,15 @@ chart `0.6.0`).
   from `eshu` `0.1.2+`; `ESHU_REDUCER_PLUGINS_DIR` is gated staging
   ahead of core's Tier-3 `reducer/extensionhost` runtime wiring). See
   `helm/eshu/ci/rule-packs.values.yaml`.
+- **Symlink-safe collector packs:** `eshu-collector-http` activations stage a
+  `collector-pack/v1` file either from the digest-pinned seed image
+  (`seed.Install`) or from a ConfigMap `subPath` mount with a
+  `sha256:<64 hex>` `pack_digest` pin. A directory-level ConfigMap mount
+  fails closed because kubelet `..data` symlinks trip `openat(O_NOFOLLOW)`.
+  Credential-named `extraEnv` entries must use `secretKeyRef`, and
+  `claimLeaseTTL` must be strictly greater than
+  `config.max_retry_after_seconds`. See
+  `helm/eshu/ci/collector-pack.values.yaml`.
 
 ## Local Verification
 

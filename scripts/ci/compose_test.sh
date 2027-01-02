@@ -7,6 +7,11 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # Positive: compose.sh passes against the real checkout.
 ESHU_COMPOSE_IN_SELF_TEST=1 bash "${repo_root}/scripts/ci/compose.sh" >/dev/null
 
+if ! rg -Fq 'compose/fragments/docker-compose.collector-http.yaml' "${repo_root}/scripts/ci/compose.sh"; then
+  printf 'compose_test: FAIL: scripts/ci/compose.sh does not validate docker-compose.collector-http.yaml\n' >&2
+  exit 1
+fi
+
 # Negative: a broken telemetry bind mount in a copied checkout fails compose.sh.
 tmp_repo="$(mktemp -d)"
 trap 'rm -rf "${tmp_repo}"' EXIT
