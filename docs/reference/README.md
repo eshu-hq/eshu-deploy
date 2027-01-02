@@ -36,7 +36,7 @@ Set only what your path needs. The full list lives in
 
 | Name | When you need it | What it does |
 | --- | --- | --- |
-| `image.repository` / `image.tag` / `image.digest` | Helm | The core Eshu image most workloads run. Defaults to `ghcr.io/eshu-hq/eshu` at `0.1.1`. Set `image.digest` (and `imagePullSecrets`) for air-gap/private mirrors. |
+| `image.repository` / `image.tag` / `image.digest` | Helm | The core Eshu image most workloads run. Defaults to `ghcr.io/eshu-hq/eshu` at `0.1.2`. Set `image.digest` (and `imagePullSecrets`) for air-gap/private mirrors. |
 | `contentStore.secretName` / `contentStore.dsnKey` | Helm | Names the Secret and key that hold your Postgres connection string. |
 | `neo4j.uri` | Helm | The Bolt address of your graph backend. The name is historical. Both graph options use this shape. |
 | `ESHU_GRAPH_BACKEND` | Helm, in `env` | Picks your graph backend. Set it with the matching database names from the quickstart. |

@@ -177,7 +177,7 @@ func TestHelmExtractedApiSchemaRejects(t *testing.T) {
 }
 
 // TestHelmMCPServerImageFallbackAndPin guards the mcpServer.image knob:
-// default pins standalone eshu-mcp:0.3.2 by digest, explicit pins render
+// default pins standalone eshu-mcp:0.4.0 by digest, explicit pins render
 // verbatim, and clearing mcpServer.image falls back to the shared core image.
 func TestHelmMCPServerImageFallbackAndPin(t *testing.T) {
 	t.Parallel()

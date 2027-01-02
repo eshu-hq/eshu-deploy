@@ -551,11 +551,9 @@ resolutionEngine:
   # mounted at mountPath (rendered as ESHU_RULE_PACK_DIR across single,
   # per-lane, and maintenance resolution-engine Deployments).
   #
-  # Core version requirement: ESHU_RULE_PACK_DIR requires a core image built
-  # from eshu main after 0.1.1 (initial support landed in 338a9d91b4; newer
-  # manifest fields such as retract_nodes, publish_*, property_types, and
-  # readiness_entity_key_prefixes require current eshu main). Older core images
-  # such as 0.1.1 ignore ESHU_RULE_PACK_DIR.
+  # Core version requirement: ESHU_RULE_PACK_DIR requires core 0.1.2+ (the
+  # default image.tag). Older core images such as 0.1.1 ignore
+  # ESHU_RULE_PACK_DIR.
   #
   # Why initContainer staging is required: eshu-reducer opens ESHU_RULE_PACK_DIR
   # with os.OpenRoot and rejects symlinks, so mounting a Kubernetes ConfigMap
@@ -1132,7 +1130,7 @@ vulnerabilityIntelligenceCollector:
   # registry. Enabling this also needs componentExtensionCollector.trustMode:
   # allowlist, this componentId in allowIds, and eshu-hq in allowPublishers.
   # The v0.1.15 manifest declares compatibleCore ">=0.0.5 <0.2.0". The default
-  # image.tag above (0.1.0) is a release inside it, so the chart renders with
+  # image.tag above (0.1.2) is a release inside it, so the chart renders with
   # an empty componentExtensionCollector.coreVersion and the reconcile init
   # container checks the image's own version (eshu-hq/eshu#9268). When
   # image.tag is a commit SHA or a release outside that range, set a version

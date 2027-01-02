@@ -29,7 +29,7 @@ docker compose -f compose/docker-compose.neo4j.yml up -d --build
 
 The MCP service listens on `http://localhost:8081`:
 
-- `compose/docker-compose.yaml` pins `ghcr.io/eshu-hq/eshu-mcp:0.3.0` with
+- `compose/docker-compose.yaml` pins `ghcr.io/eshu-hq/eshu-mcp:0.4.0` with
   `ESHU_MCP_TRANSPORT: http`, serving Streamable HTTP at
   `http://localhost:8081/mcp`.
 - `compose/docker-compose.neo4j.yml` builds from `ESHU_REPO_ROOT`'s
