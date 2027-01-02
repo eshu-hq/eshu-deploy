@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render the verbatim least-privilege Postgres role-grant SQL for eshu-api
-# (pinned to eshu-hq/eshu-api@a996919e) for out-of-band psql application.
+# (pinned to eshu-hq/eshu-api@a996919e, minus retired public.aws_freshness_triggers) for out-of-band psql application.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

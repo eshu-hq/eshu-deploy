@@ -441,7 +441,7 @@ extractedApi:
       passwordKey: password
   # Optional post-migration Job applying verbatim least-privilege Postgres
   # role grants from helm/eshu/files/api-role-grants/*.sql (pinned to
-  # eshu-hq/eshu-api@a996919e). Runs after schemaBootstrap (hook weight -5 /
+  # eshu-hq/eshu-api@a996919e, minus retired public.aws_freshness_triggers). Runs after schemaBootstrap (hook weight -5 /
   # ArgoCD sync-wave -5 vs schemaBootstrap -10).
   roleGrants:
     enabled: false

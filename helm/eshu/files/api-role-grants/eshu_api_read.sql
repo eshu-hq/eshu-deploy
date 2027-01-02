@@ -1,4 +1,4 @@
--- Verbatim role-grant SQL from eshu-hq/eshu-api@a996919e
+-- Verbatim role-grant SQL from eshu-hq/eshu-api@a996919e (minus retired public.aws_freshness_triggers dropped in core migration 559)
 -- Source: docs/reference/postgres-roles.md (rendered by pgpools.RenderRoleSQL)
 -- Role: eshu_api_read (136 statements)
 GRANT USAGE ON SCHEMA "eshu_security" TO "eshu_api_read";
