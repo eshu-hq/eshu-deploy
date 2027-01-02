@@ -183,6 +183,10 @@ services:
           while [ "$${retry_raw}" != "$${retry_raw#0}" ]; do
             retry_raw="$${retry_raw#0}"
           done
+          if [ "$${#retry_raw}" -gt 9 ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS exceeds supported range\n' >&2
+            exit 1
+          fi
           if [ -z "$${retry_raw}" ] || [ "$${retry_raw}" -le 0 ]; then
             printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS must be a positive integer > 0\n' >&2
             exit 1

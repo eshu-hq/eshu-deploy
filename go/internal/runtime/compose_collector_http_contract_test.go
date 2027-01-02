@@ -290,6 +290,11 @@ func TestComposeCollectorHTTPReconcileValidatesConfigInputs(t *testing.T) {
 			t.Fatalf("collector-http-reconcile hung on retry=%q ttl=%q digest=%q:\n%s", retry, ttl, digest, out)
 		}
 		if err != nil {
+			if _, statErr := os.Stat(configPath); statErr == nil {
+				t.Fatalf("collector-http-reconcile wrote CONFIG_PATH on failure for retry=%q ttl=%q digest=%q:\n%s", retry, ttl, digest, out)
+			} else if !os.IsNotExist(statErr) {
+				t.Fatalf("stat reconcile config after failure: %v", statErr)
+			}
 			return string(out), err
 		}
 		body, readErr := os.ReadFile(configPath)
@@ -316,6 +321,8 @@ func TestComposeCollectorHTTPReconcileValidatesConfigInputs(t *testing.T) {
 	}{
 		{name: "newline injection in retry", retry: "120\n  injected_key: evil", ttl: "5m", digest: validDigest},
 		{name: "zero retry", retry: "0", ttl: "5m", digest: validDigest},
+		{name: "int64 overflow retry", retry: "9223372036854775808", ttl: "5m", digest: validDigest},
+		{name: "21-digit retry overflow", retry: "999999999999999999999", ttl: "5m", digest: validDigest},
 		{name: "retry equal to lease ttl", retry: "300", ttl: "5m", digest: validDigest},
 		{name: "retry above lease ttl", retry: "400", ttl: "5m", digest: validDigest},
 		{name: "invalid lease ttl", retry: "120", ttl: "5x", digest: validDigest},
