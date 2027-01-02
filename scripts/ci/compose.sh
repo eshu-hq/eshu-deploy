@@ -38,6 +38,9 @@ check -f compose/docker-compose.e2e.yaml
 # Documented overlays on their bases.
 ESHU_RULE_PACK_HOST_DIR="${repo_root}/helm/eshu/ci" \
   check -f compose/docker-compose.yaml -f compose/fragments/docker-compose.rule-packs.yaml
+ESHU_COLLECTOR_PACK_HOST_DIR="${repo_root}/helm/eshu/ci" \
+  check -f compose/docker-compose.yaml -f compose/fragments/docker-compose.collector-http.yaml \
+  --profile component-extension-collector
 check -f compose/docker-compose.e2e.yaml -f compose/docker-compose.e2e.mutation.yaml
 check -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
 check -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml

@@ -170,7 +170,7 @@ func TestHelmScannerActivationsRenderSeedDeployments(t *testing.T) {
 					t.Fatalf("%s reconcile script missing grant %q:\n%s", tc.instance, grant, script)
 				}
 			}
-			if got := strings.Count(script, "eshu component grant "); got != len(tc.grants) {
+			if got := strings.Count(script, `"${eshu_cli}" component grant `); got != len(tc.grants) {
 				t.Fatalf("%s reconcile script grants %d kinds, want %d", tc.instance, got, len(tc.grants))
 			}
 		})

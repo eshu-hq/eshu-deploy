@@ -191,14 +191,24 @@ func TestHelmComponentActivationsInitContainersSeedThenReconcile(t *testing.T) {
 
 	script := strings.Join(helmStringSlice(reconcile["command"]), "\n")
 	grant := `--kind 'incident.record' --schema-version '1.0.0' --schema-version '1.1.0' --scope 'pagerduty' --expires-in '360h'`
-	for _, want := range []string{"eshu component grant", grant, "eshu component install", "eshu component enable", "--claims", `--config "${CONFIG_PATH}"`} {
+	for _, want := range []string{
+		`eshu_cli="eshu-admin"`,
+		`if ! command -v "${eshu_cli}" >/dev/null 2>&1; then`,
+		`eshu_cli="eshu"`,
+		`"${eshu_cli}" component grant`,
+		grant,
+		`"${eshu_cli}" component install`,
+		`"${eshu_cli}" component enable`,
+		"--claims",
+		`--config "${CONFIG_PATH}"`,
+	} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("reconcile script missing %q:\n%s", want, script)
 		}
 	}
-	grantAt := strings.Index(script, "eshu component grant")
-	installAt := strings.Index(script, "eshu component install")
-	enableAt := strings.Index(script, "eshu component enable")
+	grantAt := strings.Index(script, `"${eshu_cli}" component grant`)
+	installAt := strings.Index(script, `"${eshu_cli}" component install`)
+	enableAt := strings.Index(script, `"${eshu_cli}" component enable`)
 	if grantAt >= installAt || installAt >= enableAt {
 		t.Fatalf("script order grant=%d install=%d enable=%d, want grant, install, enable", grantAt, installAt, enableAt)
 	}
@@ -215,7 +225,7 @@ func TestHelmComponentActivationsInitContainersSeedThenReconcile(t *testing.T) {
 	if len(jiraInits) != 2 {
 		t.Fatalf("jira-b initContainers = %d, want 2", len(jiraInits))
 	}
-	if strings.Contains(strings.Join(helmStringSlice(jiraInits[1]["command"]), "\n"), "eshu component grant") {
+	if strings.Contains(strings.Join(helmStringSlice(jiraInits[1]["command"]), "\n"), `"${eshu_cli}" component grant`) {
 		t.Fatal("jira-b reconcile script grants without declared grants")
 	}
 }

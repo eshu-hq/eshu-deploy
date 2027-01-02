@@ -379,6 +379,37 @@ The one-shot `rule-packs-stage` service rejects symlinks and copies regular
 files into the named `eshu_rule_packs` volume, which `resolution-engine` mounts
 read-only at `/etc/eshu/rule-packs` (`ESHU_RULE_PACK_DIR`).
 
+## HTTP Collector Pack Overlay
+
+To run `eshu-collector-http` locally with a `collector-pack/v1` file, layer
+`compose/fragments/docker-compose.collector-http.yaml`. The overlay seeds the
+digest-pinned collector image, copies a regular non-symlink `pack.yaml` into a
+named volume (`openat(O_NOFOLLOW)` rejects a relative path, a symlink pack,
+ancestor, or destination), reconciles the activation by resolving the admin
+CLI (`eshu-admin` when present, as in core `0.1.2`; otherwise `eshu` for
+`0.1.1` compatibility) and running `component grant` for the core-owned
+`incident_routing.observed_pagerduty_service` and
+`incident_routing.observed_pagerduty_integration` kinds, `component install`
+and `component enable --claims`, and mounts the pack volume read-only on
+`component-extension-collector`:
+
+```bash
+ESHU_COLLECTOR_PACK_HOST_DIR="/path/to/pack-dir" \
+  docker compose \
+    -f compose/docker-compose.yaml \
+    -f compose/fragments/docker-compose.collector-http.yaml \
+    --profile component-extension-collector \
+    up -d
+```
+
+Set `ESHU_COLLECTOR_PACK_DIGEST` to a `sha256:<64 lowercase hex>` pin when you
+want staging to refuse a malformed digest. `eshu-collector-http` then enforces
+the canonical `collectorpack.Pack.Digest()` on load. Pass the API token through
+`ESHU_COLLECTOR_HTTP_API_TOKEN`; the overlay never hardcodes it, and
+`collector-http-reconcile` writes only the env var name `api_token_env`.
+Optional `ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS` lands in the activation
+config. `ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL` defaults to `5m`.
+
 ## Telemetry Overlay
 
 The telemetry overlay layers tracing and metrics export onto the default or

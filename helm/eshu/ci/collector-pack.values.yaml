@@ -1,0 +1,122 @@
+# CI values fixture proving symlink-safe collector-pack/v1 staging for
+# eshu-collector-http. Mode 1 mounts a ConfigMap pack file with subPath and a
+# sha256 pack_digest pin. Mode 2 stages the pack from the digest-pinned seed
+# image (seed.Install) with no ConfigMap mount. Credentials arrive only through
+# extraEnv secretKeyRef. claimLeaseTTL is 5m so it stays strictly above
+# config.max_retry_after_seconds.
+# Kubernetes Pod command replaces Docker ENTRYPOINT, so seed.command must name
+# the image binary: ["/eshu-collector-http", "seed"].
+contentStore:
+  dsn: postgresql://eshu:secret@postgres:5432/eshu
+neo4j:
+  auth:
+    secretName: ""
+observability:
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+workflowCoordinator:
+  enabled: true
+  claimPlaneURL: http://eshu-workflow-claim-plane:8080
+  deploymentMode: active
+  claimsEnabled: true
+componentExtensionCollector:
+  enabled: true
+  trustMode: allowlist
+  allowIds: dev.eshu.collector.http
+  allowPublishers: eshu-hq
+  extensionEgressPolicyJSON: '{"mode":"restricted"}'
+  pollInterval: 13s
+  activations:
+    - instanceId: http-pack
+      componentId: dev.eshu.collector.http
+      componentVersion: "0.1.0"
+      mode: scheduled
+      seed:
+        image: ghcr.io/eshu-hq/eshu-collector-http@sha256:a93ca0d1043a0033d811e68a3b709bdd30877f4e41f6ce13cd283dec0ad52f7f
+        command: ["/eshu-collector-http", "seed"]
+        pullPolicy: IfNotPresent
+      host:
+        sourceSystem: http
+        scope:
+          id: "http:qa"
+          kind: http_api
+      process:
+        args: ["--sdk-stdio"]
+      config:
+        api_token_env: HTTP_API_TOKEN
+        pack_digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+        max_retry_after_seconds: 120
+      claimLeaseTTL: "5m"
+      heartbeatInterval: "30s"
+      extraEnv:
+        - name: ESHU_COLLECTOR_PACK_PATH
+          value: /var/lib/eshu/collector-packs/pack.yaml
+        - name: ESHU_COLLECTOR_PACK_DIGEST
+          value: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+        - name: HTTP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: collector-http-credentials
+              key: api-token
+      extraVolumes:
+        - name: collector-http-pack
+          configMap:
+            name: eshu-collector-http-pack
+      extraVolumeMounts:
+        - name: collector-http-pack
+          mountPath: /var/lib/eshu/collector-packs/pack.yaml
+          subPath: pack.yaml
+          readOnly: true
+      grants:
+        - kind: incident_routing.observed_pagerduty_service
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h
+        - kind: incident_routing.observed_pagerduty_integration
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h
+    # Mode 2 uses the published collector image and componentId. A custom
+    # bundle-in-image activation replaces seed.image and componentId with its
+    # own digest-pinned derived image built FROM
+    # ghcr.io/eshu-hq/eshu-collector-http@sha256:...
+    - instanceId: http-bundle
+      componentId: dev.eshu.collector.http
+      componentVersion: "0.1.0"
+      mode: scheduled
+      seed:
+        image: ghcr.io/eshu-hq/eshu-collector-http@sha256:a93ca0d1043a0033d811e68a3b709bdd30877f4e41f6ce13cd283dec0ad52f7f
+        command: ["/eshu-collector-http", "seed"]
+        pullPolicy: IfNotPresent
+      host:
+        sourceSystem: http
+        scope:
+          id: "http:bundle"
+          kind: http_api
+      process:
+        args:
+          - --sdk-stdio
+          - --pack
+          - /data/.eshu/components/runtime/http-bundle/pack.yaml
+      config:
+        api_token_env: HTTP_BUNDLE_API_TOKEN
+        max_retry_after_seconds: 60
+      claimLeaseTTL: "5m"
+      heartbeatInterval: "30s"
+      extraEnv:
+        - name: HTTP_BUNDLE_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: collector-http-bundle-credentials
+              key: api-token
+      grants:
+        - kind: incident_routing.observed_pagerduty_service
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h
+        - kind: incident_routing.observed_pagerduty_integration
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h

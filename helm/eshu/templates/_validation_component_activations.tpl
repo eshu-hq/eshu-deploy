@@ -168,7 +168,10 @@ secret. Credentials belong only in an activation's extraEnv secretKeyRef.
 {{- $process := default (dict) $activation.process -}}
 {{- include "eshu.validate.componentActivationLease" (dict "root" $root "activation" $activation "at" $at) -}}
 {{- include "eshu.validate.componentActivationProcess" (dict "at" $at "process" $process) -}}
+{{- include "eshu.validate.componentActivationExtraEnv" (dict "at" $at "activation" $activation) -}}
+{{- include "eshu.validate.componentActivationEnvMap" (dict "at" (printf "%s.env" $at) "env" $activation.env) -}}
 {{- include "eshu.validate.componentActivationNoSecrets" (dict "path" (printf "%s.config" $at) "value" (default (dict) $activation.config)) -}}
+{{- include "eshu.validate.componentActivationCollectorPack" (dict "root" $root "at" $at "activation" $activation) -}}
 {{- $grants := default (list) $activation.grants -}}
 {{- range $gi, $grant := $grants -}}
 {{- $gat := printf "%s.grants[%d]" $at $gi -}}
@@ -234,11 +237,181 @@ worker's own: 60s lease, 20s heartbeat.
 {{- if ge $heartbeatSeconds $ttlSeconds -}}
 {{- fail (printf "%s heartbeatInterval %s must be less than claimLeaseTTL %s" $at $heartbeat $ttl) -}}
 {{- end -}}
+{{- $config := default (dict) $activation.config -}}
+{{- if hasKey $config "max_retry_after_seconds" -}}
+{{- $raw := index $config "max_retry_after_seconds" -}}
+{{- $retry := 0.0 -}}
+{{- if kindIs "string" $raw -}}
+{{- if not (regexMatch "^[0-9]+(\\.[0-9]+)?$" (toString $raw)) -}}
+{{- fail (printf "%s.config.max_retry_after_seconds %q must be a positive number" $at (toString $raw)) -}}
+{{- end -}}
+{{- $retry = float64 $raw -}}
+{{- else if or (kindIs "float64" $raw) (kindIs "int64" $raw) (kindIs "int" $raw) -}}
+{{- $retry = float64 $raw -}}
+{{- else -}}
+{{- fail (printf "%s.config.max_retry_after_seconds must be a positive number" $at) -}}
+{{- end -}}
+{{- if le $retry 0.0 -}}
+{{- fail (printf "%s.config.max_retry_after_seconds must be a positive number (> 0)" $at) -}}
+{{- end -}}
+{{- if le (float64 $ttlSeconds) $retry -}}
+{{- fail (printf "%s claimLeaseTTL %s (%d seconds) must be strictly greater than config.max_retry_after_seconds %v" $at $ttl $ttlSeconds $retry) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Credential-named extraEnv entries must use secretKeyRef; token-shaped values fail closed. */}}
+{{- define "eshu.validate.componentActivationExtraEnv" -}}
+{{- $at := .at -}}
+{{- range $i, $entry := default (list) .activation.extraEnv -}}
+{{- $name := toString (default "" $entry.name) -}}
+{{- $eat := printf "%s.extraEnv[%d]" $at $i -}}
+{{- if regexMatch "(?i)(password|passwd|secret|token|api[-_]?key|credential|private[-_]?key|authorization|bearer)" $name -}}
+{{- $skr := default (dict) (default (dict) $entry.valueFrom).secretKeyRef -}}
+{{- if or (hasKey $entry "value") (eq (trim (toString (default "" $skr.name))) "") (eq (trim (toString (default "" $skr.key))) "") -}}
+{{- fail (printf "%s (%s) looks like a credential and must use valueFrom.secretKeyRef" $eat $name) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $entry "value" -}}
+{{- if regexMatch (include "eshu.validate.componentActivationTokenPattern" $) (trim (toString $entry.value)) -}}
+{{- fail (printf "%s (%s) holds a credential-shaped value; pass secrets through extraEnv secretKeyRef" $eat $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Literal env maps render onto the worker; they cannot carry secretKeyRef. */}}
+{{- define "eshu.validate.componentActivationEnvMap" -}}
+{{- $at := .at -}}
+{{- range $key, $value := default (dict) .env -}}
+{{- $name := toString $key -}}
+{{- $val := trim (toString $value) -}}
+{{- if regexMatch "(?i)(password|passwd|secret|token|api[-_]?key|credential|private[-_]?key|authorization|bearer)" $name -}}
+{{- fail (printf "%s (%s) looks like a credential; pass secrets through extraEnv secretKeyRef" $at $name) -}}
+{{- end -}}
+{{- if regexMatch (include "eshu.validate.componentActivationTokenPattern" $) $val -}}
+{{- fail (printf "%s (%s) holds a credential-shaped value; pass secrets through extraEnv secretKeyRef" $at $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.sha256Digest" -}}
+{{- $digest := toString . -}}
+{{- if not (and (regexMatch "\\Asha256:[a-f0-9]{64}\\z" $digest) (not (contains "\n" $digest)) (not (contains "\r" $digest))) -}}
+{{- fail (printf "collector pack digest %q must match sha256:[a-f0-9]{64}" $digest) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.collectorPackCleanPath" -}}
+{{- $raw := trim (toString .) -}}
+{{- if ne $raw "" -}}{{- clean $raw -}}{{- end -}}
+{{- end -}}
+
+{{- define "eshu.validate.componentActivationCollectorPack" -}}
+{{- $at := .at -}}
+{{- $activation := .activation -}}
+{{- $process := default (dict) $activation.process -}}
+{{- $config := default (dict) $activation.config -}}
+{{- $packPath := "" -}}
+{{- $digest := "" -}}
+{{/* Resolve in the worker container's Kubernetes env order: later sources
+override earlier ones. componentExtensionCollector.env, activation.env,
+activation.extraEnv, top-level values env, process.env, then process.args. */}}
+{{- range $maps := list (default (dict) .root.Values.componentExtensionCollector.env) (default (dict) $activation.env) -}}
+{{- range $key, $value := $maps -}}
+{{- if eq (toString $key) "ESHU_COLLECTOR_PACK_PATH" -}}{{- $packPath = toString $value -}}{{- end -}}
+{{- if eq (toString $key) "ESHU_COLLECTOR_PACK_DIGEST" -}}
+{{- $digest = toString $value -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $i, $entry := default (list) $activation.extraEnv -}}
+{{- $name := toString (default "" $entry.name) -}}
+{{- if eq $name "ESHU_COLLECTOR_PACK_PATH" -}}
+{{- if or (hasKey $entry "valueFrom") (not (hasKey $entry "value")) -}}
+{{- fail (printf "%s.extraEnv[%d] (%s) is non-secret configuration and must be a literal value so Helm can verify symlink-safe collector pack mounts" $at $i $name) -}}
+{{- end -}}
+{{- $packPath = toString $entry.value -}}
+{{- end -}}
+{{- if eq $name "ESHU_COLLECTOR_PACK_DIGEST" -}}
+{{- if or (hasKey $entry "valueFrom") (not (hasKey $entry "value")) -}}
+{{- fail (printf "%s.extraEnv[%d] (%s) must be a literal sha256:<64 hex> value so Helm can validate the digest pin at render time" $at $i $name) -}}
+{{- end -}}
+{{- $digest = toString $entry.value -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $key, $value := default (dict) .root.Values.env -}}
+{{- if eq (toString $key) "ESHU_COLLECTOR_PACK_PATH" -}}{{- $packPath = toString $value -}}{{- end -}}
+{{- if eq (toString $key) "ESHU_COLLECTOR_PACK_DIGEST" -}}
+{{- $digest = toString $value -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $env := default (list) $process.env -}}
+{{- $text := toString $env -}}
+{{- if hasPrefix "ESHU_COLLECTOR_PACK_PATH=" $text -}}{{- $packPath = trimPrefix "ESHU_COLLECTOR_PACK_PATH=" $text -}}{{- end -}}
+{{- if hasPrefix "ESHU_COLLECTOR_PACK_DIGEST=" $text -}}
+{{- $digest = trimPrefix "ESHU_COLLECTOR_PACK_DIGEST=" $text -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $args := default (list) $process.args -}}
+{{- range $i, $arg := $args -}}
+{{- $a := toString $arg -}}
+{{- if or (eq $a "--pack") (eq $a "-pack") -}}
+{{- $next := add1 $i -}}
+{{- if lt $next (len $args) -}}{{- $packPath = toString (index $args $next) -}}{{- end -}}
+{{- else if hasPrefix "--pack=" $a -}}{{- $packPath = trimPrefix "--pack=" $a -}}
+{{- else if hasPrefix "-pack=" $a -}}{{- $packPath = trimPrefix "-pack=" $a -}}
+{{- else if or (eq $a "--pack-digest") (eq $a "-pack-digest") -}}
+{{- $next := add1 $i -}}
+{{- if lt $next (len $args) -}}
+{{- $digest = toString (index $args $next) -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- else if hasPrefix "--pack-digest=" $a -}}
+{{- $digest = trimPrefix "--pack-digest=" $a -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- else if hasPrefix "-pack-digest=" $a -}}
+{{- $digest = trimPrefix "-pack-digest=" $a -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $config "pack_digest" -}}
+{{- $digest = toString (index $config "pack_digest") -}}
+{{- if ne $digest "" -}}{{- include "eshu.validate.sha256Digest" $digest -}}{{- end -}}
+{{- end -}}
+{{- $packPath = include "eshu.validate.collectorPackCleanPath" $packPath -}}
+{{- if ne $packPath "" -}}
+{{- $pack := trimSuffix "/" $packPath -}}
+{{- $secretVols := dict -}}
+{{- range $vol := default (list) $activation.extraVolumes -}}
+{{- if or (hasKey $vol "configMap") (hasKey $vol "secret") (hasKey $vol "projected") -}}{{- $_ := set $secretVols (toString $vol.name) true -}}{{- end -}}
+{{- end -}}
+{{- range $mount := default (list) $activation.extraVolumeMounts -}}
+{{- if hasKey $secretVols (toString (default "" $mount.name)) -}}
+{{- $mountPath := trimSuffix "/" (include "eshu.validate.collectorPackCleanPath" (default "" $mount.mountPath)) -}}
+{{- $subPath := toString (default "" $mount.subPath) -}}
+{{- $covers := or (eq $mountPath $pack) (hasPrefix (printf "%s/" $mountPath) $pack) -}}
+{{- if and $covers (eq $subPath "") -}}
+{{- fail (printf "%s ConfigMap/Secret mount %q covers collector pack path %q without subPath; kubelet ..data symlinks fail openat(O_NOFOLLOW). Stage the pack with seed.Install or mount the ConfigMap file with subPath and a sha256 pack_digest pin" $at $mountPath $packPath) -}}
+{{- end -}}
+{{- if and $covers (ne $subPath "") (eq $digest "") -}}
+{{- fail (printf "%s ConfigMap/Secret subPath mount of collector pack %q requires a sha256 pack_digest pin via ESHU_COLLECTOR_PACK_DIGEST, --pack-digest, or config.pack_digest" $at $packPath) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{/* Validates the activations list as a whole when it is non-empty. */}}
 {{- define "eshu.validate.componentActivations" -}}
 {{- $activations := default (list) .Values.componentExtensionCollector.activations -}}
+{{- if .Values.componentExtensionCollector.enabled -}}
+{{- include "eshu.validate.componentActivationEnvMap" (dict "at" "componentExtensionCollector.env" "env" .Values.componentExtensionCollector.env) -}}
+{{- end -}}
 {{- if and (gt (len $activations) 0) .Values.componentExtensionCollector.enabled -}}
 {{- if .Values.componentExtensionCollector.instanceId -}}
 {{- fail "componentExtensionCollector.instanceId cannot be set together with componentExtensionCollector.activations; each activation carries its own instanceId" -}}

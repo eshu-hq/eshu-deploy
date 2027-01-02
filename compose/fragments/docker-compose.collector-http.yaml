@@ -1,0 +1,346 @@
+# Opt-in Docker Compose overlay that seeds eshu-collector-http, stages a
+# regular non-symlink collector-pack/v1 file into a named volume mounted
+# read-only on the component-extension worker, and reconciles the activation
+# into $ESHU_COMPONENT_HOME/registry.json before the worker starts.
+#
+# The published collector image is distroless (no shell). Seed uses that
+# digest-pinned image; staging and reconcile use the core Eshu image, which
+# has /bin/sh. Docker Compose command: ["seed", ...] is correct here: it
+# passes args to the image ENTRYPOINT ["/eshu-collector-http"].
+# The staging script rejects a relative path, a symlink pack file, a symlink
+# ancestor, and a symlink destination (the collector opens the pack with
+# openat(O_NOFOLLOW)) and copies a regular file. When
+# ESHU_COLLECTOR_PACK_DIGEST is set, staging fail-closes unless the pin
+# matches sha256:<64 lowercase hex> with no newline or whitespace.
+# eshu-collector-http enforces the canonical collectorpack.Pack.Digest()
+# (SHA-256 of normalized pack JSON, not raw YAML bytes) in constant time
+# on load.
+#
+# Usage:
+#   ESHU_COLLECTOR_PACK_HOST_DIR=/path/to/pack-dir \
+#     docker compose \
+#       -f compose/docker-compose.yaml \
+#       -f compose/fragments/docker-compose.collector-http.yaml \
+#       --profile component-extension-collector \
+#       up -d
+
+services:
+  collector-http-seed:
+    profiles:
+      - component-extension-collector
+    image: ghcr.io/eshu-hq/eshu-collector-http@sha256:a93ca0d1043a0033d811e68a3b709bdd30877f4e41f6ce13cd283dec0ad52f7f
+    user: "0:0"
+    restart: "no"
+    command: ["seed", "--dest", "/data/.eshu/components/runtime/collector-http", "--image-ref", "ghcr.io/eshu-hq/eshu-collector-http@sha256:a93ca0d1043a0033d811e68a3b709bdd30877f4e41f6ce13cd283dec0ad52f7f"]
+    volumes:
+      - type: volume
+        source: eshu_data
+        target: /data
+        volume:
+          nocopy: true
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+
+  collector-http-stage:
+    profiles:
+      - component-extension-collector
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
+    user: "0:0"
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      COLLECTOR_PACK_SOURCE: /src-collector-pack/pack.yaml
+      COLLECTOR_PACK_TARGET_DIR: /staged-collector-pack
+      ESHU_COLLECTOR_PACK_DIGEST: ${ESHU_COLLECTOR_PACK_DIGEST:-}
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        src="$${COLLECTOR_PACK_SOURCE}"
+        dst_dir="$${COLLECTOR_PACK_TARGET_DIR}"
+        check_no_symlink_path() (
+          path="$$1"
+          case "$${path}" in
+            /*) ;;
+            *)
+              printf '[collector-http-stage] refusing relative path %s (openat(O_NOFOLLOW))\n' "$${path}" >&2
+              exit 1
+              ;;
+          esac
+          while [ "$${path}" != "/" ]; do
+            case "$${path}" in
+              */) path="$${path%/}" ;;
+              *) break ;;
+            esac
+          done
+          while [ -n "$${path}" ] && [ "$${path}" != "/" ]; do
+            if ! test ! -L "$${path}"; then
+              printf '[collector-http-stage] refusing symlink %s (openat(O_NOFOLLOW))\n' "$${path}" >&2
+              exit 1
+            fi
+            parent="$${path%/*}"
+            [ "$${parent}" = "$${path}" ] && break
+            [ -n "$${parent}" ] || parent="/"
+            path="$${parent}"
+          done
+        )
+        check_no_symlink_path "$${src}"
+        check_no_symlink_path "$${dst_dir}"
+        if [ -e "$${dst_dir}/pack.yaml" ] || [ -L "$${dst_dir}/pack.yaml" ]; then
+          check_no_symlink_path "$${dst_dir}/pack.yaml"
+        fi
+        if [ ! -f "$${src}" ] || ! test ! -L "$${src}" || [ ! -s "$${src}" ]; then
+          printf '[collector-http-stage] missing, empty, symlink, or non-regular pack file %s\n' "$${src}" >&2
+          exit 1
+        fi
+        # Canonical collectorpack.Pack.Digest() is SHA-256 of normalized pack
+        # JSON, not sha256sum of pack.yaml. eshu-collector-http enforces that
+        # digest in constant time on load. Staging only fail-closes a malformed
+        # ESHU_COLLECTOR_PACK_DIGEST pin.
+        if [ -n "$${ESHU_COLLECTOR_PACK_DIGEST:-}" ]; then
+          digest="$${ESHU_COLLECTOR_PACK_DIGEST}"
+          digest_ok=""
+          nl="$$(printf '\nx')"
+          nl="$${nl%x}"
+          case "$${digest}" in
+            *"$${nl}"*) ;;
+            *[[:space:]]*) ;;
+            sha256:*)
+              hex="$${digest#sha256:}"
+              leftover="$$(printf '%sx' "$${hex}" | tr -d '0123456789abcdef')"
+              hexlen="$$(printf '%s' "$${hex}" | wc -c | tr -d ' ')"
+              if [ "$${leftover}" = "x" ] && [ "$${hexlen}" = "64" ]; then
+                digest_ok=1
+              fi
+              ;;
+          esac
+          if [ -z "$${digest_ok}" ]; then
+            printf '[collector-http-stage] ESHU_COLLECTOR_PACK_DIGEST must match sha256:<64 lowercase hex>\n' >&2
+            exit 1
+          fi
+        fi
+        mkdir -p "$${dst_dir}"
+        chmod 0755 "$${dst_dir}"
+        rm -f "$${dst_dir}/pack.yaml"
+        cat "$${src}" > "$${dst_dir}/pack.yaml"
+        chmod 0444 "$${dst_dir}/pack.yaml"
+    volumes:
+      - ${ESHU_COLLECTOR_PACK_HOST_DIR:?set ESHU_COLLECTOR_PACK_HOST_DIR to a directory containing pack.yaml}:/src-collector-pack:ro
+      - eshu_collector_http_pack:/staged-collector-pack
+
+  collector-http-reconcile:
+    profiles:
+      - component-extension-collector
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
+    user: "0:0"
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      ESHU_COMPONENT_HOME: /data/.eshu/components
+      COMPONENT_ID: dev.eshu.collector.http
+      COMPONENT_VERSION: ${ESHU_COLLECTOR_HTTP_COMPONENT_VERSION:-0.1.0}
+      INSTANCE_ID: ${ESHU_COMPONENT_COLLECTOR_INSTANCE_ID:-collector-http}
+      MODE: scheduled
+      CONFIG_PATH: /data/.eshu/components/activations/collector-http.yaml
+      ALLOW_IDS: ${ESHU_COMPONENT_ALLOW_IDS:-dev.eshu.collector.http}
+      ALLOW_PUBLISHERS: ${ESHU_COMPONENT_ALLOW_PUBLISHERS:-eshu-hq}
+      ESHU_COLLECTOR_PACK_DIGEST: ${ESHU_COLLECTOR_PACK_DIGEST:-}
+      ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS: ${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS:-}
+      ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}
+    volumes:
+      - type: volume
+        source: eshu_data
+        target: /data
+        volume:
+          nocopy: true
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        home="$${ESHU_COMPONENT_HOME:?ESHU_COMPONENT_HOME must be set}"
+        runtime="$${home}/runtime/collector-http"
+        if [ ! -x "$${runtime}/collector" ] || [ ! -s "$${runtime}/manifest.yaml" ]; then
+          printf '[collector-http-reconcile] seed image did not write %s/collector and %s/manifest.yaml\n' "$${runtime}" "$${runtime}" >&2
+          exit 1
+        fi
+        eshu_cli="eshu-admin"
+        if ! command -v "$${eshu_cli}" >/dev/null 2>&1; then
+          eshu_cli="eshu"
+        fi
+        retry_raw="$${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS:-}"
+        max_retry_after_seconds=""
+        if [ -n "$${retry_raw}" ]; then
+          leftover="$$(printf '%sx' "$${retry_raw}" | tr -d '0123456789')"
+          if [ "$${leftover}" != "x" ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS must be a positive integer\n' >&2
+            exit 1
+          fi
+          while [ "$${retry_raw}" != "$${retry_raw#0}" ]; do
+            retry_raw="$${retry_raw#0}"
+          done
+          if [ "$${#retry_raw}" -gt 9 ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS exceeds supported range\n' >&2
+            exit 1
+          fi
+          if [ -z "$${retry_raw}" ] || [ "$${retry_raw}" -le 0 ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS must be a positive integer > 0\n' >&2
+            exit 1
+          fi
+          max_retry_after_seconds="$${retry_raw}"
+        fi
+        parse_duration_seconds() {
+          duration_rest="$$1"
+          duration_total=0
+          if [ -z "$${duration_rest}" ]; then
+            return 1
+          fi
+          while [ -n "$${duration_rest}" ]; do
+            duration_digits="$${duration_rest%%[!0-9]*}"
+            if [ -z "$${duration_digits}" ]; then
+              return 1
+            fi
+            duration_rest="$${duration_rest#"$${duration_digits}"}"
+            while [ "$${duration_digits}" != "$${duration_digits#0}" ]; do
+              duration_digits="$${duration_digits#0}"
+            done
+            if [ -z "$${duration_digits}" ]; then
+              duration_digits=0
+            fi
+            if [ "$${#duration_digits}" -gt 9 ]; then
+              return 1
+            fi
+            case "$${duration_rest}" in
+              h*) duration_total=$$((duration_total + duration_digits * 3600)); duration_rest="$${duration_rest#h}" ;;
+              m*) duration_total=$$((duration_total + duration_digits * 60)); duration_rest="$${duration_rest#m}" ;;
+              s*) duration_total=$$((duration_total + duration_digits)); duration_rest="$${duration_rest#s}" ;;
+              *) return 1 ;;
+            esac
+          done
+          printf '%s' "$${duration_total}"
+        }
+        ttl_raw="$${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}"
+        if ! ttl_seconds="$$(parse_duration_seconds "$${ttl_raw}")"; then
+          printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s must be a positive duration written with h, m and s\n' "$${ttl_raw}" >&2
+          exit 1
+        fi
+        case "$${ttl_seconds}" in
+          ''|*[!0-9]*)
+            printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s must be a positive duration\n' "$${ttl_raw}" >&2
+            exit 1
+            ;;
+        esac
+        if [ "$${ttl_seconds}" -le 0 ]; then
+          printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s must be a positive duration\n' "$${ttl_raw}" >&2
+          exit 1
+        fi
+        if [ -n "$${max_retry_after_seconds}" ] && [ "$${max_retry_after_seconds}" -ge "$${ttl_seconds}" ]; then
+          printf '[collector-http-reconcile] ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL %s (%ss) must be strictly greater than ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS %s\n' "$${ttl_raw}" "$${ttl_seconds}" "$${max_retry_after_seconds}" >&2
+          exit 1
+        fi
+        if [ -n "$${ESHU_COLLECTOR_PACK_DIGEST:-}" ]; then
+          digest="$${ESHU_COLLECTOR_PACK_DIGEST}"
+          digest_ok=""
+          nl="$$(printf '\nx')"
+          nl="$${nl%x}"
+          case "$${digest}" in
+            *"$${nl}"*) ;;
+            *[[:space:]]*) ;;
+            sha256:*)
+              hex="$${digest#sha256:}"
+              leftover="$$(printf '%sx' "$${hex}" | tr -d '0123456789abcdef')"
+              hexlen="$$(printf '%s' "$${hex}" | wc -c | tr -d ' ')"
+              if [ "$${leftover}" = "x" ] && [ "$${hexlen}" = "64" ]; then
+                digest_ok=1
+              fi
+              ;;
+          esac
+          if [ -z "$${digest_ok}" ]; then
+            printf '[collector-http-reconcile] ESHU_COLLECTOR_PACK_DIGEST must match sha256:<64 lowercase hex>\n' >&2
+            exit 1
+          fi
+        fi
+        mkdir -p "$$(dirname "$${CONFIG_PATH:?CONFIG_PATH must be set}")"
+        {
+          printf '%s\n' "host:"
+          printf '%s\n' "  scope:"
+          printf '%s\n' "    id: \"http:local\""
+          printf '%s\n' "    kind: http_api"
+          printf '%s\n' "  sourceSystem: http"
+          printf '%s\n' "process:"
+          printf '%s\n' "  command: $${runtime}/collector"
+          printf '%s\n' "  args: [\"--sdk-stdio\"]"
+          printf '%s\n' "config:"
+          printf '%s\n' "  api_token_env: ESHU_COLLECTOR_HTTP_API_TOKEN"
+          if [ -n "$${ESHU_COLLECTOR_PACK_DIGEST:-}" ]; then
+            printf '  pack_digest: %s\n' "$${ESHU_COLLECTOR_PACK_DIGEST}"
+          fi
+          if [ -n "$${max_retry_after_seconds}" ]; then
+            printf '  max_retry_after_seconds: %s\n' "$${max_retry_after_seconds}"
+          fi
+        } > "$${CONFIG_PATH}"
+        for kind in incident_routing.observed_pagerduty_service incident_routing.observed_pagerduty_integration; do
+          "$${eshu_cli}" component grant "$${COMPONENT_ID}" \
+            --component-home "$${home}" \
+            --version "$${COMPONENT_VERSION}" \
+            --kind "$${kind}" \
+            --schema-version 1.0.0 \
+            --scope http \
+            --expires-in 720h
+        done
+        "$${eshu_cli}" component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
+        status=0
+        out="$$("$${eshu_cli}" component enable "$${COMPONENT_ID}" --component-home "$${home}" --instance "$${INSTANCE_ID}" --mode "$${MODE}" --claims --config "$${CONFIG_PATH}" 2>&1)" || status=$$?
+        printf '%s\n' "$${out}"
+        if [ "$${status}" -ne 0 ]; then
+          case "$${out}" in
+            *"activation \"$${INSTANCE_ID}\" is already enabled for component \"$${COMPONENT_ID}\""*)
+              printf 'activation %s already enabled; continuing\n' "$${INSTANCE_ID}"
+              ;;
+            *) exit "$${status}" ;;
+          esac
+        fi
+        chown -R 10001:10001 "$${home}"
+    depends_on:
+      collector-http-seed:
+        condition: service_completed_successfully
+      collector-http-stage:
+        condition: service_completed_successfully
+
+  component-extension-collector:
+    environment:
+      ESHU_COMPONENT_HOME: /data/.eshu/components
+      ESHU_COMPONENT_TRUST_MODE: allowlist
+      ESHU_COMPONENT_ALLOW_IDS: ${ESHU_COMPONENT_ALLOW_IDS:-dev.eshu.collector.http}
+      ESHU_COMPONENT_ALLOW_PUBLISHERS: ${ESHU_COMPONENT_ALLOW_PUBLISHERS:-eshu-hq}
+      ESHU_COMPONENT_COLLECTOR_INSTANCE_ID: ${ESHU_COMPONENT_COLLECTOR_INSTANCE_ID:-collector-http}
+      ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL: ${ESHU_COMPONENT_COLLECTOR_CLAIM_LEASE_TTL:-5m}
+      ESHU_COMPONENT_COLLECTOR_SCOPE_KIND: ${ESHU_COMPONENT_COLLECTOR_SCOPE_KIND:-http_api}
+      ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL: ${ESHU_COMPONENT_COLLECTOR_HEARTBEAT_INTERVAL:-30s}
+      ESHU_COLLECTOR_PACK_PATH: ${ESHU_COLLECTOR_PACK_PATH:-/etc/eshu/collector-packs/pack.yaml}
+      ESHU_COLLECTOR_PACK_DIGEST: ${ESHU_COLLECTOR_PACK_DIGEST:-}
+      ESHU_COLLECTOR_HTTP_API_TOKEN: ${ESHU_COLLECTOR_HTTP_API_TOKEN:-}
+    volumes:
+      - type: volume
+        source: eshu_data
+        target: /data
+        volume:
+          nocopy: true
+      - type: volume
+        source: eshu_collector_http_pack
+        target: /etc/eshu/collector-packs
+        read_only: true
+    depends_on:
+      collector-http-seed:
+        condition: service_completed_successfully
+      collector-http-stage:
+        condition: service_completed_successfully
+      collector-http-reconcile:
+        condition: service_completed_successfully
+
+volumes:
+  eshu_collector_http_pack:
