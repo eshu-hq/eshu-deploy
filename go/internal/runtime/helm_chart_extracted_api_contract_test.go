@@ -44,8 +44,8 @@ func TestHelmDefaultCoreImageTagHasNoLeadingV(t *testing.T) {
 
 	manifests := renderHelmChart(t)
 	ingesterContainer := requireHelmContainer(t, requireHelmManifest(t, manifests, "StatefulSet", "eshu"), "ingester")
-	if got := helmString(ingesterContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.1" {
-		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.1.1", got)
+	if got := helmString(ingesterContainer["image"]); got != "ghcr.io/eshu-hq/eshu:0.1.2" {
+		t.Fatalf("default core image = %q, want ghcr.io/eshu-hq/eshu:0.1.2", got)
 	}
 	output := renderHelmChartFailure(t, "--set-string", "image.tag=v0.0.3-pre-release-18")
 	if !strings.Contains(output, "schema") {
@@ -97,8 +97,8 @@ func TestHelmExtractedApiImage(t *testing.T) {
 
 	const (
 		repository    = "ghcr.io/eshu-hq/eshu-api"
-		tag           = "0.7.0"
-		defaultDigest = "sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1"
+		tag           = "0.8.0"
+		defaultDigest = "sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1"
 	)
 	digest := "sha256:" + strings.Repeat("a", 64)
 
@@ -182,7 +182,7 @@ func TestHelmExtractedApiSchemaRejects(t *testing.T) {
 func TestHelmMCPServerImageFallbackAndPin(t *testing.T) {
 	t.Parallel()
 
-	const defaultPin = "ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04"
+	const defaultPin = "ghcr.io/eshu-hq/eshu-mcp:0.4.0@sha256:df22197c73e3062da876ecf1ed8a49f0bcda326a98ecc204c419179d9d3ed975"
 	deployment := requireHelmManifest(t, renderHelmChart(t), "Deployment", "eshu-mcp-server")
 	container := requireHelmContainer(t, deployment, "mcp-server")
 	if got := container["image"]; got != defaultPin {

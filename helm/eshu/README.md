@@ -11,7 +11,7 @@ chart `0.6.0`).
 
 ## Chart Surface
 
-- `Chart.yaml` — chart metadata (`version: 0.6.2`, `appVersion: "0.1.1"`).
+- `Chart.yaml` — chart metadata (`version: 0.6.3`, `appVersion: "0.1.2"`).
 - `values.yaml` — defaults for core `v0.1.1+`, air-gap `imagePullSecrets` and
   `image.digest` pins, hardened `serviceAccount.automountServiceAccountToken: false`,
   opt-in `autoscaling/v2` HPAs, and optional satellites.
@@ -23,7 +23,7 @@ chart `0.6.0`).
   rejection, retired monolith collectors, auth DEK, drain floors, HPA bounds,
   exposure, and claim-driven collector contracts).
 
-## Key Invariants (Chart `0.6.2` / Core `0.1.1`)
+## Key Invariants (Chart `0.6.3` / Core `0.1.2`)
 
 - **Core `v0.1.1` lockstep:** `extractedApi.enabled=true` deploys standalone
   `ghcr.io/eshu-hq/eshu-api` (`/eshu-api`) for `/api/*` and auth/session
@@ -58,7 +58,7 @@ chart `0.6.0`).
   `emptyDir` volumes across all `resolutionEngine` Deployments (single,
   per-lane, and maintenance), satisfying `eshu-reducer`'s `os.OpenRoot`
   non-symlink requirement (`ESHU_RULE_PACK_DIR` requires a core image built
-  from `eshu` `main` after `0.1.1`; `ESHU_REDUCER_PLUGINS_DIR` is gated staging
+  from `eshu` `0.1.2+`; `ESHU_REDUCER_PLUGINS_DIR` is gated staging
   ahead of core's Tier-3 `reducer/extensionhost` runtime wiring). See
   `helm/eshu/ci/rule-packs.values.yaml`.
 

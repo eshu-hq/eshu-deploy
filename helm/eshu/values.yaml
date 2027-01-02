@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/eshu-hq/eshu
-  tag: "0.1.1"
+  tag: "0.1.2"
   # Optional immutable digest pin (sha256:<64 hex>). When set, core workloads
   # render <repository>@<digest> instead of <repository>:<tag>. When empty,
   # templates fall back to image.tag (or Chart.appVersion when tag is empty).
@@ -297,10 +297,10 @@ mcpServer:
     targetMemoryUtilizationPercentage: null
     behavior: {}
   # Standalone eshu-mcp satellite image (entrypoint /eshu-mcp, distroless).
-  # Default pins the published multi-arch v0.3.2 release by digest for core
+  # Default pins the published multi-arch v0.4.0 release by digest for core
   # v0.1.1+ (the monolith `eshu` CLI was retired in eshu-hq/eshu#13520).
   # Clear to "" only when pinning a legacy pre-0.1.1 monolith core image.
-  image: "ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b1239748e86e6d983e26b0bca1feb9f04e6100c55e6569d1eec9b500d04"
+  image: "ghcr.io/eshu-hq/eshu-mcp:0.4.0@sha256:df22197c73e3062da876ecf1ed8a49f0bcda326a98ecc204c419179d9d3ed975"
   # Core read-API origin for /eshu-mcp --core-base-url. When empty and
   # extractedApi.enabled=true, templates automatically wire
   # http://<release>-extracted-api:<extractedApi.port>. When empty and
@@ -393,10 +393,10 @@ extractedApi:
     annotations: {}
   image:
     repository: ghcr.io/eshu-hq/eshu-api
-    tag: "0.7.0"
+    tag: "0.8.0"
     # Digest pin (sha256:<64 hex>). Appended as @digest when set; the
-    # default below pins the published eshu-api 0.7.0 release image.
-    digest: "sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1"
+    # default below pins the published eshu-api 0.8.0 release image.
+    digest: "sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1"
   # Enable unified auth (ESHU_API_UNIFIED_AUTH=true). Requires the authWrite
   # Postgres pool (ESHU_API_AUTH_WRITE_DSN; audit appends ride authWrite or the
   # optional auditWrite pool) plus an enforcement source (ESHU_API_KEY,

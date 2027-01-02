@@ -13,7 +13,7 @@ Canonical operator reference for `helm/eshu`. The chart source of truth is
 | Value | Default | Purpose |
 | --- | --- | --- |
 | `image.repository` | `ghcr.io/eshu-hq/eshu` | Core Eshu image for ingester, reducer, schema bootstrap, and component-extension hosts. |
-| `image.tag` | `"0.1.1"` | Semver tag without leading `v` (schema-enforced). Falls back to `Chart.appVersion` when empty. |
+| `image.tag` | `"0.1.2"` | Semver tag without leading `v` (schema-enforced). Falls back to `Chart.appVersion` when empty. |
 | `image.digest` | `""` | Optional `sha256:<64 hex>` pin. When set, core workloads render `<repository>@<digest>` instead of `<repository>:<tag>`. |
 | `image.pullPolicy` | `IfNotPresent` | Pull policy shared across core containers and jobs. |
 | `imagePullSecrets` | `[]` | Global `LocalObjectReference` list (`[{ name: regcred }]`) applied to every chart workload PodSpec (Deployments, StatefulSet, Jobs). |
@@ -154,7 +154,7 @@ core image.
 | `api.enabled` | `false` | Retired legacy `Deployment/<release>-api`. Keep `false` on `v0.1.1+`. |
 | `api.commitListener.*` | `enabled: false`, port `8089` | Optional `:8089` `CommitClaimFacts` intake. On `v0.1.1+` (`api.enabled=false`), wired onto `StatefulSet/<release>` (`eshu-ingester`) with `Service/<release>-api-commit` and `NetworkPolicy` port `8089`. |
 | `mcpServer.enabled` | `true` | Renders `Deployment/<release>-mcp-server` and Service on port `8080`. |
-| `mcpServer.image` / `coreBaseURL` | `ghcr.io/eshu-hq/eshu-mcp:0.3.2@sha256:e1583b...` / `""` | Runs standalone `/eshu-mcp --core-base-url`. When `coreBaseURL` is empty and `extractedApi.enabled=true`, auto-wires `http://<release>-extracted-api:<extractedApi.port>`; fails closed when both are unset/disabled. |
+| `mcpServer.image` / `coreBaseURL` | `ghcr.io/eshu-hq/eshu-mcp:0.4.0@sha256:df2219...` / `""` | Runs standalone `/eshu-mcp --core-base-url`. When `coreBaseURL` is empty and `extractedApi.enabled=true`, auto-wires `http://<release>-extracted-api:<extractedApi.port>`; fails closed when both are unset/disabled. |
 
 ## Ingester and Resolution Engine
 
@@ -166,7 +166,7 @@ core image.
 | `resolutionEngine.enabled` / `replicas` | `true` / `1` | Runs `/usr/local/bin/eshu-reducer`. Setting `ESHU_GENERATION_RETENTION_ENABLED=false` fails render. |
 | `resolutionEngine.lanes` / `maintenance.enabled` | `[]` / `false` | 4+1 topology: non-empty disjoint worker lanes plus singleton `eshu-resolution-engine-maintenance` (`ESHU_REDUCER_WORKERS=0`, `replicas <= 1`). See `helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml`. |
 | `resolutionEngine.producerActivationConsumerEnabled` | `false` | Typed toggle for `ESHU_PRODUCER_ACTIVATION_CONSUMER_ENABLED` (raw env overrides fail closed). |
-| `resolutionEngine.rulePacks.*` | `enabled: false`, `mountPath: /etc/eshu/rule-packs` | Opt-in digest-pinned external `correlation-pack/v1` rule packs staged as regular non-symlink files via initContainers into a read-only `emptyDir` mounted at `ESHU_RULE_PACK_DIR` across single, per-lane, and maintenance Deployments (requires core builds from `eshu` `main` after `0.1.1`; appends pack domains to their assigned lane's `ESHU_REDUCER_CLAIM_DOMAINS` in 4+1 mode). Enforces `trustPolicy.allowIds`/`allowPublishers`, `@sha256:` image pins, secret-free ConfigMap configs, and conflict-free `ReducerGrant` declarations. See `helm/eshu/ci/rule-packs.values.yaml`. |
+| `resolutionEngine.rulePacks.*` | `enabled: false`, `mountPath: /etc/eshu/rule-packs` | Opt-in digest-pinned external `correlation-pack/v1` rule packs staged as regular non-symlink files via initContainers into a read-only `emptyDir` mounted at `ESHU_RULE_PACK_DIR` across single, per-lane, and maintenance Deployments (requires core `0.1.2+`; appends pack domains to their assigned lane's `ESHU_REDUCER_CLAIM_DOMAINS` in 4+1 mode). Enforces `trustPolicy.allowIds`/`allowPublishers`, `@sha256:` image pins, secret-free ConfigMap configs, and conflict-free `ReducerGrant` declarations. See `helm/eshu/ci/rule-packs.values.yaml`. |
 | `resolutionEngine.plugins.*` | `enabled: false`, `mountPath: /var/lib/eshu/reducer-plugins` | Gated Tier-3 `reducer-sdk/v1alpha1` OCI plugins staged as regular non-symlink files via initContainers into a read-only `emptyDir` mounted at `ESHU_REDUCER_PLUGINS_DIR` (staging surface ahead of core `reducer/extensionhost` runtime wiring). Enforces digest-only images, `trustPolicy` allowlists, secret-free `config`/`env` (pass credentials via `extraEnv` `secretKeyRef`), and conflict-free `ReducerGrant` declarations. |
 | `ssmHostInventory.*` | `maxCaptureAge: 24h`, `maxCrossTypeSkew: 1h`, `maxPlatformObservationAge: 72h` | Typed Go durations rendered onto `extractedApi`, `mcpServer`, and all `resolutionEngine` Deployments (`maxCrossTypeSkew <= maxCaptureAge`; raw `ESHU_SSM_HOST_MAX_*` overrides fail closed). |
 | `env.*` | Neo4j + projection concurrency defaults (`ESHU_GRAPH_WRITE_MAX_IN_FLIGHT: "8"`, `ESHU_SHARED_PROJECTION_*`: `"8"`, `ESHU_CODE_CALL_PROJECTION_*`: `"8"`/`"4"`) | Global env merged before workload `env` / `extraEnv`. |

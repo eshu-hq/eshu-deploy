@@ -24,7 +24,7 @@
 
 services:
   rule-packs-stage:
-    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.2@sha256:e30141167864e7c8e7954c63ebfb6df5b3705979898582e1b92eccf4d2a35f9b}
     user: "0:0"
     restart: "no"
     healthcheck:

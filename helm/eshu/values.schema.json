@@ -1451,7 +1451,7 @@
         "autoscaling": { "$ref": "#/definitions/horizontalPodAutoscaler" },
         "image": {
           "type": "string",
-          "description": "Standalone eshu-mcp image reference (default digest-pinned ghcr.io/eshu-hq/eshu-mcp:0.3.2). Renders /eshu-mcp with --core-base-url. Clear to empty only when pinning a legacy pre-0.1.1 monolith image."
+          "description": "Standalone eshu-mcp image reference (default digest-pinned ghcr.io/eshu-hq/eshu-mcp:0.4.0). Renders /eshu-mcp with --core-base-url. Clear to empty only when pinning a legacy pre-0.1.1 monolith image."
         },
         "coreBaseURL": {
           "type": "string",
@@ -1499,7 +1499,7 @@
             "digest": {
               "type": "string",
               "pattern": "^(sha256:[a-f0-9]{64})?$",
-              "description": "Digest pin (sha256:<64 hex>), appended as @digest when set. The default pins the published eshu-api 0.7.0 release image (sha256:0c4961d840b6b0ecb55ab9213d42633df11024d66fb71c53ce705ee7b55237b1); empty means no digest pin. Any non-empty value must match the strict form, mirroring the seed.image precedent."
+              "description": "Digest pin (sha256:<64 hex>), appended as @digest when set. The default pins the published eshu-api 0.8.0 release image (sha256:e3c81381d4e2f8a4f89374657099c92d045e7a8f193f29afad0ecbff76a019b1); empty means no digest pin. Any non-empty value must match the strict form, mirroring the seed.image precedent."
             }
           }
         },
