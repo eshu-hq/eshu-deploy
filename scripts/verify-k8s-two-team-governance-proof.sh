@@ -204,16 +204,34 @@ require_eq "$(json_str "${provenance}" backend_version)" "neo4j 2026.08.1" "prov
 require_eq "$(json_str "${provenance}" backend_source_revision)" "unavailable" "official image source revision status"
 
 backend_platform="$(json_str "${provenance}" backend_platform)"
-case "${backend_platform}" in
-	linux/amd64|linux/arm64) ;;
-	*) die "live-proven Neo4j platform: got '${backend_platform}', want linux/amd64 or linux/arm64" ;;
-esac
 backend_runtime_image_id="$(json_str "${provenance}" backend_runtime_image_id)"
-[[ "${backend_runtime_image_id}" == *"neo4j@"* ]] \
-	|| die "provenance backend_runtime_image_id '${backend_runtime_image_id}' is not the expected repository"
+# Accept only the official neo4j repository. A bare *neo4j@* substring would
+# also match a lookalike such as docker-pullable://evilneo4j@sha256:...
 case "${backend_runtime_image_id}" in
-	*@"${expected_amd64_digest}"|*@"${expected_arm64_digest}"|*@"${expected_index_digest}") ;;
-	*) die "provenance backend_runtime_image_id '${backend_runtime_image_id}' matches neither the immutable Neo4j index nor a linux/amd64 or linux/arm64 digest" ;;
+	docker-pullable://neo4j@*|neo4j@*|*/neo4j@*) ;;
+	*) die "provenance backend_runtime_image_id '${backend_runtime_image_id}' is not the expected repository" ;;
+esac
+# Pair the live platform with the matching child digest or the multi-arch
+# index. Checking platform and digest independently would accept linux/arm64
+# with the amd64 child digest.
+case "${backend_platform}" in
+	linux/amd64)
+		case "${backend_runtime_image_id}" in
+			docker-pullable://neo4j@"${expected_amd64_digest}"|docker-pullable://neo4j@"${expected_index_digest}"|\
+			neo4j@"${expected_amd64_digest}"|neo4j@"${expected_index_digest}"|\
+			*/neo4j@"${expected_amd64_digest}"|*/neo4j@"${expected_index_digest}") ;;
+			*) die "provenance backend_runtime_image_id '${backend_runtime_image_id}' does not match the linux/amd64 or index digest" ;;
+		esac
+		;;
+	linux/arm64)
+		case "${backend_runtime_image_id}" in
+			docker-pullable://neo4j@"${expected_arm64_digest}"|docker-pullable://neo4j@"${expected_index_digest}"|\
+			neo4j@"${expected_arm64_digest}"|neo4j@"${expected_index_digest}"|\
+			*/neo4j@"${expected_arm64_digest}"|*/neo4j@"${expected_index_digest}") ;;
+			*) die "provenance backend_runtime_image_id '${backend_runtime_image_id}' does not match the linux/arm64 or index digest" ;;
+		esac
+		;;
+	*) die "live-proven Neo4j platform: got '${backend_platform}', want linux/amd64 or linux/arm64" ;;
 esac
 rg --quiet '"eshu_commit"[[:space:]]*:[[:space:]]*"unknown"' "${provenance}" \
 	&& die "provenance eshu_commit is unknown (capture ran outside a checkout)"
