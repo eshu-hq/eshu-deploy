@@ -1,24 +1,22 @@
 # Local binaries
 
-> **Unvalidated local runtime — use Docker Compose for now.** Eshu currently
-> uses **Neo4j** as its only validated graph backend. Running the embedded
-> workspace-local owner (`eshu graph start` and workspace-local
-> `eshu mcp start`) relies on embedded NornicDB, which is **not currently
-> validated**. Use [Docker Compose](docker-compose.md) with Neo4j for local
-> development (`compose/docker-compose.yaml` for pre-built images, or
-> `compose/docker-compose.neo4j.yml` with `ESHU_REPO_ROOT` to build from your
-> local `eshu` checkout) until NornicDB or another embedded graph backend is
-> qualified.
+> **NornicDB is retired and unsupported.** Neo4j is Eshu's only supported
+> graph backend for Helm deployments and local Docker Compose (ADR-001).
+> The embedded workspace-local owner (`eshu graph start` and workspace-local
+> `eshu mcp start`) relied on NornicDB. Use [Docker Compose](docker-compose.md)
+> with Neo4j for local graph development (`compose/docker-compose.yaml` for
+> pre-built images, or `compose/docker-compose.neo4j.yml` with
+> `ESHU_REPO_ROOT` to build from your local `eshu` checkout).
 
 Use this page when you need locally built host helper binaries (`eshu index`,
-`eshu admin`) or when you are explicitly testing or qualifying the embedded
-NornicDB workspace owner.
+`eshu admin`) from an `eshu` checkout. Those helpers talk to Compose or
+another external Neo4j and Postgres. They are not a substitute for the
+Compose graph stack.
 
-When launched, `eshu graph start` starts embedded Postgres, embedded NornicDB,
-the ingester, the reducer, and the local MCP helper under one local Eshu owner.
-It does not start the full HTTP API unless you run that separately.
+`eshu graph start` fails closed: managed local graph startup is not supported
+for Neo4j, and NornicDB is retired for local workspace runs.
 
-## Full local end-to-end
+## Install helper binaries from a checkout
 
 ```bash
 git clone https://github.com/eshu-hq/eshu.git
@@ -26,25 +24,7 @@ cd eshu
 
 ./scripts/install-local-binaries.sh
 export PATH="$(go env GOPATH)/bin:$PATH"
-
-eshu graph start --workspace-root "$PWD"
 ```
-
-Leave `eshu graph start` running while you work. It manages the workspace, starts
-embedded Postgres, starts embedded NornicDB inside the `eshu` process, launches
-`eshu-ingester`, `eshu-reducer`, and `eshu-mcp-server` from `PATH`, and prints
-progress in the terminal. Stop the local Eshu service with `Ctrl-C`, or from
-another terminal:
-
-```bash
-eshu graph stop --workspace-root "$PWD"
-```
-
-No local NornicDB install is required for this embedded path. The script builds
-the local `eshu` binary with embedded NornicDB and installs the service binaries
-that the local Eshu service needs to supervise.
-
-## Use the checkout installer
 
 Do not use `go install .../cmd/eshu@latest` as your first local setup path. That
 command installs only the `eshu` binary. It does not install
@@ -54,7 +34,7 @@ the other helper binaries that local service mode expects on `PATH`.
 Plain `go install` names binaries after the command directory, so `./cmd/api`
 becomes `api`, not `eshu-api`. Local Eshu service mode expects the
 ESHU-prefixed runtime names on `PATH`, so use the repo installer when you are
-developing Eshu or running `eshu graph start` from a checkout:
+developing Eshu:
 
 ```bash
 ./scripts/install-local-binaries.sh
@@ -89,56 +69,24 @@ eshu-ingester -v
 eshu-reducer -v
 ```
 
-The script builds only the local `eshu` binary with
-`ESHU_LOCAL_OWNER_BUILD_TAGS=nolocalllm` by default. The service binaries
-(`eshu-api`, `eshu-ingester`, `eshu-reducer`, and friends) are plain deployment
-style binaries that connect to an external graph endpoint. Set
-`ESHU_LOCAL_OWNER_BUILD_TAGS=` only when you deliberately want a plain local
-service build for explicit process-mode testing.
+The service binaries (`eshu-api`, `eshu-ingester`, `eshu-reducer`, and friends)
+are deployment-style binaries that connect to an external graph endpoint.
 
-`eshu graph start` discovers `eshu-ingester` and `eshu-reducer` through
-`PATH`, so keep that install directory on `PATH` for the shell where you start
-Eshu. `eshu mcp start` discovers `eshu-mcp-server` through `PATH` when you
-start the local MCP surface.
+## Graph backend
 
-## NornicDB runtime mode (unvalidated)
+Neo4j is the only supported graph backend for Eshu (Helm deployments and local
+Docker Compose). NornicDB is retired and unsupported. Do not set
+`ESHU_GRAPH_BACKEND=nornicdb`, and do not install or start a NornicDB process
+for Eshu.
 
-Neo4j is the only validated graph backend for Eshu today (used by both Helm
-deployments and local Docker Compose). NornicDB remains the unset runtime
-fallback for local binary installs, where `eshu graph start` uses the embedded
-library-mode runtime in the `eshu` process, but embedded NornicDB is not
-currently validated for local development.
+Start the graph with [Docker Compose](docker-compose.md). For a 60-second
+zero-Docker code graph on one local git repository, use standalone
+[`eshu-local`](https://github.com/eshu-hq/eshu-local).
 
-Use an external process only when you are explicitly testing or qualifying a
-specific NornicDB build:
+## Use MCP
 
-```bash
-ESHU_NORNICDB_RUNTIME=process \
-ESHU_NORNICDB_BINARY=/absolute/path/to/nornicdb-headless \
-eshu graph start --workspace-root /path/to/repo
-```
-
-`eshu install nornicdb --from <source>` is still available for process-mode
-testing and upgrade workflows. Bare `eshu install nornicdb` remains reserved for
-release-backed installs.
-
-## Use MCP with the local Eshu service
-
-If the local Eshu service is already running, MCP can attach to it over stdio:
-
-```bash
-eshu mcp start --workspace-root /path/to/repo
-```
-
-For a local HTTP MCP endpoint backed by the same owner, pass an HTTP transport
-and bind address:
-
-```bash
-eshu mcp start --workspace-root /path/to/repo --transport http --host 127.0.0.1 --port 8081
-```
-
-See [Local MCP](mcp-local.md) for client setup and the difference between local
-Eshu service MCP and the Compose MCP service.
+Connect assistants to the Compose MCP service. See [Local MCP](mcp-local.md)
+for client setup.
 
 ## What still needs an API
 

@@ -5,7 +5,7 @@ contentStore:
   dsn: postgresql://postgres.platform.svc.cluster.local:5432/eshu
 
 neo4j:
-  uri: bolt://nornicdb.platform.svc.cluster.local:7687
+  uri: bolt://neo4j.platform.svc.cluster.local:7687
 
 repoSync:
   source:

@@ -5,9 +5,8 @@ zero-Docker code graph on one local git repository, use standalone
 [`eshu-local`](https://github.com/eshu-hq/eshu-local) (embedded SQLite, CLI +
 stdio MCP). For the full org-scale stack on your laptop, **Docker Compose with
 Neo4j** is the supported local path for both evaluation and local Eshu
-development. Embedded NornicDB local binary mode (`eshu graph start`) is **not
-currently validated** until NornicDB or another embedded graph backend is
-qualified.
+development. NornicDB is retired and unsupported for deployment and for local
+workspace runs (ADR-001).
 
 If this is your first time with Eshu, use
 [First Successful Run](https://github.com/eshu-hq/eshu/blob/main/docs/public/getting-started/first-successful-run.md) before
@@ -30,7 +29,7 @@ demo, and remote-E2E stacks) and host helper binaries require a checkout of
 | Path | Tools | Backing services | Checkouts |
 | --- | --- | --- | --- |
 | Docker Compose (supported) | Docker with Compose | Postgres and Neo4j start as containers (published pre-built images for the default and SSO/MCP E2E stacks; source-build overlays use `ESHU_REPO_ROOT`) | A clone of this repo (plus an `eshu` checkout only for source-build, demo, or remote-E2E overlays) |
-| Local binaries (unvalidated) | Go toolchain | Embedded Postgres and embedded NornicDB inside the `eshu` process (not currently validated) | An `eshu` checkout only; `./scripts/install-local-binaries.sh` lives there |
+| Local binaries (unsupported graph path) | Go toolchain | Host helper binaries from an `eshu` checkout. NornicDB is retired and unsupported. | An `eshu` checkout only; `./scripts/install-local-binaries.sh` lives there |
 
 No satellite repository is needed for any local path.
 
@@ -39,7 +38,7 @@ No satellite repository is needed for any local path.
 | Path | Status | Start here when | Runtime shape |
 | --- | --- | --- | --- |
 | [Docker Compose](docker-compose.md) | Supported | You are evaluating Eshu, developing Eshu locally, or need the HTTP API and MCP services running together. | Containers for Neo4j, Postgres, schema migration, bootstrap indexing, API, MCP server, ingester, reducer, and projector. Use `compose/docker-compose.yaml` for published images or `compose/docker-compose.neo4j.yml` to build from a local `eshu` checkout. |
-| [Local binaries](local-binaries.md) | Unvalidated (embedded NornicDB) | You are installing host helper binaries (`eshu index`, `eshu admin`) or explicitly validating NornicDB for future embedded local work. | The local `eshu` owner process starts embedded Postgres, embedded NornicDB, the core-embedded ingester/projector (`eshu-ingester`), and `eshu-reducer` (built from `eshu-hq/eshu`, not a separate repository). Embedded NornicDB is not currently validated; use Docker Compose for local development instead. |
+| [Local binaries](local-binaries.md) | Unsupported graph path (NornicDB retired) | You are installing host helper binaries (`eshu index`, `eshu admin`) from an `eshu` checkout. | Helper binaries talk to Compose or another external Neo4j. `eshu graph start` is not a supported local graph path because NornicDB is retired. |
 
 ## Quick choice
 
@@ -51,9 +50,8 @@ No satellite repository is needed for any local path.
   changes built into the containers.
 - Use [Local MCP](mcp-local.md) to connect an assistant or editor client to the
   Compose MCP service (`http://localhost:8081/mcp` on the default stack).
-- Avoid embedded [Local binaries](local-binaries.md) (`eshu graph start`) for
-  routine local development until NornicDB or another embedded graph backend is
-  validated.
+- Do not use embedded [Local binaries](local-binaries.md) (`eshu graph start`)
+  for local graph work. NornicDB is retired and unsupported.
 
 ## Important setup difference
 
@@ -70,5 +68,5 @@ binary, not the Eshu-prefixed helper binaries on `PATH`.
 - [Run Docker Compose](docker-compose.md)
 - [Docker Compose E2E, Demo, and Profile Stacks](docker-compose-e2e-and-demo.md)
 - [Connect MCP locally](mcp-local.md)
-- [Local binaries (unvalidated embedded mode)](local-binaries.md)
+- [Local binaries (NornicDB retired)](local-binaries.md)
 - [Index repositories](https://github.com/eshu-hq/eshu/blob/main/docs/public/use/index-repositories.md)

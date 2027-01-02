@@ -2,9 +2,9 @@
 
 MCP is how most AI assistants talk to Eshu. For local development and
 evaluation, use the **Docker Compose MCP service** backed by Neo4j. The
-workspace-local embedded NornicDB owner (`eshu graph start` / workspace-local
-`eshu mcp start`) is **not currently validated** until NornicDB or another
-embedded graph backend is qualified.
+workspace-local embedded owner (`eshu graph start` / workspace-local
+`eshu mcp start`) depended on NornicDB, which is retired and unsupported
+(ADR-001).
 
 ## Use the Compose MCP service (recommended)
 
@@ -45,61 +45,21 @@ in `eshu` for copy-paste client configs and `eshu-cli` setup commands (including
 source-build `eshu/Dockerfile` transport details and hosted token/SSO
 endpoints).
 
-## Workspace-local owner (unvalidated embedded NornicDB)
+## Workspace-local owner (NornicDB retired)
 
-> **Not currently validated.** The workspace-local owner (`eshu graph start`
-> and `eshu mcp start --workspace-root`) relies on embedded NornicDB, which is
-> not currently validated. Use the Docker Compose MCP service above for local
-> development until an embedded graph backend is qualified.
+> **NornicDB is retired and unsupported.** The workspace-local owner
+> (`eshu graph start` and `eshu mcp start --workspace-root`) relied on
+> embedded NornicDB. ADR-001 retires that backend for deployment and for
+> local workspace runs. Use the Docker Compose MCP service above for local
+> graph-backed development.
 
-The commands below document the workspace-local owner mechanics for
-contributors explicitly testing or qualifying embedded storage:
+`eshu graph start` fails closed: managed local graph startup is not supported
+for Neo4j. Point graph-backed MCP clients at the Compose MCP service, or at a
+hosted Eshu deployment.
 
-```bash
-eshu graph start --workspace-root /path/to/repo
-eshu mcp start --workspace-root /path/to/repo
-```
-
-For stdio, `eshu mcp start --workspace-root` attaches to the running owner when
-one exists. If no owner is running, it starts the `local_authoritative`
-profile by default (embedded Postgres, embedded NornicDB, the reducer, and the
-ingester). To boot the lighter Postgres-only owner instead — where graph-backed
-questions return `unsupported_capability` — pass `--profile local_lightweight`
-(or set `ESHU_QUERY_PROFILE=local_lightweight`):
-
-```bash
-eshu mcp start --workspace-root /path/to/repo --profile local_lightweight
-```
-
-If an owner is already running for the workspace, `eshu mcp start` attaches to it
-and uses that owner's profile; `--profile` only applies when this command starts
-the owner.
-
-For an HTTP MCP endpoint backed by a running local service, use:
-
-```bash
-eshu mcp start --workspace-root /path/to/repo --transport http --host 127.0.0.1 --port 8081
-```
-
-The legacy `--transport sse` value is accepted as an alias for the HTTP
-transport.
-
-Local `eshu mcp start --transport http` inherits whatever credential the
-running local owner is configured with (typically none, since local dev
-usually has no `ESHU_API_KEY` set). An HTTP MCP server with no
-resolvable credential source refuses to start unless
-`ESHU_MCP_ALLOW_UNAUTHENTICATED=true` is set. When you bind a **loopback**
-host — `--host 127.0.0.1` (as shown above), `::1`, `localhost`, or the local
-owner-attached flow — the CLI sets that escape hatch for you. Binding a
-non-loopback host (for example the `--host 0.0.0.0` wildcard) does **not** get
-the default: it must configure a real credential source or set
-`ESHU_MCP_ALLOW_UNAUTHENTICATED` itself, so an accidentally exposed local
-server fails closed. An explicit `ESHU_MCP_ALLOW_UNAUTHENTICATED` in your
-environment always wins over the loopback default. The stdio path
-(`eshu mcp start --workspace-root <repo>`) keeps its process/filesystem trust
-boundary and is not gated by HTTP credential configuration. See
-[Service Runtimes](https://github.com/eshu-hq/eshu/blob/main/docs/public/deployment/service-runtimes.md#mcp-http-transport-auth-breaking-change)
-for the full deployment-facing contract.
+For a zero-Docker single-repository code graph, use standalone
+[`eshu-local`](https://github.com/eshu-hq/eshu-local) (`eshu-local mcp`) on
+embedded SQLite.
 
 ## What to ask first
 
