@@ -25,10 +25,7 @@ spec:
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "eshu.resolutionEnginePodAnnotations" . | nindent 6 }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" . }}
       {{- include "eshu.imagePullSecrets" . | nindent 6 }}
@@ -46,6 +43,7 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "eshu.resolutionEngineInitContainers" . | nindent 6 }}
       containers:
         - name: resolution-engine
           image: "{{ include "eshu.coreImage" . }}"
@@ -70,6 +68,7 @@ spec:
             {{- include "eshu.renderPrometheusEnv" . | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" . | nindent 12 }}
             {{- include "eshu.renderSSMHostInventoryEnv" . | nindent 12 }}
+            {{- include "eshu.renderRulePacksAndPluginsEnv" . | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list .Values.env .Values.resolutionEngine.env) | nindent 12 }}
           ports:
             - name: http
@@ -100,9 +99,11 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- include "eshu.resolutionEngineRulePacksAndPluginsVolumeMounts" . | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- include "eshu.resolutionEngineRulePacksAndPluginsVolumes" . | nindent 8 }}
 {{- end }}
 {{- if and .Values.resolutionEngine.enabled (gt (len $lanes) 0) }}
 {{- $root := . -}}
@@ -145,10 +146,7 @@ spec:
         {{- with $root.Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with $root.Values.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "eshu.resolutionEnginePodAnnotations" $root | nindent 6 }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" $root }}
       {{- include "eshu.imagePullSecrets" $root | nindent 6 }}
@@ -166,6 +164,7 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "eshu.resolutionEngineInitContainers" $root | nindent 6 }}
       containers:
         - name: resolution-engine
           image: "{{ include "eshu.coreImage" $root }}"
@@ -183,7 +182,7 @@ spec:
             - name: NEO4J_URI
               value: {{ $root.Values.neo4j.uri | quote }}
             - name: ESHU_REDUCER_CLAIM_DOMAINS
-              value: {{ join "," $lane.domains | quote }}
+              value: {{ include "eshu.resolutionEngineLaneClaimDomains" (dict "root" $root "lane" $lane) | quote }}
             {{- if $maintenanceEnabled }}
             - name: ESHU_REDUCER_MAINTENANCE_ENABLED
               value: "false"
@@ -205,6 +204,7 @@ spec:
             {{- include "eshu.renderPrometheusEnv" $root | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" $root | nindent 12 }}
             {{- include "eshu.renderSSMHostInventoryEnv" $root | nindent 12 }}
+            {{- include "eshu.renderRulePacksAndPluginsEnv" $root | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list $root.Values.env $root.Values.resolutionEngine.env $lane.env) | nindent 12 }}
           ports:
             - name: http
@@ -235,9 +235,11 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- include "eshu.resolutionEngineRulePacksAndPluginsVolumeMounts" $root | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- include "eshu.resolutionEngineRulePacksAndPluginsVolumes" $root | nindent 8 }}
 {{- end }}
 {{- if $maintenanceEnabled }}
 {{- $maintenanceReplicas := 1 -}}
@@ -279,10 +281,7 @@ spec:
         {{- with $root.Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with $root.Values.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "eshu.resolutionEnginePodAnnotations" $root | nindent 6 }}
     spec:
       serviceAccountName: {{ include "eshu.serviceAccountName" $root }}
       {{- include "eshu.imagePullSecrets" $root | nindent 6 }}
@@ -300,6 +299,7 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "eshu.resolutionEngineInitContainers" $root | nindent 6 }}
       containers:
         - name: resolution-engine
           image: "{{ include "eshu.coreImage" $root }}"
@@ -328,6 +328,7 @@ spec:
             {{- include "eshu.renderPrometheusEnv" $root | nindent 12 }}
             {{- include "eshu.renderNeo4jAuthEnv" $root | nindent 12 }}
             {{- include "eshu.renderSSMHostInventoryEnv" $root | nindent 12 }}
+            {{- include "eshu.renderRulePacksAndPluginsEnv" $root | nindent 12 }}
             {{- include "eshu.renderEnvMaps" (list $maintenanceLoopDefaults $root.Values.env $root.Values.resolutionEngine.env $maintenance.env) | nindent 12 }}
           ports:
             - name: http
@@ -352,8 +353,10 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- include "eshu.resolutionEngineRulePacksAndPluginsVolumeMounts" $root | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- include "eshu.resolutionEngineRulePacksAndPluginsVolumes" $root | nindent 8 }}
 {{- end }}
 {{- end }}

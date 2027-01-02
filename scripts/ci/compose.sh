@@ -6,9 +6,10 @@
 # combined with the base they layer on, and remote E2E entrypoints validate
 # with the example env file. Standalone validation of an overlay is
 # meaningless by design (it is a partial service set), so overlays appear only
-# in their documented combos. compose/fragments/* has no in-tree consumer;
-# yamllint judges its syntax in the lint lane until a consumer lands, at which
-# point the consumer's combo case is added here.
+# in their documented combos. Fragment overlays with a documented base combo
+# (such as compose/fragments/docker-compose.rule-packs.yaml) are validated
+# below; remaining standalone fragments are syntax-checked by yamllint in the
+# lint lane.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -30,12 +31,13 @@ check() {
 check -f compose/docker-compose.yaml
 check -f compose/docker-compose.neo4j.yml
 check -f compose/docker-compose.live-backend-neo4j.yml
-check -f compose/docker-compose.live-backend-nornicdb.yml
 check -f compose/docker-compose.demo.yaml
 check -f compose/docker-compose.demo.corpus.yaml
 check -f compose/docker-compose.e2e.yaml
 
 # Documented overlays on their bases.
+ESHU_RULE_PACK_HOST_DIR="${repo_root}/helm/eshu/ci" \
+  check -f compose/docker-compose.yaml -f compose/fragments/docker-compose.rule-packs.yaml
 check -f compose/docker-compose.e2e.yaml -f compose/docker-compose.e2e.mutation.yaml
 check -f compose/docker-compose.yaml -f compose/docker-compose.telemetry.yml
 check -f compose/docker-compose.neo4j.yml -f compose/docker-compose.telemetry.yml

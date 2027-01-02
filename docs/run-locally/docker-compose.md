@@ -355,9 +355,30 @@ your `eshu` checkout while matching `docker-compose.yaml`'s Neo4j backend
 database). Service shape and host ports match the default stack. It adds the
 `workflow-coordinator` profile, omits `webhook`, and forwards
 `ESHU_CANONICAL_WRITE_TIMEOUT` (the transaction timeout, `300s` default on Neo4j)
-and `ESHU_GRAPH_WRITE_MAX_IN_FLIGHT` (default 8, measured on NornicDB only) to
-every graph writer. Use it when you want local development to match Neo4j, the
-sole supported deployed graph backend.
+and `ESHU_GRAPH_WRITE_MAX_IN_FLIGHT` (default 8, conservative and unmeasured
+on Neo4j) to every graph writer. Use it when you want local development to match
+Neo4j, the sole supported deployed graph backend.
+
+## External Rule Packs Overlay
+
+`compose/docker-compose.yaml` passes an opt-in `ESHU_RULE_PACK_DIR` variable
+(blank by default) into `resolution-engine`. Reading `ESHU_RULE_PACK_DIR`
+requires a core image built at or after `eshu` commit `338a9d91b4` (the release
+following `0.1.1`; override `ESHU_IMAGE` when using `0.1.1` defaults). To load
+external `correlation-pack/v1` rule packs locally without tripping `os.OpenRoot`
+symlink rejection, layer `compose/fragments/docker-compose.rule-packs.yaml`:
+
+```bash
+ESHU_RULE_PACK_HOST_DIR="/path/to/rule-packs" \
+  docker compose \
+    -f compose/docker-compose.yaml \
+    -f compose/fragments/docker-compose.rule-packs.yaml \
+    up -d
+```
+
+The one-shot `rule-packs-stage` service rejects symlinks and copies regular
+files into the named `eshu_rule_packs` volume, which `resolution-engine` mounts
+read-only at `/etc/eshu/rule-packs` (`ESHU_RULE_PACK_DIR`).
 
 ## Telemetry Overlay
 

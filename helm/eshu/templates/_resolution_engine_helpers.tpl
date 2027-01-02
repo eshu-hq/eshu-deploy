@@ -106,3 +106,39 @@ When resolutionEngine.maintenance.enabled=true:
 {{- end -}}
 {{- end -}}
 {{- end -}}
+
+
+{{/*
+Effective ESHU_REDUCER_CLAIM_DOMAINS list for one worker lane in 4+1 mode:
+combines $lane.domains with any enabled rulePacks pack domains assigned to
+$lane.name, deduplicated in order. Tier-3 plugin domains are intentionally not
+appended until core registers plugin domains ahead of claim-domain parsing.
+*/}}
+{{- define "eshu.resolutionEngineLaneClaimDomains" -}}
+{{- $root := .root -}}
+{{- $lane := .lane -}}
+{{- $laneName := toString $lane.name -}}
+{{- $domains := list -}}
+{{- $seen := dict -}}
+{{- range $d := default (list) $lane.domains -}}
+{{- $ds := toString $d -}}
+{{- if not (hasKey $seen $ds) -}}
+{{- $_ := set $seen $ds true -}}
+{{- $domains = append $domains $ds -}}
+{{- end -}}
+{{- end -}}
+{{- if eq (include "eshu.rulePacksEnabled" $root) "true" -}}
+{{- range $bundle := default (list) $root.Values.resolutionEngine.rulePacks.bundles -}}
+{{- range $pack := default (list) $bundle.packs -}}
+{{- if eq (toString $pack.workerLane) $laneName -}}
+{{- $ds := toString $pack.domain -}}
+{{- if not (hasKey $seen $ds) -}}
+{{- $_ := set $seen $ds true -}}
+{{- $domains = append $domains $ds -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $domains -}}
+{{- end -}}

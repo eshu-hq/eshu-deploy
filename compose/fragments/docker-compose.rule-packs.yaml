@@ -1,0 +1,98 @@
+# Opt-in Docker Compose overlay that stages external declarative rule packs
+# (correlation-pack/v1) into a read-only named volume mounted onto
+# resolution-engine at ESHU_RULE_PACK_DIR (default /etc/eshu/rule-packs).
+#
+# Core version requirement: ESHU_RULE_PACK_DIR is consumed by eshu-reducer
+# builds from eshu main after core 0.1.1 (basic loading landed in 338a9d91b4;
+# newer manifest fields require later eshu main builds). Older core images such
+# as 0.1.1 ignore ESHU_RULE_PACK_DIR; override ESHU_IMAGE with a compatible
+# digest-pinned build when enabling this overlay.
+#
+# Why a staging init service is required: eshu-reducer opens ESHU_RULE_PACK_DIR
+# with os.OpenRoot and rejects symlinks via Lstat().Mode().IsRegular(). Copying
+# from the host pack directory (ESHU_RULE_PACK_HOST_DIR) into the named
+# eshu_rule_packs volume via rule-packs-stage validates the entire source tree
+# (including dotfiles and nested subdirectories) before modifying the target
+# volume, then materializes regular non-symlink files.
+#
+# Usage:
+#   ESHU_RULE_PACK_HOST_DIR=/path/to/rule-packs \
+#     docker compose \
+#       -f compose/docker-compose.yaml \
+#       -f compose/fragments/docker-compose.rule-packs.yaml \
+#       up -d
+
+services:
+  rule-packs-stage:
+    image: ${ESHU_IMAGE:-ghcr.io/eshu-hq/eshu:0.1.1@sha256:772ab9250e23e80616be43cc3d9dd94493cee527f420f7d61e523225ec4fa7a5}
+    user: "0:0"
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      RULE_PACKS_SOURCE_DIR: /src-rule-packs
+      RULE_PACKS_TARGET_DIR: /staged-rule-packs
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        if [ ! -f "$${RULE_PACKS_SOURCE_DIR}/manifest.yaml" ] || [ -L "$${RULE_PACKS_SOURCE_DIR}/manifest.yaml" ] || [ ! -s "$${RULE_PACKS_SOURCE_DIR}/manifest.yaml" ]; then
+          printf '[rule-packs-stage] missing, empty, or symlink manifest.yaml in %s\n' "$${RULE_PACKS_SOURCE_DIR}" >&2
+          exit 1
+        fi
+        validate_tree() (
+          src_dir="$$1"
+          for entry in "$${src_dir}"/* "$${src_dir}"/.[!.]* "$${src_dir}"/..?*; do
+            [ -e "$${entry}" ] || [ -L "$${entry}" ] || continue
+            if [ -L "$${entry}" ]; then
+              printf '[rule-packs-stage] refusing symlink %s\n' "$${entry}" >&2
+              exit 1
+            fi
+            if [ -d "$${entry}" ]; then
+              validate_tree "$${entry}"
+            elif [ ! -f "$${entry}" ]; then
+              printf '[rule-packs-stage] refusing non-regular file %s\n' "$${entry}" >&2
+              exit 1
+            fi
+          done
+        )
+        copy_tree() (
+          src_dir="$$1"
+          dst_dir="$$2"
+          mkdir -p "$${dst_dir}"
+          chmod 0755 "$${dst_dir}"
+          for entry in "$${src_dir}"/* "$${src_dir}"/.[!.]* "$${src_dir}"/..?*; do
+            [ -e "$${entry}" ] || [ -L "$${entry}" ] || continue
+            base="$${entry##*/}"
+            if [ -d "$${entry}" ]; then
+              copy_tree "$${entry}" "$${dst_dir}/$${base}"
+            elif [ -f "$${entry}" ]; then
+              cat "$${entry}" > "$${dst_dir}/$${base}"
+              chmod 0444 "$${dst_dir}/$${base}"
+            fi
+          done
+        )
+        validate_tree "$${RULE_PACKS_SOURCE_DIR}"
+        mkdir -p "$${RULE_PACKS_TARGET_DIR}"
+        chmod 0755 "$${RULE_PACKS_TARGET_DIR}"
+        rm -rf "$${RULE_PACKS_TARGET_DIR:?}"/* "$${RULE_PACKS_TARGET_DIR:?}"/.[!.]* "$${RULE_PACKS_TARGET_DIR:?}"/..?*
+        copy_tree "$${RULE_PACKS_SOURCE_DIR}" "$${RULE_PACKS_TARGET_DIR}"
+    volumes:
+      - ${ESHU_RULE_PACK_HOST_DIR:?set ESHU_RULE_PACK_HOST_DIR to a directory containing manifest.yaml and rule-pack files}:/src-rule-packs:ro
+      - eshu_rule_packs:/staged-rule-packs
+
+  resolution-engine:
+    environment:
+      ESHU_RULE_PACK_DIR: ${ESHU_RULE_PACK_DIR:-/etc/eshu/rule-packs}
+    volumes:
+      - type: volume
+        source: eshu_rule_packs
+        target: ${ESHU_RULE_PACK_DIR:-/etc/eshu/rule-packs}
+        read_only: true
+    depends_on:
+      rule-packs-stage:
+        condition: service_completed_successfully
+
+volumes:
+  eshu_rule_packs:

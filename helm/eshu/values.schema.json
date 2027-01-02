@@ -240,6 +240,327 @@
           }
         }
       }
+    },
+    "reducerGrant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["producerId", "version", "surface", "name", "domain", "scope"],
+      "properties": {
+        "producerId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "surface": {
+          "type": "string",
+          "enum": ["label", "edge_type", "finding_kind"]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]+$"
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "scope": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "expiresIn": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(h|m|s)([0-9]+(h|m|s))*$"
+        },
+        "revoked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "rulePackTrustPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["allowlist"]
+        },
+        "allowIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]*$"
+          }
+        },
+        "allowPublishers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]+$"
+          }
+        },
+        "revokeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]*$"
+          }
+        },
+        "revokePublishers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]+$"
+          }
+        }
+      }
+    },
+    "rulePackGrants": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeLabels": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "labels": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "edgeTypes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "rulePackEdgeBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceLabel", "targetLabel"],
+      "properties": {
+        "sourceLabel": { "type": "string", "minLength": 1 },
+        "sourceKey": { "type": "string", "minLength": 1 },
+        "sourceKeys": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "targetLabel": { "type": "string", "minLength": 1 },
+        "targetKey": { "type": "string", "minLength": 1 },
+        "targetKeys": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "preserveForeignTargetOwner": { "type": "boolean" }
+      }
+    },
+    "rulePackEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "digest", "domain", "workerLane", "grants"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "workerLane": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "readinessKeyspace": { "type": "string" },
+        "readinessPhase": {
+          "type": "string",
+          "enum": ["", "canonical_nodes_committed"]
+        },
+        "readinessEntityKeyPrefixes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "provenancePrefix": { "type": "string" },
+        "evidenceSource": { "type": "string" },
+        "publishKeyspace": { "type": "string" },
+        "publishPhase": { "type": "string" },
+        "retractNodes": { "type": "boolean" },
+        "requireEdgeEndpoints": { "type": "boolean" },
+        "grants": { "$ref": "#/definitions/rulePackGrants" },
+        "edges": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/rulePackEdgeBinding" }
+        },
+        "propertyTypes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["string", "bool", "int", "string_list"]
+          }
+        }
+      }
+    },
+    "rulePackBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "publisher", "version", "image", "packs"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]*$"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^[a-z0-9][A-Za-z0-9._-]*(:[0-9]+(/[A-Za-z0-9._-]+)+|(/[A-Za-z0-9._-]+)*)@sha256:[a-f0-9]{64}$",
+          "description": "Digest-only OCI bundle image reference (repository@sha256:<64 hex>); tags are not accepted."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._/:=@-]+$"
+          }
+        },
+        "config": {
+          "type": "object"
+        },
+        "packs": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/rulePackEntry" }
+        }
+      }
+    },
+    "rulePacksConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt-in digest-pinned external rule packs staged as regular non-symlink files via initContainers into a read-only emptyDir mounted at ESHU_RULE_PACK_DIR.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mountPath": {
+          "type": "string",
+          "pattern": "^/[A-Za-z0-9._/-]+$"
+        },
+        "trustPolicy": { "$ref": "#/definitions/rulePackTrustPolicy" },
+        "bundles": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/rulePackBundle" }
+        },
+        "grants": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/reducerGrant" }
+        }
+      }
+    },
+    "reducerPluginItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "publisher", "version", "image", "domains"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]*$"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^[a-z0-9][A-Za-z0-9._-]*(:[0-9]+(/[A-Za-z0-9._-]+)+|(/[A-Za-z0-9._-]+)*)@sha256:[a-f0-9]{64}$",
+          "description": "Digest-only Tier-3 reducer plugin OCI image reference (repository@sha256:<64 hex>)."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._/:=@-]+$"
+          }
+        },
+        "binaryName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "domains": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "workerLane": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "config": {
+          "type": "object"
+        },
+        "grants": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/reducerGrant" }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "extraEnv": {
+          "$ref": "#/definitions/secretEnv"
+        },
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
+    "reducerPluginsConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Gated Tier-3 out-of-process reducer plugins staged as regular non-symlink files via initContainers into a read-only emptyDir.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mountPath": {
+          "type": "string",
+          "pattern": "^/[A-Za-z0-9._/-]+$"
+        },
+        "trustPolicy": { "$ref": "#/definitions/rulePackTrustPolicy" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/reducerPluginItem" }
+        },
+        "grants": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/reducerGrant" }
+        }
+      }
     }
   },
   "properties": {
@@ -519,6 +840,8 @@
             "resources": { "type": "object" }
           }
         },
+        "rulePacks": { "$ref": "#/definitions/rulePacksConfig" },
+        "plugins": { "$ref": "#/definitions/reducerPluginsConfig" },
         "connectionTuning": { "$ref": "#/definitions/connectionTuning" },
         "resources": { "type": "object" }
       }

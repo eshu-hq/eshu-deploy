@@ -1,0 +1,94 @@
+# CI values fixture proving digest-pinned external rule packs
+# (ESHU_RULE_PACK_DIR) and gated Tier-3 reducer plugins
+# (ESHU_REDUCER_PLUGINS_DIR) with symlink-safe initContainer staging and
+# ReducerGrant policy declarations across single and 4+1 lane Deployments.
+#
+# Readiness keyspace/phase and graph vocabulary use real core-declared values
+# (cloud_resource_uid, canonical_nodes_committed, CloudResource, LOGS_TO) so
+# the rendered rule-pack-manifest/v1 document matches core rulepack.Compile.
+observability:
+  prometheus:
+    enabled: true
+resolutionEngine:
+  enabled: true
+  rulePacks:
+    enabled: true
+    mountPath: /etc/eshu/rule-packs
+    trustPolicy:
+      mode: allowlist
+      allowIds:
+        - dev.example.rulepack.cloud
+      allowPublishers:
+        - example
+    bundles:
+      - id: dev.example.rulepack.cloud
+        publisher: example
+        version: 0.1.0
+        image: ghcr.io/example/rulepack-cloud@sha256:1111111111111111111111111111111111111111111111111111111111111111
+        pullPolicy: IfNotPresent
+        command: ["/rulepack", "seed"]
+        packs:
+          - file: aws_custom_posture.yaml
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+            domain: aws_custom_posture
+            workerLane: reducer-cloud-infra
+            readinessKeyspace: cloud_resource_uid
+            readinessPhase: canonical_nodes_committed
+            grants:
+              labels:
+                - CloudResource
+              edgeTypes:
+                - LOGS_TO
+            edges:
+              LOGS_TO:
+                sourceLabel: CloudResource
+                sourceKey: uid
+                targetLabel: CloudResource
+                targetKey: uid
+    grants:
+      - producerId: dev.example.rulepack.cloud
+        version: 0.1.0
+        surface: edge_type
+        name: LOGS_TO
+        domain: aws_custom_posture
+        scope: aws_account
+        expiresIn: 720h
+  plugins:
+    enabled: true
+    mountPath: /var/lib/eshu/reducer-plugins
+    trustPolicy:
+      mode: allowlist
+      allowIds:
+        - dev.example.reducer.custom
+      allowPublishers:
+        - example
+    items:
+      - id: dev.example.reducer.custom
+        publisher: example
+        version: 0.1.0
+        image: ghcr.io/example/reducer-custom@sha256:3333333333333333333333333333333333333333333333333333333333333333
+        pullPolicy: IfNotPresent
+        command: ["/reducer-plugin", "seed"]
+        binaryName: reducer-custom
+        workerLane: reducer-correlation
+        domains:
+          - custom_tier3_analysis
+        config:
+          mode: strict
+        grants:
+          - producerId: dev.example.reducer.custom
+            version: 0.1.0
+            surface: finding_kind
+            name: custom_risk_finding
+            domain: custom_tier3_analysis
+            scope: repository
+            expiresIn: 360h
+        env:
+          ESHU_CUSTOM_PLUGIN_LOG_LEVEL: info
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi

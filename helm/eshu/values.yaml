@@ -546,6 +546,47 @@ resolutionEngine:
     env: {}
     connectionTuning: {}
     resources: {}
+  # Opt-in external declarative rule packs (correlation-pack/v1) staged as
+  # regular non-symlink files via initContainers into a read-only emptyDir
+  # mounted at mountPath (rendered as ESHU_RULE_PACK_DIR across single,
+  # per-lane, and maintenance resolution-engine Deployments).
+  #
+  # Core version requirement: ESHU_RULE_PACK_DIR requires a core image built
+  # from eshu main after 0.1.1 (initial support landed in 338a9d91b4; newer
+  # manifest fields such as retract_nodes, publish_*, property_types, and
+  # readiness_entity_key_prefixes require current eshu main). Older core images
+  # such as 0.1.1 ignore ESHU_RULE_PACK_DIR.
+  #
+  # Why initContainer staging is required: eshu-reducer opens ESHU_RULE_PACK_DIR
+  # with os.OpenRoot and rejects symlinks, so mounting a Kubernetes ConfigMap
+  # directly onto ESHU_RULE_PACK_DIR fails closed on kubelet ..data symlinks.
+  rulePacks:
+    enabled: false
+    mountPath: /etc/eshu/rule-packs
+    trustPolicy:
+      mode: allowlist
+      allowIds: []
+      allowPublishers: []
+      revokeIds: []
+      revokePublishers: []
+    bundles: []
+    grants: []
+  # Gated Tier-3 out-of-process reducer plugins (reducer-sdk/v1alpha1).
+  # Disabled by default; requires a core build with the gated Tier-3
+  # reducer/extensionhost runtime. Every plugin OCI image must be pinned by
+  # digest only (repository@sha256:<64 hex>) and staged as regular non-symlink
+  # files into a read-only emptyDir at mountPath (ESHU_REDUCER_PLUGINS_DIR).
+  plugins:
+    enabled: false
+    mountPath: /var/lib/eshu/reducer-plugins
+    trustPolicy:
+      mode: allowlist
+      allowIds: []
+      allowPublishers: []
+      revokeIds: []
+      revokePublishers: []
+    items: []
+    grants: []
   env: {}
   connectionTuning:
     postgres:
@@ -1263,13 +1304,12 @@ env:
   ESHU_CANONICAL_WRITE_TIMEOUT: "120s"
   # Bound concurrent in-flight graph writes so a write storm cannot push the
   # graph backend past its throughput knee and cascade into canonical-write
-  # timeouts and failed projections (issue #4456 / #3624). A measured NornicDB
-  # concurrent-writer sweep showed throughput peaks near 12-16 concurrent
-  # writers then collapses. This is a PER-PROCESS bound read only by the gated
-  # graph-writers (resolution-engine, projector, bootstrap-index); it is inert
-  # on api/mcp/collectors/ingester, which do not consume it, and it does NOT
-  # enforce a global cross-process ceiling. Set to 0 for legacy unbounded
-  # (passthrough); raise on a backend with more write headroom.
+  # timeouts and failed projections (issue #4456 / #3624). This is a PER-PROCESS
+  # bound read only by the gated graph-writers (resolution-engine, projector,
+  # bootstrap-index); it is inert on api/mcp/collectors/ingester, which do not
+  # consume it, and it does NOT enforce a global cross-process ceiling. The
+  # default of 8 is conservative and unmeasured on Neo4j; set to 0 for legacy
+  # unbounded (passthrough), or tune for your Neo4j cluster's write headroom.
   ESHU_GRAPH_WRITE_MAX_IN_FLIGHT: "8"
   ESHU_SHARED_PROJECTION_PARTITION_COUNT: "8"
   ESHU_SHARED_PROJECTION_WORKERS: "8"

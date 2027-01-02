@@ -76,6 +76,41 @@ git diff --stat "$FROM..$TO" \
   `serviceAccount.automountServiceAccountToken` defaults to `false`. Set it to
   `true` only if a custom extension requires Kubernetes API access.
 
+**Chart `0.6.2` GitOps rule-pack and Tier-3 plugin rollouts:**
+
+- **Symlink-safe staging (`ESHU_RULE_PACK_DIR`):** Never mount a Kubernetes
+  ConfigMap or Secret directly onto `ESHU_RULE_PACK_DIR`. `eshu-reducer` opens
+  `ESHU_RULE_PACK_DIR` with `os.OpenRoot` and refuses kubelet `..data` symlinks.
+  `ESHU_RULE_PACK_DIR` requires a core image built from `eshu` `main` after
+  `0.1.1` (older `0.1.1` images ignore `ESHU_RULE_PACK_DIR` in single-Deployment
+  mode and fail closed on appended pack domains in 4+1 lane mode; newer manifest
+  fields such as `retract_nodes`, `publish_*`, `property_types`, and
+  `readiness_entity_key_prefixes` require current `eshu` `main`). Enable
+  `resolutionEngine.rulePacks.enabled=true` with digest-only bundle images
+  (`repository@sha256:<64 hex>`), pack canonical `sha256:` digests,
+  `trustPolicy.allowIds`/`allowPublishers`, and declarative `ReducerGrant`
+  entries (stored in the `eshu-rule-packs` ConfigMap as checksum-tracked policy
+  artifacts while core `LoadExternal` enforces pack `manifest.yaml` grants).
+  The chart stages regular non-symlink files into a read-only `emptyDir` across
+  single, per-lane, and maintenance Deployments, appends pack domains to their
+  assigned worker lane's `ESHU_REDUCER_CLAIM_DOMAINS` in 4+1 mode, and rolls
+  pods automatically via `checksum/rule-packs`.
+- **Tier-3 reducer plugins (`ESHU_REDUCER_PLUGINS_DIR`):** Gated off by
+  default. Enabling `resolutionEngine.plugins.enabled=true` stages digest-pinned
+  plugin artifacts and policy files into `/var/lib/eshu/reducer-plugins` ahead
+  of core's Tier-3 `reducer/extensionhost` runtime integration (current core
+  `0.1.1` and `main` builds do not launch plugins from
+  `ESHU_REDUCER_PLUGINS_DIR` yet). Keep credentials in
+  `resolutionEngine.plugins.items[].extraEnv` (`secretKeyRef`); secret-like
+  keys or credential values in `config`, literal `env`, or literal `extraEnv`
+  fail Helm render closed.
+- **Upgrading rule packs or plugins via GitOps:** Bump the digest-pinned OCI
+  image and pack `digest` in your values overlay, run
+  `helm template eshu ./helm/eshu --namespace eshu -f values.eshu.yaml` to
+  confirm the updated `checksum/rule-packs` or `checksum/reducer-plugins`
+  annotation and `seed-*` image digests before merging, and roll back by
+  reverting the digest pin in Git.
+
 ```bash
 helm template eshu ./helm/eshu \
   --namespace eshu \

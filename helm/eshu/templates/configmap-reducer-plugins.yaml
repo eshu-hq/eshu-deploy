@@ -1,0 +1,18 @@
+{{- if eq (include "eshu.reducerPluginsEnabled" .) "true" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "eshu.reducerPluginsConfigMapName" . }}
+  labels:
+    {{- include "eshu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: resolution-engine
+data:
+  plugins-manifest.yaml: |
+    {{- include "eshu.reducerPluginsManifestYAML" . | nindent 4 }}
+  reducer-grants.json: |
+    {{ include "eshu.reducerPluginsGrantsJSON" . }}
+  trust-policy.json: |
+    {{ toJson (default (dict) .Values.resolutionEngine.plugins.trustPolicy) }}
+  stage-reducer-plugins.sh: |
+    {{- include "eshu.reducerPluginsStageScript" . | nindent 4 }}
+{{- end }}

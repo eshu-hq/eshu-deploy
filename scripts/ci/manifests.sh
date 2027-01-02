@@ -98,6 +98,11 @@ helm template eshu helm/eshu --namespace eshu \
 helm template eshu helm/eshu --namespace eshu \
   -f helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml \
   --set resolutionEngine.autoscaling.enabled=true > "${out_dir}/render-hpa-lanes.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  -f helm/eshu/ci/rule-packs.values.yaml > "${out_dir}/render-rule-packs.yaml"
+helm template eshu helm/eshu --namespace eshu \
+  -f helm/eshu/ci/reducer-four-plus-one-lanes.values.yaml \
+  -f helm/eshu/ci/rule-packs.values.yaml > "${out_dir}/render-rule-packs-lanes.yaml"
 
 printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMIT}"
 "${kubeconform_bin}" -strict -summary \
@@ -116,6 +121,8 @@ printf 'manifests: kubeconform -strict (schemas pinned at %s)\n' "${SCHEMA_COMMI
   "${out_dir}/render-restricted-egress.yaml" \
   "${out_dir}/render-hpa.yaml" \
   "${out_dir}/render-hpa-lanes.yaml" \
+  "${out_dir}/render-rule-packs.yaml" \
+  "${out_dir}/render-rule-packs-lanes.yaml" \
   observability/id-anchor-census-prometheus-rule.yaml \
   observability/graph-orphan-prometheus-rule.yaml \
   observability/hosted-operations-prometheus-rule.yaml \
