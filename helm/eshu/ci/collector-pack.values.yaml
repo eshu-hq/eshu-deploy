@@ -69,6 +69,15 @@ componentExtensionCollector:
           mountPath: /var/lib/eshu/collector-packs/pack.yaml
           subPath: pack.yaml
           readOnly: true
+      grants:
+        - kind: incident_routing.observed_pagerduty_service
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h
+        - kind: incident_routing.observed_pagerduty_integration
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h
     # Mode 2 uses the published collector image and componentId. A custom
     # bundle-in-image activation replaces seed.image and componentId with its
     # own digest-pinned derived image built FROM
@@ -102,3 +111,12 @@ componentExtensionCollector:
             secretKeyRef:
               name: collector-http-bundle-credentials
               key: api-token
+      grants:
+        - kind: incident_routing.observed_pagerduty_service
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h
+        - kind: incident_routing.observed_pagerduty_integration
+          schemaVersions: ["1.0.0"]
+          scope: http
+          expiresIn: 720h

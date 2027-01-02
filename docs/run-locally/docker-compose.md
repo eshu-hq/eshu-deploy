@@ -386,7 +386,9 @@ To run `eshu-collector-http` locally with a `collector-pack/v1` file, layer
 digest-pinned collector image, copies a regular non-symlink `pack.yaml` into a
 named volume (`openat(O_NOFOLLOW)` rejects a relative path, a symlink pack,
 ancestor, or destination), reconciles the activation with
-`eshu component install` and `eshu component enable --claims`, and mounts the
+`eshu component grant` for the core-owned `incident_routing.observed_pagerduty_service`
+and `incident_routing.observed_pagerduty_integration` kinds, `eshu component install`
+and `eshu component enable --claims`, and mounts the
 pack volume read-only on `component-extension-collector`:
 
 ```bash

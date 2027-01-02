@@ -44,6 +44,7 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 		t.Fatalf("collector-http-reconcile image %q must be digest-pinned", reconcile.Image)
 	}
 	assertComposeEnv(t, reconcile, "COMPONENT_ID", "dev.eshu.collector.http")
+	assertComposeEnv(t, reconcile, "COMPONENT_VERSION", "${ESHU_COLLECTOR_HTTP_COMPONENT_VERSION:-0.1.0}")
 	assertComposeEnv(t, reconcile, "INSTANCE_ID", "${ESHU_COMPONENT_COLLECTOR_INSTANCE_ID:-collector-http}")
 	assertComposeDependency(t, reconcile, "collector-http-seed")
 	assertComposeDependency(t, reconcile, "collector-http-stage")
@@ -51,6 +52,28 @@ func TestComposeCollectorHTTPFragmentStagesRegularPackFile(t *testing.T) {
 	assertComposeDependencyCondition(t, reconcile, "collector-http-stage", "service_completed_successfully")
 	assertComposeScriptContains(t, reconcile, "eshu component install")
 	assertComposeScriptContains(t, reconcile, "eshu component enable")
+	reconcileEntrypoint, ok := reconcile.Entrypoint.([]any)
+	if !ok || len(reconcileEntrypoint) < 4 {
+		t.Fatalf("collector-http-reconcile entrypoint = %#v, want [/bin/sh -eu -c <script>]", reconcile.Entrypoint)
+	}
+	reconcileScript := fmt.Sprint(reconcileEntrypoint[3])
+	for _, want := range []string{
+		`eshu component grant "$${COMPONENT_ID}"`,
+		`--component-home "$${home}"`,
+		`--version "$${COMPONENT_VERSION}"`,
+		`--kind "$${kind}"`,
+		`--schema-version 1.0.0`,
+		`--scope http`,
+		`--expires-in 720h`,
+		"for kind in incident_routing.observed_pagerduty_service incident_routing.observed_pagerduty_integration; do",
+	} {
+		if !strings.Contains(reconcileScript, want) {
+			t.Fatalf("collector-http-reconcile script missing %q:\n%s", want, reconcileScript)
+		}
+	}
+	if strings.Index(reconcileScript, "eshu component grant") > strings.Index(reconcileScript, "eshu component install") {
+		t.Fatal("collector-http-reconcile must record grants before eshu component install")
+	}
 	assertComposeScriptContains(t, reconcile, "--claims")
 	assertComposeScriptContains(t, reconcile, "api_token_env")
 	if strings.Contains(fmt.Sprintf("%#v %#v", reconcile.Entrypoint, reconcile.Command), "ESHU_COLLECTOR_HTTP_API_TOKEN:-") {

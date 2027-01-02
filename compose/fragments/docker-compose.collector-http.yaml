@@ -186,6 +186,15 @@ services:
             printf '  max_retry_after_seconds: %s\n' "$${ESHU_COLLECTOR_HTTP_MAX_RETRY_AFTER_SECONDS}"
           fi
         } > "$${CONFIG_PATH}"
+        for kind in incident_routing.observed_pagerduty_service incident_routing.observed_pagerduty_integration; do
+          eshu component grant "$${COMPONENT_ID}" \
+            --component-home "$${home}" \
+            --version "$${COMPONENT_VERSION}" \
+            --kind "$${kind}" \
+            --schema-version 1.0.0 \
+            --scope http \
+            --expires-in 720h
+        done
         eshu component install "$${runtime}/manifest.yaml" --component-home "$${home}" --trust-mode allowlist --allow-id "$${ALLOW_IDS}" --allow-publisher "$${ALLOW_PUBLISHERS}"
         status=0
         out="$$(eshu component enable "$${COMPONENT_ID}" --component-home "$${home}" --instance "$${INSTANCE_ID}" --mode "$${MODE}" --claims --config "$${CONFIG_PATH}" 2>&1)" || status=$$?

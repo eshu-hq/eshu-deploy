@@ -108,6 +108,8 @@ func TestHelmCollectorPackFixtureRendersBothStagingModes(t *testing.T) {
 	assertCollectorHTTPSeedCommand(t, bundleDep, "http-bundle")
 	assertCollectorHTTPComponentID(t, bundleDep, "http-bundle")
 	assertCollectorHTTPComponentID(t, packDep, "http-pack")
+	assertCollectorHTTPReconcileGrants(t, packDep, "http-pack")
+	assertCollectorHTTPReconcileGrants(t, bundleDep, "http-bundle")
 
 	config := helmMap(requireHelmManifest(t, manifests, "ConfigMap", "eshu-component-activations")["data"])
 	for _, key := range []string{"http-pack.yaml", "http-bundle.yaml"} {
@@ -300,6 +302,31 @@ func TestHelmCollectorPackRejectsUnsafeStagingAndSecrets(t *testing.T) {
 		values = strings.Replace(values, "  pollInterval: 13s\n  activations:", "  pollInterval: 13s\n  env:\n    ESHU_COLLECTOR_PACK_DIGEST: sha256:NOTAVALIDDIGEST\n  activations:", 1)
 		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "sha256:[a-f0-9]{64}")
 	})
+
+	t.Run("componentExtensionCollector.env overridden by extraEnv pack path covers directory ConfigMap mount", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, "  pollInterval: 13s\n  activations:", "  pollInterval: 13s\n  env:\n    ESHU_COLLECTOR_PACK_PATH: /safe/bundled/pack.yaml\n  activations:", 1)
+		values = strings.Replace(values, packMount, directoryMount, 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "openat(O_NOFOLLOW)")
+	})
+
+	t.Run("activation.env overridden by extraEnv pack path covers directory ConfigMap mount", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, "      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH", "      env:\n        ESHU_COLLECTOR_PACK_PATH: /safe/bundled/pack.yaml\n      extraEnv:\n        - name: ESHU_COLLECTOR_PACK_PATH", 1)
+		values = strings.Replace(values, packMount, directoryMount, 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "openat(O_NOFOLLOW)")
+	})
+
+	t.Run("top-level env pack path covers directory ConfigMap mount", func(t *testing.T) {
+		t.Parallel()
+		values := collectorPackValues(t)
+		values = strings.Replace(values, packPathEnv+"\n", "", 1)
+		values = strings.Replace(values, "contentStore:\n", "env:\n  ESHU_COLLECTOR_PACK_PATH: "+collectorPackPath+"\ncontentStore:\n", 1)
+		values = strings.Replace(values, packMount, directoryMount, 1)
+		assertHelmCollectorPackRejected(t, writeCollectorPackValues(t, values), "openat(O_NOFOLLOW)")
+	})
 }
 
 func assertCollectorHTTPSeedCommand(t *testing.T, dep helmManifest, instanceID string) {
@@ -323,6 +350,33 @@ func assertCollectorHTTPSeedCommand(t *testing.T, dep helmManifest, instanceID s
 	if len(cmd) < len(want) || cmd[0] != want[0] || cmd[1] != want[1] || cmd[2] != want[2] {
 		t.Fatalf("%s command = %#v, want prefix %v", name, cmd, want)
 	}
+}
+
+func assertCollectorHTTPReconcileGrants(t *testing.T, dep helmManifest, instanceID string) {
+	t.Helper()
+	name := "reconcile-" + instanceID
+	for _, container := range helmMapSlice(helmPodSpec(t, dep)["initContainers"]) {
+		if helmString(container["name"]) != name {
+			continue
+		}
+		script := strings.Join(helmStringSlice(container["command"]), " ")
+		for _, want := range []string{
+			`eshu component grant "${COMPONENT_ID}"`,
+			`--component-home "${ESHU_COMPONENT_HOME}"`,
+			`--version "${COMPONENT_VERSION}"`,
+			`--kind 'incident_routing.observed_pagerduty_service' --schema-version '1.0.0' --scope 'http' --expires-in '720h'`,
+			`--kind 'incident_routing.observed_pagerduty_integration' --schema-version '1.0.0' --scope 'http' --expires-in '720h'`,
+		} {
+			if !strings.Contains(script, want) {
+				t.Fatalf("%s script missing %q:\n%s", name, want, script)
+			}
+		}
+		if strings.Index(script, "eshu component grant") > strings.Index(script, "eshu component install") {
+			t.Fatalf("%s must record grants before eshu component install", name)
+		}
+		return
+	}
+	t.Fatalf("missing initContainer %s", name)
 }
 
 func assertCollectorHTTPComponentID(t *testing.T, dep helmManifest, instanceID string) {

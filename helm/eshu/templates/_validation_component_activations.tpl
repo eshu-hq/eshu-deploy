@@ -313,6 +313,18 @@ worker's own: 60s lease, 20s heartbeat.
 {{- $config := default (dict) $activation.config -}}
 {{- $packPath := "" -}}
 {{- $digest := "" -}}
+{{/* Resolve in the worker container's Kubernetes env order: later sources
+override earlier ones. componentExtensionCollector.env, activation.env,
+activation.extraEnv, top-level values env, process.env, then process.args. */}}
+{{- range $maps := list (default (dict) .root.Values.componentExtensionCollector.env) (default (dict) $activation.env) -}}
+{{- range $key, $value := $maps -}}
+{{- if eq (toString $key) "ESHU_COLLECTOR_PACK_PATH" -}}{{- $packPath = toString $value -}}{{- end -}}
+{{- if eq (toString $key) "ESHU_COLLECTOR_PACK_DIGEST" -}}
+{{- $digest = trim (toString $value) -}}
+{{- include "eshu.validate.sha256Digest" $digest -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- range $entry := default (list) $activation.extraEnv -}}
 {{- $name := toString (default "" $entry.name) -}}
 {{- if and (eq $name "ESHU_COLLECTOR_PACK_PATH") (hasKey $entry "value") -}}{{- $packPath = toString $entry.value -}}{{- end -}}
@@ -321,13 +333,11 @@ worker's own: 60s lease, 20s heartbeat.
 {{- include "eshu.validate.sha256Digest" $digest -}}
 {{- end -}}
 {{- end -}}
-{{- range $maps := list (default (dict) .root.Values.componentExtensionCollector.env) (default (dict) $activation.env) -}}
-{{- range $key, $value := $maps -}}
+{{- range $key, $value := default (dict) .root.Values.env -}}
 {{- if eq (toString $key) "ESHU_COLLECTOR_PACK_PATH" -}}{{- $packPath = toString $value -}}{{- end -}}
 {{- if eq (toString $key) "ESHU_COLLECTOR_PACK_DIGEST" -}}
 {{- $digest = trim (toString $value) -}}
 {{- include "eshu.validate.sha256Digest" $digest -}}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- range $env := default (list) $process.env -}}
